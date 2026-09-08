@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -40,6 +41,7 @@ const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g, 
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('All pets');
   const [search, setSearch] = useState('');
+  const [favoriteIds, setFavoriteIds] = useState<number[]>([1]);
 
   const filteredPets = useMemo(() => {
     const queryTerms = normalize(search).split(' ').filter(Boolean);
@@ -52,9 +54,16 @@ export default function App() {
   }, [search, selectedCategory]);
 
   const hasSearch = normalize(search).length > 0;
+  const visiblePets = filteredPets;
   const resultLabel = hasSearch || selectedCategory !== 'All pets'
-    ? `${filteredPets.length} ${filteredPets.length === 1 ? 'pet' : 'pets'} found`
+    ? `${visiblePets.length} ${visiblePets.length === 1 ? 'pet' : 'pets'} found`
     : 'See all';
+
+  const toggleFavorite = (petId: number) => {
+    setFavoriteIds((current) => current.includes(petId)
+      ? current.filter((id) => id !== petId)
+      : [...current, petId]);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -65,23 +74,23 @@ export default function App() {
             <Text style={styles.eyebrow}>GOOD MORNING, FRIEND 🐾</Text>
             <Text style={styles.title}>Find your new{ '\n' }best friend.</Text>
           </View>
-          <Pressable style={styles.profileButton} accessibilityLabel="Open profile"><Text style={styles.profileEmoji}>😊</Text></Pressable>
+          <Pressable style={styles.profileButton} accessibilityLabel="Open profile" onPress={() => Alert.alert('Your profile', 'Profile settings will be available soon.') }><Text style={styles.profileEmoji}>😊</Text></Pressable>
         </View>
 
         <View style={styles.searchBox}>
           <Text style={styles.searchIcon}>⌕</Text>
           <TextInput value={search} onChangeText={setSearch} placeholder="Search by name, breed, or place" placeholderTextColor="#8E9A91" style={styles.searchInput} returnKeyType="search" autoCorrect={false} autoCapitalize="none" />
           {hasSearch ? <Pressable onPress={() => setSearch('')} style={styles.clearButton} accessibilityLabel="Clear search"><Text style={styles.clearText}>×</Text></Pressable> : null}
-          <Pressable style={styles.slidersButton} accessibilityLabel="Search filters"><Text style={styles.slidersIcon}>☷</Text></Pressable>
+          <Pressable style={styles.slidersButton} accessibilityLabel="Search filters" onPress={() => Alert.alert('Search filters', 'Try selecting Dogs, Cats, or Rabbits below to narrow your results.') }><Text style={styles.slidersIcon}>☷</Text></Pressable>
         </View>
 
-        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Meet your match</Text><Text style={styles.sectionAction}>{resultLabel}</Text></View>
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Meet your match</Text><Pressable onPress={() => { setSearch(''); setSelectedCategory('All pets'); }}><Text style={styles.sectionAction}>{resultLabel}</Text></Pressable></View>
         <View style={styles.featureCard}>
           <View style={styles.featureCopy}>
             <Text style={styles.featureKicker}>PET OF THE WEEK</Text>
             <Text style={styles.featureTitle}>Milo is ready{ '\n' }for a forever home.</Text>
             <Text style={styles.featureBody}>A gentle soul with a very big heart.</Text>
-            <Pressable style={styles.primaryButton}><Text style={styles.primaryButtonText}>Meet Milo  →</Text></Pressable>
+            <Pressable style={styles.primaryButton} onPress={() => { setSearch('Milo'); setSelectedCategory('All pets'); }}><Text style={styles.primaryButtonText}>Meet Milo  →</Text></Pressable>
           </View>
           <View style={styles.featurePetCircle}>
             <Text style={styles.featurePet}>🐶</Text>
@@ -101,25 +110,25 @@ export default function App() {
         </ScrollView>
 
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Pets near you</Text><Text style={styles.locationText}>⌖ Manila</Text></View>
-        {filteredPets.length > 0 ? filteredPets.map((pet) => (
-          <Pressable key={pet.id} style={styles.petRow}>
+        {visiblePets.length > 0 ? visiblePets.map((pet) => (
+          <Pressable key={pet.id} style={styles.petRow} onPress={() => Alert.alert(`${pet.name} is looking for a home`, `${pet.breed}\n${pet.age}\n\nContact ${pet.location} to arrange a friendly meet-and-greet.`)}>
             <View style={[styles.petAvatar, { backgroundColor: pet.color }]}><Text style={styles.petEmoji}>{pet.emoji}</Text></View>
             <View style={styles.petDetails}>
               <View style={styles.petNameLine}><Text style={styles.petName}>{pet.name}</Text><Text style={styles.petType}>{pet.type === 'Dogs' ? 'Dog' : 'Cat'}</Text></View>
               <Text style={styles.petBreed}>{pet.breed} · {pet.age}</Text>
               <Text style={styles.petLocation}>⌖ {pet.location}</Text>
             </View>
-            <Text style={styles.heart}>{pet.favorite ? '♥' : '♡'}</Text>
+            <Pressable onPress={(event) => { event.stopPropagation(); toggleFavorite(pet.id); }} accessibilityLabel={favoriteIds.includes(pet.id) ? `Remove ${pet.name} from favorites` : `Save ${pet.name}`}><Text style={styles.heart}>{favoriteIds.includes(pet.id) ? '♥' : '♡'}</Text></Pressable>
           </Pressable>
-        )) : <View style={styles.emptyState}><Text style={styles.emptyEmoji}>🐾</Text><Text style={styles.emptyTitle}>No matches just yet</Text><Text style={styles.emptyBody}>Try another name, breed, or category.</Text></View>}
+        )) : <View style={styles.emptyState}><Text style={styles.emptyEmoji}>🐾</Text><Text style={styles.emptyTitle}>No matches just yet</Text><Text style={styles.emptyBody}>Try another name, breed, or category.</Text><Pressable style={styles.resetButton} onPress={() => { setSearch(''); setSelectedCategory('All pets'); }}><Text style={styles.resetButtonText}>Reset filters</Text></Pressable></View>}
       </ScrollView>
 
       <View style={styles.bottomNav}>
-        <Pressable style={styles.navItem}><Text style={[styles.navIcon, styles.navActive]}>⌂</Text><Text style={[styles.navLabel, styles.navActive]}>Discover</Text></Pressable>
-        <Pressable style={styles.navItem}><Text style={styles.navIcon}>♡</Text><Text style={styles.navLabel}>Saved</Text></Pressable>
-        <Pressable style={styles.addButton} accessibilityLabel="Add a pet"><Text style={styles.addButtonText}>＋</Text></Pressable>
-        <Pressable style={styles.navItem}><Text style={styles.navIcon}>▣</Text><Text style={styles.navLabel}>Messages</Text></Pressable>
-        <Pressable style={styles.navItem}><Text style={styles.navIcon}>☻</Text><Text style={styles.navLabel}>Profile</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => { setSearch(''); setSelectedCategory('All pets'); }}><Text style={[styles.navIcon, styles.navActive]}>⌂</Text><Text style={[styles.navLabel, styles.navActive]}>Discover</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => { setSearch(''); setSelectedCategory('All pets'); Alert.alert('Saved pets', `${favoriteIds.length} pet${favoriteIds.length === 1 ? '' : 's'} saved so far.`); }}><Text style={styles.navIcon}>♡</Text><Text style={styles.navLabel}>Saved</Text></Pressable>
+        <Pressable style={styles.addButton} accessibilityLabel="Add a pet" onPress={() => Alert.alert('Add a pet', 'A shelter submission form will be available soon.')}><Text style={styles.addButtonText}>＋</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => Alert.alert('Messages', 'Your shelter conversations will appear here.')}><Text style={styles.navIcon}>▣</Text><Text style={styles.navLabel}>Messages</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => Alert.alert('Your profile', 'Profile settings will be available soon.')}><Text style={styles.navIcon}>☻</Text><Text style={styles.navLabel}>Profile</Text></Pressable>
       </View>
     </SafeAreaView>
   );
@@ -175,6 +184,8 @@ const styles = StyleSheet.create({
   emptyEmoji: { fontSize: 35, marginBottom: 8 },
   emptyTitle: { color: '#294332', fontWeight: '800', fontSize: 16 },
   emptyBody: { color: '#819087', marginTop: 5, fontSize: 12 },
+  resetButton: { marginTop: 15, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 11, backgroundColor: '#E2F0E3' },
+  resetButtonText: { color: '#315D3D', fontSize: 12, fontWeight: '800' },
   bottomNav: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 82, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#EDF1EC', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 12 },
   navItem: { alignItems: 'center', justifyContent: 'center', width: 62, gap: 3 },
   navIcon: { color: '#9AAA9E', fontSize: 22, lineHeight: 23 },
