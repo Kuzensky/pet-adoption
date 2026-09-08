@@ -32,6 +32,12 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+.env.*
+!.env.example
+supabase/.temp/
+coverage/
+test-results/
 
 # typescript
 *.tsbuildinfo

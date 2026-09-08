@@ -1,0 +1,56 @@
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
+  console.error(
+    'Set RESEND_API_KEY and EMAIL_FROM in your local shell before running this command. Do not put provider keys in EXPO_PUBLIC variables.',
+  );
+  process.exit(1);
+}
+const project = readFileSync('supabase/.temp/project-ref', 'utf8').trim();
+if (!/^[a-z]{20}$/.test(project)) throw new Error('Link the intended Supabase project first.');
+const secret = randomBytes(32).toString('hex');
+const dir = mkdtempSync(join(tmpdir(), 'kindred-delivery-'));
+try {
+  const envFile = join(dir, 'secrets.env');
+  const values = {
+    NOTIFICATION_WORKER_SECRET: secret,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_PROVIDER: 'resend',
+  };
+  for (const value of Object.values(values))
+    if (/[\r\n]/.test(value)) throw new Error('Environment values must not contain newlines.');
+  writeFileSync(
+    envFile,
+    Object.entries(values)
+      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+      .join('\n'),
+    { mode: 0o600 },
+  );
+  execFileSync('supabase', ['secrets', 'set', '--project-ref', project, '--env-file', envFile], {
+    stdio: 'pipe',
+  });
+  const file = join(dir, 'schedule.sql');
+  writeFileSync(
+    file,
+    `create extension if not exists pg_cron; create extension if not exists pg_net with schema extensions;
+    do $setup$ declare existing uuid; begin
+      select id into existing from vault.secrets where name='kindred_notification_worker';
+      if existing is null then perform vault.create_secret('${secret}','kindred_notification_worker');
+      else perform vault.update_secret(existing,'${secret}'); end if;
+    end $setup$;
+    select cron.schedule('kindred-notification-delivery','*/5 * * * *',$job$
+      select net.http_post(url:='https://${project}.supabase.co/functions/v1/notification-worker',
+        headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='kindred_notification_worker')),
+        body:='{}'::jsonb,timeout_milliseconds:=10000);
+    $job$);`,
+    { mode: 0o600 },
+  );
+  execFileSync('supabase', ['db', 'query', '--linked', '--file', file], { stdio: 'pipe' });
+  console.log('Email provider configured. The outbox worker runs every five minutes.');
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}

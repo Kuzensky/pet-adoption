@@ -1,0 +1,361 @@
+import { useEffect, useState } from 'react';
+import { Image, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as ImagePicker from 'expo-image-picker';
+import { api, errorMessage } from './api';
+import { listingSchema, type ListingInput } from './schemas';
+import { useAuth } from '../auth/provider';
+import {
+  Page,
+  TitleBlock,
+  Card,
+  FormField,
+  Choices,
+  Field,
+  Body,
+  Button,
+  Notice,
+  Loading,
+  Empty,
+  ErrorState,
+  Heading,
+  styles,
+} from '../../components/ui';
+const defaults: ListingInput = {
+  name: '',
+  species: 'dog',
+  breed: 'Mixed breed',
+  age_group: 'young',
+  age_label: '',
+  size: 'medium',
+  sex: 'unknown',
+  description: '',
+  care_requirements: '',
+  temperament: '',
+  internal_notes: '',
+  medical_notes: '',
+};
+export default function ListingEditorScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const isNew = id === 'new';
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const staff = !!user?.roles.some((r) => r === 'staff' || r === 'admin');
+  const query = useQuery({
+    queryKey: ['listings'],
+    queryFn: () => api.listings(),
+    enabled: staff && !isNew,
+  });
+  const pet = query.data?.find((p) => p.id === id);
+  const form = useForm<ListingInput>({
+    resolver: zodResolver(listingSchema),
+    defaultValues: defaults,
+  });
+  const [reason, setReason] = useState('');
+  const [alt, setAlt] = useState('');
+  const [success, setSuccess] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  useEffect(() => {
+    if (pet) {
+      form.reset({ ...defaults, ...pet, temperament: pet.temperament.join(', ') });
+      setAlt(`${pet.name} at the shelter`);
+    }
+  }, [pet?.id, pet?.version]);
+  const save = useMutation({
+    mutationFn: async (data: ListingInput) => {
+      const normalized = {
+        ...data,
+        temperament: data.temperament
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+      };
+      if (normalized.temperament.length > 8) throw new Error('Use at most eight temperament tags.');
+      if (isNew) return api.command('create_animal_and_listing', { p_data: normalized }, user?.id);
+      if (reason.trim().length < 5) throw new Error('Explain the listing change.');
+      return api.command(
+        'edit_listing',
+        { p_id: id, p_version: pet?.version, p_data: normalized, p_reason: reason },
+        user?.id,
+      );
+    },
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries();
+      setSuccess(
+        'Draft saved. Add photos, then submit it for administrator review from the dashboard.',
+      );
+      if (isNew)
+        router.replace({ pathname: '/staff/listings/[id]', params: { id: String(result) } });
+    },
+  });
+  async function upload() {
+    setPhotoError('');
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted)
+        throw new Error('Photo library permission is needed to select a pet photo.');
+      if (!alt.trim()) throw new Error('Add a short photo description first.');
+      const selection = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+        exif: false,
+      });
+      if (selection.canceled) return;
+      const asset = selection.assets[0];
+      if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024)
+        throw new Error('Choose a photo smaller than 5 MB.');
+      setUploading(true);
+      await api.uploadPhoto(id, asset.uri, alt);
+      await queryClient.invalidateQueries({ queryKey: ['listings'] });
+      setSuccess('Photo uploaded. Original metadata has been removed by the server.');
+    } catch (e) {
+      setPhotoError(errorMessage(e));
+    } finally {
+      setUploading(false);
+    }
+  }
+  if (loading || (!isNew && query.isLoading && staff))
+    return (
+      <Page>
+        <Loading />
+      </Page>
+    );
+  if (!staff)
+    return (
+      <Page>
+        <Empty
+          title="Shelter staff access required"
+          body="Only approved staff or administrators can manage animal intake and listing drafts."
+        >
+          <Button href="/auth">Sign in</Button>
+        </Empty>
+      </Page>
+    );
+  if (query.error)
+    return (
+      <Page>
+        <ErrorState error={query.error} />
+      </Page>
+    );
+  if (!isNew && !pet)
+    return (
+      <Page>
+        <Empty
+          title="Listing not found"
+          body="Return to the shelter dashboard to choose a listing."
+        >
+          <Button href="/dashboard">Dashboard</Button>
+        </Empty>
+      </Page>
+    );
+  return (
+    <Page narrow>
+      <Button href="/dashboard" variant="ghost" icon="arrow-back">
+        Back to shelter dashboard
+      </Button>
+      <TitleBlock
+        eyebrow="A CAREFUL START"
+        title={isNew ? 'Welcome a new little resident.' : `A new chapter for ${pet?.name}.`}
+        subtitle="Public listing fields and private intake notes are stored separately. Only approved listings can be seen by visitors."
+      />
+      {pet?.status === 'published' && (
+        <Notice>
+          Saving changes removes this listing from the public catalog until it is submitted and
+          approved again. Existing applications remain on record.
+        </Notice>
+      )}
+      {!!success && <Notice tone="success">{success}</Notice>}
+      <Card>
+        <Heading level={2}>Their public story</Heading>
+        <FormField control={form.control} name="name" label="Pet’s name" />
+        <FormField control={form.control} name="breed" label="Breed or mix" />
+        {[
+          { name: 'species', label: 'Species', options: ['dog', 'cat', 'other'] },
+          { name: 'age_group', label: 'Age group', options: ['baby', 'young', 'adult', 'senior'] },
+          { name: 'size', label: 'Size', options: ['small', 'medium', 'large'] },
+          { name: 'sex', label: 'Sex', options: ['female', 'male', 'unknown'] },
+        ].map((f) => (
+          <Controller
+            key={f.name}
+            control={form.control}
+            name={f.name as 'species'}
+            render={({ field }) => (
+              <Choices
+                label={f.label}
+                value={field.value}
+                onChange={field.onChange}
+                options={f.options.map((v) => ({ label: v, value: v }))}
+              />
+            )}
+          />
+        ))}
+        <FormField
+          control={form.control}
+          name="age_label"
+          label="Age shown on profile"
+          placeholder="e.g. About 2 years"
+        />
+        <FormField
+          control={form.control}
+          name="description"
+          label="Their story"
+          multiline
+          placeholder="Help adopters get to know their personality and daily life…"
+        />
+        <FormField
+          control={form.control}
+          name="temperament"
+          label="Temperament tags"
+          placeholder="Gentle, Playful, Curious"
+          hint="Separate up to eight short tags with commas."
+        />
+        <FormField
+          control={form.control}
+          name="care_requirements"
+          label="Public care requirements"
+          multiline
+          placeholder="What kind of home, routine, and support would help this pet thrive?"
+        />
+      </Card>
+      {!!isNew && (
+        <Card>
+          <Heading level={2}>Private intake record</Heading>
+          <Notice>
+            These notes are for authorized shelter staff. They never appear in the public catalog.
+          </Notice>
+          <FormField
+            control={form.control}
+            name="internal_notes"
+            label="Internal intake / custody notes"
+            multiline
+          />
+          <FormField
+            control={form.control}
+            name="medical_notes"
+            label="Private medical summary"
+            multiline
+          />
+        </Card>
+      )}
+      {!isNew && (
+        <Field
+          label="Reason for this listing change"
+          value={reason}
+          onChangeText={setReason}
+          multiline
+        />
+      )}
+      {!!save.error && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+      <Button loading={save.isPending} onPress={form.handleSubmit((data) => save.mutate(data))}>
+        {isNew ? 'Create animal & save draft' : 'Save changes as draft'}
+      </Button>
+      {!isNew && pet && <PrivateCareRecord animalId={pet.animal_id} />}
+      {!isNew && (
+        <Card>
+          <Heading level={2}>Profile photos</Heading>
+          <Body>
+            Up to six JPEG or PNG images, 5 MB and 12 megapixels each. The server re-encodes photos
+            to remove hidden metadata. Add photos while the listing is a draft.
+          </Body>
+          <View style={styles.row}>
+            {pet?.media.map((m, i) => (
+              <Image
+                key={m.path || i}
+                source={{ uri: m.url }}
+                accessibilityLabel={m.alt_text}
+                style={{ width: 120, height: 100, borderRadius: 10 }}
+              />
+            ))}
+          </View>
+          <Field
+            label="Description of the next photo"
+            value={alt}
+            onChangeText={setAlt}
+            maxLength={160}
+            placeholder="Milo sitting in the shelter garden"
+          />
+          {!!photoError && <Notice tone="error">{photoError}</Notice>}
+          <Button
+            loading={uploading}
+            disabled={pet?.status !== 'draft' || (pet?.media.length ?? 0) >= 6}
+            variant="secondary"
+            icon="image-outline"
+            onPress={() => void upload()}
+          >
+            Choose & upload a photo
+          </Button>
+          <Button href="/dashboard">Return to dashboard for review</Button>
+        </Card>
+      )}
+    </Page>
+  );
+}
+
+function PrivateCareRecord({ animalId }: { animalId: string }) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const [notes, setNotes] = useState('');
+  const [medical, setMedical] = useState('');
+  const [reason, setReason] = useState('');
+  const query = useQuery({
+    queryKey: ['careRecord', animalId],
+    queryFn: () => api.privateRecord(animalId),
+  });
+  useEffect(() => {
+    if (query.data) {
+      setNotes(query.data.internal_notes);
+      setMedical(query.data.medical_summaries?.notes ?? '');
+    }
+  }, [query.data]);
+  const save = useMutation({
+    mutationFn: () =>
+      api.command(
+        'update_animal_care_record',
+        { p_id: animalId, p_internal_notes: notes, p_medical_notes: medical, p_reason: reason },
+        user?.id,
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['careRecord', animalId] }),
+  });
+  if (query.isLoading) return <Loading />;
+  if (query.error) return <ErrorState error={query.error} />;
+  return (
+    <Card>
+      <Heading level={2}>Private care record</Heading>
+      <Notice>
+        Only authorized shelter staff can read these records. Updating private notes does not change
+        the public listing.
+      </Notice>
+      <Field
+        label="Internal intake / custody notes"
+        value={notes}
+        onChangeText={setNotes}
+        multiline
+        maxLength={10000}
+      />
+      <Field
+        label="Private medical summary"
+        value={medical}
+        onChangeText={setMedical}
+        multiline
+        maxLength={10000}
+      />
+      <Field label="Reason for the private record change" value={reason} onChangeText={setReason} />
+      {!!save.error && <Notice tone="error">{errorMessage(save.error)}</Notice>}
+      {save.isSuccess && <Notice tone="success">Private care record saved.</Notice>}
+      <Button
+        variant="secondary"
+        loading={save.isPending}
+        disabled={reason.trim().length < 5}
+        onPress={() => save.mutate()}
+      >
+        Save private care record
+      </Button>
+    </Card>
+  );
+}

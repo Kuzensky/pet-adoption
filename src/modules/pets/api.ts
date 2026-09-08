@@ -1,0 +1,487 @@
+import * as Crypto from 'expo-crypto';
+import { isDemo, requireClient } from '../../lib/supabase';
+import type { Database } from '../../lib/database.types';
+import { demo, clone } from './demo';
+import type {
+  Application,
+  Assignment,
+  Audit,
+  Filters,
+  History,
+  Notification,
+  Pet,
+  Profile,
+  Rescue,
+  RoleRequest,
+} from './types';
+import type { ApplicationInput, RescueInput } from './schemas';
+
+export function errorMessage(error: unknown): string {
+  const message =
+    error && typeof error === 'object' && 'message' in error
+      ? String(error.message)
+      : 'Something went wrong. Please try again.';
+  if (message.includes('schema cache') || message.includes('does not exist'))
+    return 'The shelter database is being set up. Please try again shortly.';
+  if (message.includes('Failed to fetch') || message.includes('Network request failed'))
+    return 'We couldn’t connect. Check your internet connection and try again.';
+  return message;
+}
+async function result<T>(request: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+  const { data, error } = await request;
+  if (error) throw error;
+  return data as T;
+}
+async function signMedia(pet: Pet): Promise<Pet> {
+  const media = await Promise.all(
+    (pet.media ?? []).map(async (m) => {
+      if (m.url || !m.path) return m;
+      const { data } = await requireClient().storage.from('pet-media').createSignedUrl(m.path, 900);
+      return { ...m, url: data?.signedUrl };
+    }),
+  );
+  return { ...pet, media };
+}
+export const api = {
+  async pets(filters: Filters = {}, id?: string): Promise<Pet[]> {
+    if (isDemo) {
+      const pets = demo.pets.filter(
+        (p) =>
+          p.status === 'published' &&
+          p.availability !== 'adopted' &&
+          (!id || p.id === id) &&
+          (!filters.search ||
+            `${p.name} ${p.breed}`.toLowerCase().includes(filters.search.toLowerCase())) &&
+          (!filters.species || p.species === filters.species) &&
+          (!filters.age || p.age_group === filters.age) &&
+          (!filters.size || p.size === filters.size) &&
+          (!filters.sex || p.sex === filters.sex) &&
+          (!filters.availability || p.availability === filters.availability),
+      );
+      return clone(
+        pets
+          .slice((filters.page ?? 0) * 12, ((filters.page ?? 0) + 1) * 12)
+          .map((p) => ({ ...p, total_count: pets.length })),
+      );
+    }
+    const pets = await result<Pet[]>(
+      requireClient().rpc('get_public_pets', {
+        p_search: filters.search ?? '',
+        p_species: filters.species || undefined,
+        p_age: filters.age || undefined,
+        p_size: filters.size || undefined,
+        p_sex: filters.sex || undefined,
+        p_availability: filters.availability || undefined,
+        p_page: filters.page ?? 0,
+        p_id: id ?? undefined,
+      }),
+    );
+    return Promise.all(pets.map(signMedia));
+  },
+  async applications(): Promise<Application[]> {
+    return isDemo
+      ? clone(demo.applications)
+      : result<Application[]>(requireClient().rpc('get_applications'));
+  },
+  async history(type: string, id: string): Promise<History[]> {
+    return isDemo
+      ? clone(demo.histories.filter((h) => h.entity_type === type && h.entity_id === id))
+      : result<History[]>(
+          requireClient()
+            .from('status_history')
+            .select('*')
+            .eq('entity_type', type)
+            .eq('entity_id', id)
+            .order('created_at'),
+        );
+  },
+  async listings(): Promise<Pet[]> {
+    if (isDemo) return clone(demo.pets);
+    const data = await result<
+      (Pet & { pet_media: Pet['media']; animals: { status: Pet['availability'] } })[]
+    >(
+      requireClient()
+        .from('pet_listings')
+        .select('*,pet_media(path,alt_text),animals(status)')
+        .order('created_at', { ascending: false })
+        .limit(100),
+    );
+    return Promise.all(
+      data.map((p) => signMedia({ ...p, media: p.pet_media, availability: p.animals.status })),
+    );
+  },
+  async rescues(): Promise<Rescue[]> {
+    return isDemo
+      ? clone(demo.rescues)
+      : result<Rescue[]>(
+          requireClient()
+            .from('rescue_reports')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(100),
+        );
+  },
+  async assignments(): Promise<Assignment[]> {
+    return isDemo
+      ? clone(demo.assignments)
+      : result<Assignment[]>(
+          requireClient()
+            .from('rescue_assignments')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(100),
+        );
+  },
+  async notifications(): Promise<Notification[]> {
+    return isDemo
+      ? clone(demo.notifications)
+      : result<Notification[]>(
+          requireClient()
+            .from('notifications')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(100),
+        );
+  },
+  async profiles(): Promise<Profile[]> {
+    return isDemo
+      ? clone(demo.profiles)
+      : result<Profile[]>(
+          requireClient()
+            .from('profiles')
+            .select('*,memberships(role)')
+            .order('created_at', { ascending: false })
+            .limit(100),
+        );
+  },
+  async roleRequests(): Promise<RoleRequest[]> {
+    return isDemo
+      ? clone(demo.requests)
+      : result<RoleRequest[]>(
+          requireClient()
+            .from('role_requests')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(100),
+        );
+  },
+  async audit(): Promise<Audit[]> {
+    return isDemo
+      ? clone(demo.audit).reverse()
+      : result<Audit[]>(
+          requireClient()
+            .from('audit_events')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(100),
+        );
+  },
+  async submitApplication(
+    id: string,
+    answers: ApplicationInput,
+    key: string,
+    userId: string,
+  ): Promise<string> {
+    if (!isDemo)
+      return result<string>(
+        requireClient().rpc('submit_application', {
+          p_listing_id: id,
+          p_answers: answers,
+          p_idempotency_key: key,
+        }),
+      );
+    const pet = demo.pets.find((p) => p.id === id);
+    if (!pet || pet.availability !== 'in_care') throw new Error('This pet is no longer available.');
+    if (
+      demo.applications.some(
+        (a) =>
+          a.adopter_id === userId &&
+          a.listing_id === id &&
+          ['submitted', 'under_review', 'interview', 'approved'].includes(a.status),
+      )
+    )
+      throw new Error('You already have an active application for this pet.');
+    const appId = Crypto.randomUUID();
+    demo.applications.push({
+      id: appId,
+      animal_id: pet.animal_id,
+      listing_id: id,
+      adopter_id: userId,
+      status: 'submitted',
+      answers,
+      checklist: {},
+      interview_at: null,
+      interview_details: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      pet_name: pet.name,
+    });
+    event('application', appId, null, 'submitted', 'Application submitted', userId);
+    return appId;
+  },
+  async submitRescue(data: RescueInput, key: string, userId?: string): Promise<string> {
+    if (isDemo) {
+      const id = Crypto.randomUUID();
+      demo.rescues.push({
+        ...data,
+        id,
+        reporter_id: userId ?? null,
+        status: 'submitted',
+        created_at: new Date().toISOString(),
+      });
+      event('rescue', id, null, 'submitted', 'Private report received', userId);
+      return id;
+    }
+    const { data: response, error } = await requireClient().functions.invoke(
+      'submit-rescue-report',
+      { body: { ...data, idempotency_key: key } },
+    );
+    if (error) {
+      const body = await error.context?.json?.().catch(() => null);
+      throw new Error(body?.error?.message ?? error.message);
+    }
+    return response.id;
+  },
+  async command(
+    name: string,
+    args: Record<string, unknown>,
+    actor = 'demo-staff',
+  ): Promise<unknown> {
+    if (!isDemo) {
+      type Commands = Database['public']['Functions'];
+      // The shared action dialog supplies a dynamic command envelope. SQL validates
+      // its payload, authorization and current resource state atomically.
+      return result(
+        requireClient().rpc(name as keyof Commands, args as Commands[keyof Commands]['Args']),
+      );
+    }
+    const id = String(args.p_id ?? '');
+    const reason = String(args.p_reason ?? 'Updated by the shelter');
+    const app = demo.applications.find((a) => a.id === id);
+    const listing = demo.pets.find((p) => p.id === id);
+    const report = demo.rescues.find((r) => r.id === id);
+    const assignment = demo.assignments.find((a) => a.id === id);
+    if (name === 'create_animal_and_listing') {
+      const data = args.p_data as Partial<Pet>;
+      const createdId = Crypto.randomUUID();
+      demo.pets.unshift({
+        ...demo.pets[0],
+        ...data,
+        id: createdId,
+        animal_id: Crypto.randomUUID(),
+        status: 'draft',
+        version: 1,
+        availability: 'in_care',
+        media: [],
+        total_count: 0,
+      });
+      event('listing', createdId, null, 'draft', 'Listing created', actor);
+      return createdId;
+    }
+    if (listing) {
+      const transitions: Record<string, string> = {
+        submit_listing_for_review: 'pending_review',
+        approve_listing: 'published',
+        reject_listing: 'rejected',
+        revise_listing: 'draft',
+        archive_listing: 'archived',
+        edit_listing: 'draft',
+      };
+      if (name === 'edit_listing') Object.assign(listing, args.p_data);
+      if (transitions[name]) {
+        const previous = listing.status;
+        listing.status = transitions[name];
+        listing.version++;
+        listing.rejection_reason = name === 'reject_listing' ? reason : undefined;
+        event('listing', id, previous, listing.status, reason, actor);
+        return;
+      }
+    }
+    if (app) {
+      const transitions: Record<string, Application['status']> = {
+        start_application_review: 'under_review',
+        schedule_application_interview: 'interview',
+        approve_application: 'approved',
+        reject_application: 'rejected',
+        withdraw_application: 'withdrawn',
+        complete_placement: 'placement_completed',
+        fail_placement: 'placement_failed',
+      };
+      const next = transitions[name];
+      const pet = demo.pets.find((p) => p.animal_id === app.animal_id)!;
+      if (name === 'approve_application' && pet.availability !== 'in_care')
+        throw new Error('Another application already holds this animal.');
+      if (next) {
+        const previous = app.status;
+        app.status = next;
+        if (name === 'schedule_application_interview') {
+          app.interview_at = String(args.p_interview_at);
+          app.interview_details = String(args.p_interview_details);
+        }
+        if (next === 'approved') pet.availability = 'on_hold';
+        if (next === 'placement_completed') {
+          pet.availability = 'adopted';
+          pet.status = 'archived';
+        }
+        if (previous === 'approved' && ['withdrawn', 'placement_failed'].includes(next))
+          pet.availability = 'in_care';
+        event('application', id, previous, next, reason, actor, app.adopter_id);
+        return;
+      }
+    }
+    if (report) {
+      if (name === 'assign_rescue_report') {
+        const assignmentId = Crypto.randomUUID();
+        demo.assignments.push({
+          id: assignmentId,
+          report_id: id,
+          volunteer_id: String(args.p_volunteer_id),
+          safety_instructions: String(args.p_safety_instructions),
+          status: 'offered',
+          created_at: new Date().toISOString(),
+        });
+        event('rescue', id, report.status, 'assigned', reason, actor);
+        report.status = 'assigned';
+        return assignmentId;
+      }
+      const next = (
+        {
+          triage_rescue_report: 'triaged',
+          start_rescue_response: 'in_progress',
+          resolve_rescue_report: 'resolved',
+          close_rescue_report: 'closed',
+        } as Record<string, string>
+      )[name];
+      if (next) {
+        event('rescue', id, report.status, next, reason, actor);
+        report.status = next;
+        report.triage_notes = reason;
+        return;
+      }
+    }
+    if (assignment) {
+      if (name === 'get_assignment_location')
+        return demo.rescues.filter((r) => r.id === assignment.report_id);
+      const next = (
+        {
+          accept_assignment: 'accepted',
+          decline_assignment: 'declined',
+          complete_assignment: 'completed',
+        } as Record<string, string>
+      )[name];
+      if (next) {
+        event('assignment', id, assignment.status, next, reason, actor);
+        assignment.status = next;
+        const rescue = demo.rescues.find((r) => r.id === assignment.report_id);
+        if (rescue)
+          rescue.status =
+            next === 'accepted' ? 'in_progress' : next === 'declined' ? 'triaged' : 'resolved';
+        return;
+      }
+    }
+    if (name === 'request_volunteer_access') {
+      demo.requests.push({
+        id: Crypto.randomUUID(),
+        user_id: actor,
+        reason,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+      });
+      return;
+    }
+    if (name === 'decide_role_request') {
+      const request = demo.requests.find((r) => r.id === id);
+      if (request) request.status = args.p_approve ? 'approved' : 'rejected';
+      return;
+    }
+    if (name === 'set_member_role') {
+      const profile = demo.profiles.find((p) => p.id === args.p_user_id);
+      if (profile) {
+        profile.memberships = profile.memberships?.filter((m) => m.role !== args.p_role);
+        if (args.p_grant)
+          profile.memberships?.push({ role: args.p_role as import('./types').Role });
+      }
+      return;
+    }
+    if (name === 'mark_notification_read') {
+      const notification = demo.notifications.find((n) => n.id === id);
+      if (notification) notification.read_at = new Date().toISOString();
+      return;
+    }
+    if (name === 'update_animal_care_record' || name === 'record_assignment_progress') {
+      event('animal', id, null, 'care_record_updated', reason, actor);
+      return;
+    }
+    if (name === 'get_delivery_health') return [{ pending: 0, failed: 0, delivered: 0 }];
+    throw new Error('This action is unavailable in the demo.');
+  },
+  async privateRecord(
+    animalId: string,
+  ): Promise<{ internal_notes: string; medical_summaries: { notes: string } | null }> {
+    if (isDemo)
+      return {
+        internal_notes: 'Demo intake record. No real private information.',
+        medical_summaries: { notes: 'Care needs are discussed during the interview.' },
+      };
+    return result(
+      requireClient()
+        .from('animals')
+        .select('internal_notes,medical_summaries(notes)')
+        .eq('id', animalId)
+        .single(),
+    );
+  },
+  async uploadPhoto(listingId: string, uri: string, alt: string): Promise<void> {
+    if (isDemo) {
+      const listing = demo.pets.find((p) => p.id === listingId);
+      if (listing) listing.media.push({ path: '', url: uri, alt_text: alt });
+      return;
+    }
+    const blob = await (await fetch(uri)).blob();
+    const { error } = await requireClient().functions.invoke(
+      `upload-pet-media?listing_id=${encodeURIComponent(listingId)}&alt=${encodeURIComponent(alt)}`,
+      { body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg' } },
+    );
+    if (error) {
+      const body = await error.context?.json?.().catch(() => null);
+      throw new Error(body?.error?.message ?? error.message);
+    }
+  },
+};
+function event(
+  type: string,
+  id: string,
+  previous: string | null | undefined,
+  next: string,
+  reason: string,
+  actor = 'demo-staff',
+  recipient?: string,
+) {
+  demo.histories.push({
+    id: demo.histories.length + 1,
+    entity_type: type,
+    entity_id: id,
+    actor_id: actor,
+    previous_state: previous ?? null,
+    new_state: next,
+    reason,
+    created_at: new Date().toISOString(),
+  });
+  demo.audit.push({
+    id: demo.audit.length + 1,
+    actor_id: actor,
+    action: next,
+    entity_type: type,
+    entity_id: id,
+    created_at: new Date().toISOString(),
+  });
+  if (recipient)
+    demo.notifications.unshift({
+      id: Crypto.randomUUID(),
+      user_id: recipient,
+      title: 'Application update',
+      body: `Your application is now ${next.replaceAll('_', ' ')}.`,
+      read_at: null,
+      created_at: new Date().toISOString(),
+    });
+}

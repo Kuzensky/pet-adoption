@@ -1,0 +1,997 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: '14.5';
+  };
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json;
+          operationName?: string;
+          query?: string;
+          variables?: Json;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+  public: {
+    Tables: {
+      adoption_applications: {
+        Row: {
+          adopter_id: string;
+          animal_id: string;
+          answers: Json;
+          checklist: Json;
+          created_at: string;
+          id: string;
+          idempotency_key: string;
+          interview_at: string | null;
+          interview_details: string | null;
+          listing_id: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          adopter_id: string;
+          animal_id: string;
+          answers: Json;
+          checklist?: Json;
+          created_at?: string;
+          id?: string;
+          idempotency_key: string;
+          interview_at?: string | null;
+          interview_details?: string | null;
+          listing_id: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          adopter_id?: string;
+          animal_id?: string;
+          answers?: Json;
+          checklist?: Json;
+          created_at?: string;
+          id?: string;
+          idempotency_key?: string;
+          interview_at?: string | null;
+          interview_details?: string | null;
+          listing_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'adoption_applications_adopter_id_fkey';
+            columns: ['adopter_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'adoption_applications_animal_id_fkey';
+            columns: ['animal_id'];
+            isOneToOne: false;
+            referencedRelation: 'animals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'adoption_applications_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'pet_listings';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      animals: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          internal_notes: string;
+          name: string;
+          organization_id: string;
+          status: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          internal_notes?: string;
+          name: string;
+          organization_id?: string;
+          status?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          internal_notes?: string;
+          name?: string;
+          organization_id?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'animals_organization_id_fkey';
+            columns: ['organization_id'];
+            isOneToOne: false;
+            referencedRelation: 'organizations';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      audit_events: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          created_at: string;
+          entity_id: string;
+          entity_type: string;
+          id: number;
+          metadata: Json;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          created_at?: string;
+          entity_id: string;
+          entity_type: string;
+          id?: never;
+          metadata?: Json;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          created_at?: string;
+          entity_id?: string;
+          entity_type?: string;
+          id?: never;
+          metadata?: Json;
+        };
+        Relationships: [];
+      };
+      medical_summaries: {
+        Row: {
+          animal_id: string;
+          notes: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          animal_id: string;
+          notes: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          animal_id?: string;
+          notes?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'medical_summaries_animal_id_fkey';
+            columns: ['animal_id'];
+            isOneToOne: true;
+            referencedRelation: 'animals';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      memberships: {
+        Row: {
+          approved_by: string | null;
+          created_at: string;
+          organization_id: string;
+          role: string;
+          user_id: string;
+        };
+        Insert: {
+          approved_by?: string | null;
+          created_at?: string;
+          organization_id?: string;
+          role: string;
+          user_id: string;
+        };
+        Update: {
+          approved_by?: string | null;
+          created_at?: string;
+          organization_id?: string;
+          role?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'memberships_organization_id_fkey';
+            columns: ['organization_id'];
+            isOneToOne: false;
+            referencedRelation: 'organizations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'memberships_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          read_at: string | null;
+          title: string;
+          user_id: string;
+        };
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: string;
+          read_at?: string | null;
+          title: string;
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          read_at?: string | null;
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notifications_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      organizations: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          singleton: boolean;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          singleton?: boolean;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          singleton?: boolean;
+        };
+        Relationships: [];
+      };
+      pet_listings: {
+        Row: {
+          age_group: string;
+          age_label: string;
+          animal_id: string;
+          breed: string;
+          care_requirements: string;
+          created_at: string;
+          description: string;
+          id: string;
+          name: string;
+          published_at: string | null;
+          rejection_reason: string | null;
+          sex: string;
+          size: string;
+          species: string;
+          status: string;
+          temperament: string[];
+          version: number;
+        };
+        Insert: {
+          age_group: string;
+          age_label: string;
+          animal_id: string;
+          breed: string;
+          care_requirements: string;
+          created_at?: string;
+          description: string;
+          id?: string;
+          name: string;
+          published_at?: string | null;
+          rejection_reason?: string | null;
+          sex: string;
+          size: string;
+          species: string;
+          status?: string;
+          temperament?: string[];
+          version?: number;
+        };
+        Update: {
+          age_group?: string;
+          age_label?: string;
+          animal_id?: string;
+          breed?: string;
+          care_requirements?: string;
+          created_at?: string;
+          description?: string;
+          id?: string;
+          name?: string;
+          published_at?: string | null;
+          rejection_reason?: string | null;
+          sex?: string;
+          size?: string;
+          species?: string;
+          status?: string;
+          temperament?: string[];
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pet_listings_animal_id_fkey';
+            columns: ['animal_id'];
+            isOneToOne: true;
+            referencedRelation: 'animals';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      pet_media: {
+        Row: {
+          alt_text: string;
+          created_at: string;
+          id: string;
+          listing_id: string;
+          path: string;
+          position: number;
+        };
+        Insert: {
+          alt_text: string;
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          path: string;
+          position: number;
+        };
+        Update: {
+          alt_text?: string;
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          path?: string;
+          position?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pet_media_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'pet_listings';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      placements: {
+        Row: {
+          animal_id: string;
+          application_id: string;
+          completed_at: string;
+          completed_by: string;
+          handover_notes: string;
+          id: string;
+        };
+        Insert: {
+          animal_id: string;
+          application_id: string;
+          completed_at?: string;
+          completed_by: string;
+          handover_notes: string;
+          id?: string;
+        };
+        Update: {
+          animal_id?: string;
+          application_id?: string;
+          completed_at?: string;
+          completed_by?: string;
+          handover_notes?: string;
+          id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'placements_animal_id_fkey';
+            columns: ['animal_id'];
+            isOneToOne: true;
+            referencedRelation: 'animals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'placements_application_id_fkey';
+            columns: ['application_id'];
+            isOneToOne: true;
+            referencedRelation: 'adoption_applications';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      profiles: {
+        Row: {
+          created_at: string;
+          full_name: string;
+          id: string;
+        };
+        Insert: {
+          created_at?: string;
+          full_name: string;
+          id: string;
+        };
+        Update: {
+          created_at?: string;
+          full_name?: string;
+          id?: string;
+        };
+        Relationships: [];
+      };
+      rescue_assignments: {
+        Row: {
+          assigned_by: string;
+          created_at: string;
+          id: string;
+          report_id: string;
+          safety_instructions: string;
+          status: string;
+          volunteer_id: string;
+        };
+        Insert: {
+          assigned_by: string;
+          created_at?: string;
+          id?: string;
+          report_id: string;
+          safety_instructions: string;
+          status?: string;
+          volunteer_id: string;
+        };
+        Update: {
+          assigned_by?: string;
+          created_at?: string;
+          id?: string;
+          report_id?: string;
+          safety_instructions?: string;
+          status?: string;
+          volunteer_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'rescue_assignments_report_id_fkey';
+            columns: ['report_id'];
+            isOneToOne: false;
+            referencedRelation: 'rescue_reports';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'rescue_assignments_volunteer_id_fkey';
+            columns: ['volunteer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      rescue_reports: {
+        Row: {
+          created_at: string;
+          description: string;
+          id: string;
+          idempotency_key: string;
+          latitude: number | null;
+          location_details: string;
+          longitude: number | null;
+          payload_hash: string;
+          reporter_contact: string;
+          reporter_id: string | null;
+          reporter_name: string;
+          status: string;
+          triage_notes: string | null;
+          updated_at: string;
+          urgency: string;
+        };
+        Insert: {
+          created_at?: string;
+          description: string;
+          id?: string;
+          idempotency_key: string;
+          latitude?: number | null;
+          location_details: string;
+          longitude?: number | null;
+          payload_hash: string;
+          reporter_contact: string;
+          reporter_id?: string | null;
+          reporter_name: string;
+          status?: string;
+          triage_notes?: string | null;
+          updated_at?: string;
+          urgency: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string;
+          id?: string;
+          idempotency_key?: string;
+          latitude?: number | null;
+          location_details?: string;
+          longitude?: number | null;
+          payload_hash?: string;
+          reporter_contact?: string;
+          reporter_id?: string | null;
+          reporter_name?: string;
+          status?: string;
+          triage_notes?: string | null;
+          updated_at?: string;
+          urgency?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'rescue_reports_reporter_id_fkey';
+            columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      role_requests: {
+        Row: {
+          created_at: string;
+          decision_reason: string | null;
+          id: string;
+          reason: string;
+          role: string;
+          status: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          decision_reason?: string | null;
+          id?: string;
+          reason: string;
+          role?: string;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          decision_reason?: string | null;
+          id?: string;
+          reason?: string;
+          role?: string;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'role_requests_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      status_history: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          entity_id: string;
+          entity_type: string;
+          id: number;
+          new_state: string;
+          previous_state: string | null;
+          reason: string;
+        };
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          entity_id: string;
+          entity_type: string;
+          id?: never;
+          new_state: string;
+          previous_state?: string | null;
+          reason: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          entity_id?: string;
+          entity_type?: string;
+          id?: never;
+          new_state?: string;
+          previous_state?: string | null;
+          reason?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      accept_assignment: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      approve_application: {
+        Args: { p_checklist: Json; p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      approve_listing: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      archive_listing: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      assign_rescue_report: {
+        Args: {
+          p_id: string;
+          p_safety_instructions: string;
+          p_volunteer_id: string;
+        };
+        Returns: string;
+      };
+      attach_pet_media: {
+        Args: {
+          p_actor: string;
+          p_alt: string;
+          p_listing_id: string;
+          p_path: string;
+        };
+        Returns: string;
+      };
+      authorize_media_upload: {
+        Args: { p_actor: string; p_listing_id: string };
+        Returns: undefined;
+      };
+      claim_notification_jobs: {
+        Args: { p_limit?: number };
+        Returns: {
+          body: string;
+          id: string;
+          lease_token: string;
+          recipient: string;
+          title: string;
+        }[];
+      };
+      close_rescue_report: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      complete_assignment: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      complete_placement: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      create_animal_and_listing: { Args: { p_data: Json }; Returns: string };
+      decide_role_request: {
+        Args: { p_approve: boolean; p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      decline_assignment: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      edit_listing: {
+        Args: {
+          p_data: Json;
+          p_id: string;
+          p_reason: string;
+          p_version: number;
+        };
+        Returns: undefined;
+      };
+      fail_placement: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      finish_notification_job: {
+        Args: {
+          p_error?: string;
+          p_id: string;
+          p_lease_token: string;
+          p_success: boolean;
+        };
+        Returns: undefined;
+      };
+      get_applications: { Args: never; Returns: Json };
+      get_assignment_location: {
+        Args: { p_id: string };
+        Returns: {
+          description: string;
+          latitude: number;
+          location_details: string;
+          longitude: number;
+        }[];
+      };
+      get_delivery_health: {
+        Args: never;
+        Returns: {
+          delivered: number;
+          failed: number;
+          pending: number;
+        }[];
+      };
+      get_public_pets: {
+        Args: {
+          p_age?: string;
+          p_availability?: string;
+          p_id?: string;
+          p_limit?: number;
+          p_page?: number;
+          p_search?: string;
+          p_sex?: string;
+          p_size?: string;
+          p_species?: string;
+        };
+        Returns: {
+          age_group: string;
+          age_label: string;
+          animal_id: string;
+          availability: string;
+          breed: string;
+          care_requirements: string;
+          description: string;
+          id: string;
+          media: Json;
+          name: string;
+          sex: string;
+          size: string;
+          species: string;
+          temperament: string[];
+          total_count: number;
+        }[];
+      };
+      ingest_rescue_report: {
+        Args: {
+          p_data: Json;
+          p_payload_hash: string;
+          p_rate_key: string;
+          p_reporter_id: string;
+        };
+        Returns: string;
+      };
+      mark_notification_read: { Args: { p_id: string }; Returns: undefined };
+      record_assignment_progress: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      reject_application: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      reject_listing: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      request_volunteer_access: {
+        Args: { p_reason: string };
+        Returns: undefined;
+      };
+      resolve_rescue_report: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      revise_listing: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      run_retention: { Args: never; Returns: undefined };
+      schedule_application_interview: {
+        Args: {
+          p_id: string;
+          p_interview_at: string;
+          p_interview_details: string;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      set_member_role: {
+        Args: {
+          p_grant: boolean;
+          p_reason: string;
+          p_role: string;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
+      start_application_review: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      start_rescue_response: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      submit_application: {
+        Args: {
+          p_answers: Json;
+          p_idempotency_key: string;
+          p_listing_id: string;
+        };
+        Returns: string;
+      };
+      submit_listing_for_review: {
+        Args: { p_id: string; p_reason?: string };
+        Returns: undefined;
+      };
+      triage_rescue_report: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      update_animal_care_record: {
+        Args: {
+          p_id: string;
+          p_internal_notes: string;
+          p_medical_notes: string;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      withdraw_application: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>;
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>];
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
+      Row: infer R;
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
+    ? (DefaultSchema['Tables'] & DefaultSchema['Views'])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R;
+      }
+      ? R
+      : never
+    : never;
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
+      Insert: infer I;
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I;
+      }
+      ? I
+      : never
+    : never;
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
+      Update: infer U;
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U;
+      }
+      ? U
+      : never
+    : never;
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    keyof DefaultSchema['Enums'] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
+    ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
+    : never;
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    keyof DefaultSchema['CompositeTypes'] | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
+    ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
+    : never;
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {},
+  },
+} as const;
