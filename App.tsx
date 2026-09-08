@@ -35,18 +35,26 @@ const categories = [
   { label: 'Rabbits', icon: '🐰' },
 ];
 
+const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
+
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('All pets');
   const [search, setSearch] = useState('');
 
   const filteredPets = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const queryTerms = normalize(search).split(' ').filter(Boolean);
     return pets.filter((pet) => {
       const matchesCategory = selectedCategory === 'All pets' || pet.type === selectedCategory;
-      const matchesSearch = !query || `${pet.name} ${pet.breed} ${pet.location}`.toLowerCase().includes(query);
+      const searchableText = normalize(`${pet.name} ${pet.type} ${pet.breed} ${pet.age} ${pet.location}`);
+      const matchesSearch = queryTerms.every((term) => searchableText.includes(term));
       return matchesCategory && matchesSearch;
     });
   }, [search, selectedCategory]);
+
+  const hasSearch = normalize(search).length > 0;
+  const resultLabel = hasSearch || selectedCategory !== 'All pets'
+    ? `${filteredPets.length} ${filteredPets.length === 1 ? 'pet' : 'pets'} found`
+    : 'See all';
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -62,11 +70,12 @@ export default function App() {
 
         <View style={styles.searchBox}>
           <Text style={styles.searchIcon}>⌕</Text>
-          <TextInput value={search} onChangeText={setSearch} placeholder="Search by name, breed, or place" placeholderTextColor="#8E9A91" style={styles.searchInput} returnKeyType="search" />
-          <View style={styles.slidersButton}><Text style={styles.slidersIcon}>☷</Text></View>
+          <TextInput value={search} onChangeText={setSearch} placeholder="Search by name, breed, or place" placeholderTextColor="#8E9A91" style={styles.searchInput} returnKeyType="search" autoCorrect={false} autoCapitalize="none" />
+          {hasSearch ? <Pressable onPress={() => setSearch('')} style={styles.clearButton} accessibilityLabel="Clear search"><Text style={styles.clearText}>×</Text></Pressable> : null}
+          <Pressable style={styles.slidersButton} accessibilityLabel="Search filters"><Text style={styles.slidersIcon}>☷</Text></Pressable>
         </View>
 
-        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Meet your match</Text><Text style={styles.sectionAction}>See all</Text></View>
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Meet your match</Text><Text style={styles.sectionAction}>{resultLabel}</Text></View>
         <View style={styles.featureCard}>
           <View style={styles.featureCopy}>
             <Text style={styles.featureKicker}>PET OF THE WEEK</Text>
@@ -127,6 +136,8 @@ const styles = StyleSheet.create({
   searchBox: { height: 54, borderRadius: 17, backgroundColor: '#F0F4EF', flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 7, marginBottom: 28 },
   searchIcon: { fontSize: 27, lineHeight: 28, color: '#607267', transform: [{ rotate: '-20deg' }] },
   searchInput: { flex: 1, color: '#294035', fontSize: 13, paddingHorizontal: 10 },
+  clearButton: { width: 28, height: 40, alignItems: 'center', justifyContent: 'center' },
+  clearText: { color: '#64816C', fontSize: 25, lineHeight: 28, fontWeight: '300' },
   slidersButton: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D7E8D7' },
   slidersIcon: { color: '#356045', fontSize: 23, transform: [{ rotate: '90deg' }] },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
