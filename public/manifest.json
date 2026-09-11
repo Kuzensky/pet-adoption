@@ -1,10 +1,10 @@
 {
-  "name": "Kindred \u2014 Pet Adoption",
-  "short_name": "Kindred",
+  "name": "PawLink — Pet Adoption",
+  "short_name": "PawLink",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FCFAF6",
-  "theme_color": "#315C46",
+  "background_color": "#FFFFFF",
+  "theme_color": "#2563EB",
   "icons": [
     {
       "src": "/icon-192.png",

@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { z } from 'zod';
 import { isDemo, requireClient } from '../../lib/supabase';
 import { authRedirect, useAuth } from './provider';
 import { Page, TitleBlock, Card, Field, Button, Notice, Body, styles } from '../../components/ui';
+import { colors, space } from '../../lib/theme';
 import { errorMessage } from '../pets/api';
 import type { Role } from '../pets/types';
+
 export default function AuthScreen() {
   const params = useLocalSearchParams<{ next?: string; mode?: string }>();
   const router = useRouter();
@@ -97,7 +99,7 @@ export default function AuthScreen() {
       />
       {isDemo ? (
         <Card>
-          <Notice>
+          <Notice tone="attention">
             This is a temporary demo. Choose a sample persona to explore the workflows. These
             controls are never enabled in the connected app.
           </Notice>
@@ -105,6 +107,8 @@ export default function AuthScreen() {
             <Button
               key={role}
               variant="secondary"
+              fullWidth
+              icon="person-outline"
               onPress={() => {
                 demoLogin(role);
                 router.replace(destination as Href);
@@ -115,72 +119,97 @@ export default function AuthScreen() {
           ))}
         </Card>
       ) : (
-        <Card>
-          {mode === 'register' && (
-            <Field
-              label="Full name"
-              value={name}
-              onChangeText={setName}
-              autoComplete="name"
-              maxLength={100}
-            />
-          )}
-          {mode !== 'password' && (
-            <Field
-              label="Email address"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="email"
-              maxLength={200}
-            />
-          )}
-          {mode !== 'reset' && (
-            <Field
-              label={mode === 'password' ? 'New password' : 'Password'}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-              hint={mode === 'signin' ? undefined : 'At least 12 characters.'}
-              onSubmitEditing={() => void submit()}
-            />
-          )}
-          {!!error && <Notice tone="error">{error}</Notice>}
-          {!!message && <Notice tone="success">{message}</Notice>}
-          <Button loading={busy} onPress={() => void submit()}>
-            {mode === 'signin'
-              ? 'Sign in'
-              : mode === 'register'
-                ? 'Create adopter account'
-                : mode === 'reset'
-                  ? 'Send reset link'
-                  : 'Update password'}
-          </Button>
-          {mode === 'signin' && (
+        <>
+          <Card>
+            {mode === 'register' && (
+              <Field
+                label="Full name"
+                value={name}
+                onChangeText={setName}
+                autoComplete="name"
+                required
+                maxLength={100}
+              />
+            )}
+            {mode !== 'password' && (
+              <Field
+                label="Email address"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                autoComplete="email"
+                required
+                maxLength={200}
+              />
+            )}
+            {mode !== 'reset' && (
+              <Field
+                label={mode === 'password' ? 'New password' : 'Password'}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                required
+                hint={mode === 'signin' ? undefined : 'At least 12 characters.'}
+                onSubmitEditing={() => void submit()}
+              />
+            )}
+            {!!error && <Notice tone="error">{error}</Notice>}
+            {!!message && <Notice tone="success">{message}</Notice>}
+            <Button loading={busy} fullWidth onPress={() => void submit()}>
+              {mode === 'signin'
+                ? 'Sign in'
+                : mode === 'register'
+                  ? 'Create adopter account'
+                  : mode === 'reset'
+                    ? 'Send reset link'
+                    : 'Update password'}
+            </Button>
+            <View style={[styles.row, { gap: space.sm }]}>
+              {mode === 'signin' && (
+                <Button
+                  variant="ghost"
+                  small
+                  onPress={() => {
+                    setMode('reset');
+                    setError('');
+                    setMessage('');
+                  }}
+                >
+                  Forgot your password?
+                </Button>
+              )}
+              {(mode === 'signin' || mode === 'register') && (
+                <Button
+                  variant="ghost"
+                  small
+                  onPress={() => void resend()}
+                  disabled={busy || !email}
+                >
+                  Resend verification email
+                </Button>
+              )}
+            </View>
+          </Card>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.sm,
+              flexWrap: 'wrap',
+              paddingHorizontal: space.xs,
+            }}
+          >
+            <Body style={{ fontSize: 14 }}>
+              {mode === 'signin' ? 'New here?' : 'Already have an account?'}
+            </Body>
             <Button
               variant="ghost"
-              onPress={() => {
-                setMode('reset');
-                setError('');
-                setMessage('');
-              }}
-            >
-              Forgot your password?
-            </Button>
-          )}
-          {(mode === 'signin' || mode === 'register') && (
-            <Button variant="ghost" onPress={() => void resend()} disabled={busy || !email}>
-              Resend verification email
-            </Button>
-          )}
-          <View style={styles.row}>
-            <Body>{mode === 'signin' ? 'New here?' : 'Already have an account?'}</Body>
-            <Button
-              variant="ghost"
+              small
               onPress={() => {
                 setMode(mode === 'signin' ? 'register' : 'signin');
                 setError('');
@@ -191,15 +220,17 @@ export default function AuthScreen() {
             </Button>
           </View>
           {mode === 'register' && (
-            <Body style={{ fontSize: 12 }}>
+            <Body style={{ fontSize: 12, lineHeight: 19, color: colors.muted }}>
               By registering, you agree to the shelter’s privacy practices. Volunteer, staff, and
               administrator access require separate approval.
             </Body>
           )}
-          <Button href="/privacy" variant="ghost" small>
-            Privacy information
-          </Button>
-        </Card>
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button href="/privacy" variant="ghost" small icon="document-text-outline">
+              Privacy information
+            </Button>
+          </View>
+        </>
       )}
     </Page>
   );

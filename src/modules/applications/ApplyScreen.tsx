@@ -17,10 +17,13 @@ import {
   Check,
   Button,
   Body,
+  Heading,
   Empty,
   Loading,
   ErrorState,
 } from '../../components/ui';
+import { space } from '../../lib/theme';
+
 export default function ApplyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, loading } = useAuth();
@@ -102,19 +105,27 @@ export default function ApplyScreen() {
       <Notice>
         Your answers and contact details are visible only to you and authorized shelter staff.
       </Notice>
+
       <Card>
+        <Heading level={2}>How can we reach you?</Heading>
         <FormField
           control={form.control}
           name="contact"
           label="Contact email or phone"
           autoCapitalize="none"
+          required
         />
+      </Card>
+
+      <Card>
+        <Heading level={2}>About your home</Heading>
         <FormField
           control={form.control}
           name="home"
           label="Tell us about your home"
           placeholder="Your living space, household members, and any other pets…"
           multiline
+          required
         />
         <FormField
           control={form.control}
@@ -122,6 +133,7 @@ export default function ApplyScreen() {
           label="What is your experience with pets?"
           placeholder="First-time adopters are welcome. Tell us what you know and where you’d like support."
           multiline
+          required
         />
         <FormField
           control={form.control}
@@ -129,7 +141,12 @@ export default function ApplyScreen() {
           label="How would you care for your new companion?"
           placeholder="Daily routine, time alone, exercise, and veterinary care…"
           multiline
+          required
         />
+      </Card>
+
+      <Card>
+        <Heading level={2}>Your consent</Heading>
         <Controller
           control={form.control}
           name="consent"
@@ -144,21 +161,27 @@ export default function ApplyScreen() {
         {!!form.formState.errors.consent && (
           <Notice tone="error">{form.formState.errors.consent.message}</Notice>
         )}
-        <Button href="/privacy" variant="ghost" small>
-          Read privacy information
-        </Button>
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button href="/privacy" variant="ghost" small icon="document-text-outline">
+            Read privacy information
+          </Button>
+        </View>
+      </Card>
+
+      <View style={{ gap: space.md }}>
         {!!mutation.error && <Notice tone="error">{errorMessage(mutation.error)}</Notice>}
         <Button
           loading={mutation.isPending}
+          fullWidth
           onPress={form.handleSubmit((data) => mutation.mutate(data))}
         >
           Submit application
         </Button>
-        <Body style={{ fontSize: 12 }}>
+        <Body style={{ fontSize: 12, lineHeight: 19 }}>
           Submitting does not reserve a pet. A reservation begins after staff approval; adoption is
           final only when handover is complete.
         </Body>
-      </Card>
+      </View>
     </Page>
   );
 }

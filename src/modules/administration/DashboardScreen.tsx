@@ -1,47 +1,53 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/provider';
 import { api, errorMessage } from '../pets/api';
 import { isDemo } from '../../lib/supabase';
 import {
   Page,
-  TitleBlock,
   Body,
   Button,
   Card,
-  Heading,
+  CardHeader,
   Badge,
+  DataTable,
   Empty,
   Loading,
+  SkeletonList,
   ErrorState,
   Notice,
   Choices,
+  SectionHeader,
   styles,
+  type Column,
 } from '../../components/ui';
+import { Workspace, WorkspaceBanner } from '../../components/Workspace';
 import { ActionDialog, type Action } from '../../components/ActionDialog';
 import { ApplicationCards, Timeline } from '../applications/ApplicationCards';
-import { colors } from '../../lib/theme';
-import type { Assignment, Pet, Rescue, Role } from '../pets/types';
+import { colors, radius, space } from '../../lib/theme';
+import { dashboardGroups, defaultView, views, workspaceLinks } from './navigation';
+import type { Assignment, Audit, Pet, Profile, Rescue, Role } from '../pets/types';
 
 export default function DashboardScreen() {
   const { user, loading, signOut, demoLogin } = useAuth();
-  const [tab, setTab] = useState('applications');
+  // `view` lets the listing editor's sidebar return to the section it came
+  // from. Without it the dashboard opens on the role default, as before.
+  const params = useLocalSearchParams<{ view?: string }>();
+  const seeded = useRef(!!(params.view && views[params.view]));
+  const [tab, setTab] = useState(seeded.current ? params.view! : 'applications');
   const [action, setAction] = useState<Action | null>(null);
   const [error, setError] = useState('');
   const staff = !!user?.roles.some((r) => r === 'staff' || r === 'admin');
   const admin = !!user?.roles.includes('admin');
   const volunteer = !!user?.roles.includes('volunteer');
   useEffect(() => {
-    setTab(
-      user?.roles.includes('admin')
-        ? 'approvals'
-        : user?.roles.includes('staff')
-          ? 'pets'
-          : user?.roles.includes('volunteer')
-            ? 'assignments'
-            : 'applications',
-    );
+    if (seeded.current) {
+      seeded.current = false;
+      return;
+    }
+    setTab(defaultView(user?.roles ?? []));
   }, [user?.id]);
   if (loading)
     return (
@@ -60,72 +66,54 @@ export default function DashboardScreen() {
         </Empty>
       </Page>
     );
-  const tabs = [
-    ['applications', 'My applications'],
-    ['reports', 'My reports'],
-    ['notifications', 'Notifications'],
-    ...(staff
-      ? [
-          ['pets', 'Shelter pets'],
-          ['review', 'Application review'],
-          ['triage', 'Rescue triage'],
-        ]
-      : []),
-    ...(admin
-      ? [
-          ['approvals', 'Listing approvals'],
-          ['people', 'People & access'],
-          ['audit', 'Audit & delivery'],
-        ]
-      : []),
-    ...(volunteer ? [['assignments', 'My assignments']] : []),
-  ];
+
+  const view = views[tab] ?? views.applications;
+
   return (
-    <Page>
-      <View style={[styles.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}>
-        <TitleBlock
-          eyebrow="YOUR KINDRED WORKSPACE"
-          title={`Hello, ${user.name.split(' ')[0]}.`}
-          subtitle="Small steps, thoughtful care, and a new beginning ahead."
-        />
-        <Button
-          variant="ghost"
-          onPress={() => void signOut().catch((e) => setError(errorMessage(e)))}
-        >
-          Sign out
-        </Button>
-      </View>
-      <View style={styles.row}>
-        {user.roles.map((r) => (
-          <Badge key={r} value={r} />
-        ))}
-      </View>
-      {!!error && <Notice tone="error">{error}</Notice>}
-      {!!isDemo && (
-        <Choices
-          label="Demo persona — temporary sample workspace"
-          value={user.roles[user.roles.length - 1]}
-          options={['adopter', 'staff', 'admin', 'volunteer'].map((r) => ({ label: r, value: r }))}
-          onChange={(r) => demoLogin(r as Role)}
-        />
-      )}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
-      >
-        {tabs.map(([key, label]) => (
-          <Button
-            key={key}
-            variant={key === tab ? 'primary' : 'secondary'}
-            onPress={() => setTab(key)}
-            small
-          >
-            {label}
-          </Button>
-        ))}
-      </ScrollView>
+    <Workspace
+      title={view.title}
+      subtitle={view.subtitle}
+      groups={dashboardGroups(user.roles)}
+      links={workspaceLinks}
+      activeKey={tab}
+      onNavigate={setTab}
+      account={{
+        name: user.name,
+        email: user.email,
+        roles: user.roles,
+        onSignOut: () => void signOut().catch((e) => setError(errorMessage(e))),
+      }}
+      banner={
+        isDemo || error ? (
+          <WorkspaceBanner>
+            <View style={{ gap: space.md }}>
+              {!!error && <Notice tone="error">{error}</Notice>}
+              {!!isDemo && (
+                <View
+                  style={{
+                    backgroundColor: colors.highlightSoft,
+                    borderWidth: 1,
+                    borderColor: colors.highlightBorder,
+                    borderRadius: radius.md,
+                    padding: space.lg,
+                  }}
+                >
+                  <Choices
+                    label="Demo persona — temporary sample workspace"
+                    value={user.roles[user.roles.length - 1]}
+                    options={['adopter', 'staff', 'admin', 'volunteer'].map((r) => ({
+                      label: r,
+                      value: r,
+                    }))}
+                    onChange={(r) => demoLogin(r as Role)}
+                  />
+                </View>
+              )}
+            </View>
+          </WorkspaceBanner>
+        ) : null
+      }
+    >
       {tab === 'applications' && <ApplicationCards onAction={setAction} />}
       {tab === 'review' && staff && <ApplicationCards staff onAction={setAction} />}
       {(tab === 'pets' || tab === 'approvals') && staff && (
@@ -139,9 +127,10 @@ export default function DashboardScreen() {
       {tab === 'notifications' && <Notifications />}
       {tab === 'audit' && admin && <AuditPanel />}
       <ActionDialog action={action} onClose={() => setAction(null)} />
-    </Page>
+    </Workspace>
   );
 }
+
 function ListingQueue({
   approvals,
   admin,
@@ -152,21 +141,24 @@ function ListingQueue({
   onAction: (a: Action) => void;
 }) {
   const query = useQuery({ queryKey: ['listings'], queryFn: () => api.listings() });
-  if (query.isLoading) return <Loading />;
+  if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} retry={() => query.refetch()} />;
   const pets = query.data?.filter((p) => !approvals || p.status === 'pending_review');
   return (
-    <View style={{ gap: 20 }}>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Heading level={2}>
-          {approvals ? 'Ready for a careful look' : 'The shelter’s little residents'}
-        </Heading>
-        {!approvals && (
-          <Button href="/staff/listings/new" icon="add">
-            Intake a pet
-          </Button>
-        )}
-      </View>
+    <View style={{ gap: space.xl }}>
+      <SectionHeader
+        title={approvals ? 'Ready for a careful look' : 'The shelter’s little residents'}
+        count={pets?.length ?? 0}
+        countLabel={approvals ? 'awaiting approval' : 'in the shelter'}
+        tone={approvals && pets?.length ? 'attention' : 'neutral'}
+        actions={
+          approvals ? undefined : (
+            <Button href="/staff/listings/new" icon="add">
+              Intake a pet
+            </Button>
+          )
+        }
+      />
       {!pets?.length ? (
         <Empty
           title={approvals ? 'All caught up' : 'A fresh start for the shelter'}
@@ -182,6 +174,7 @@ function ListingQueue({
     </View>
   );
 }
+
 function ListingRow({
   pet: p,
   admin,
@@ -195,23 +188,32 @@ function ListingRow({
   const command = (command: string, title: string) => onAction({ command, id: p.id, title });
   return (
     <Card>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Heading level={3}>{p.name}</Heading>
-        <View style={styles.row}>
-          <Badge value={p.status || 'draft'} />
-          <Badge value={p.availability} />
+      <CardHeader
+        title={p.name}
+        meta={`${p.breed} · ${p.age_label} · ${p.media?.length ?? 0} photos`}
+        badges={
+          <>
+            <Badge value={p.status || 'draft'} />
+            <Badge value={p.availability} />
+          </>
+        }
+      />
+      {!!p.rejection_reason && <Notice tone="attention">{p.rejection_reason}</Notice>}
+      {p.status === 'pending_review' && admin && (
+        <View style={{ gap: space.md }}>
+          <Body style={{ fontSize: 14 }}>{p.description}</Body>
+          <Body style={{ fontSize: 14 }}>Care needs: {p.care_requirements}</Body>
+          <Body style={{ fontSize: 14 }}>Temperament: {p.temperament.join(', ')}</Body>
+          <ReviewPhotos pet={p} />
         </View>
-      </View>
-      <Body>
-        {p.breed} · {p.age_label} · {p.media?.length ?? 0} photos
-      </Body>
-      {!!p.rejection_reason && <Notice>{p.rejection_reason}</Notice>}
-      <View style={styles.row}>
+      )}
+      <View style={[styles.row, { gap: space.sm }]}>
         {['draft', 'published', 'rejected'].includes(p.status || '') && (
           <Button
             href={{ pathname: '/staff/listings/[id]', params: { id: p.id } }}
             small
             variant="secondary"
+            icon="create-outline"
           >
             Edit listing & photos
           </Button>
@@ -229,7 +231,11 @@ function ListingRow({
         )}
         {p.status === 'pending_review' && admin && (
           <>
-            <Button small onPress={() => command('approve_listing', 'Approve this public listing')}>
+            <Button
+              small
+              variant="success"
+              onPress={() => command('approve_listing', 'Approve this public listing')}
+            >
               Approve listing
             </Button>
             <Button
@@ -244,45 +250,48 @@ function ListingRow({
         {p.status === 'published' && (
           <Button
             small
-            variant="ghost"
+            variant="secondary"
             onPress={() => command('archive_listing', 'Archive the public listing')}
           >
             Archive
           </Button>
         )}
-        <Button small variant="ghost" onPress={() => setHistory(!history)}>
+        <Button
+          small
+          variant="ghost"
+          icon={history ? 'chevron-up' : 'chevron-down'}
+          onPress={() => setHistory(!history)}
+        >
           {history ? 'Hide history' : 'View history'}
         </Button>
       </View>
-      {p.status === 'pending_review' && admin && (
-        <>
-          <Body>{p.description}</Body>
-          <Body>Care needs: {p.care_requirements}</Body>
-          <Body>Temperament: {p.temperament.join(', ')}</Body>
-          <ReviewPhotos pet={p} />
-        </>
-      )}
       {!!history && <Timeline type="listing" id={p.id} />}
     </Card>
   );
 }
+
 function ReviewPhotos({ pet }: { pet: Pet }) {
-  const { Image } = require('react-native') as typeof import('react-native');
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { alignItems: 'flex-start' }]}>
       {pet.media.map((m, i) => (
-        <View key={m.path || i} style={{ width: 150, gap: 6 }}>
+        <View key={m.path || i} style={{ width: 148, gap: 6 }}>
           <Image
             source={{ uri: m.url }}
             accessibilityLabel={m.alt_text}
-            style={{ width: 150, height: 120, borderRadius: 10 }}
+            style={{
+              width: 148,
+              aspectRatio: 4 / 3,
+              borderRadius: radius.md,
+              backgroundColor: colors.surfaceAlt,
+            }}
           />
-          <Body style={{ fontSize: 11 }}>{m.alt_text}</Body>
+          <Body style={{ fontSize: 11, lineHeight: 16 }}>{m.alt_text}</Body>
         </View>
       ))}
     </View>
   );
 }
+
 function RescueQueue({ staff, onAction }: { staff: boolean; onAction: (a: Action) => void }) {
   const { user } = useAuth();
   const query = useQuery({ queryKey: ['rescues', user?.id], queryFn: () => api.rescues() });
@@ -291,12 +300,18 @@ function RescueQueue({ staff, onAction }: { staff: boolean; onAction: (a: Action
     queryFn: () => api.profiles(),
     enabled: staff,
   });
-  if (query.isLoading) return <Loading />;
+  if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} />;
   const reports = query.data?.filter((r) => staff || r.reporter_id === user?.id);
+  const open = reports?.filter((r) => !['resolved', 'closed'].includes(r.status)).length ?? 0;
   return (
-    <View style={{ gap: 20 }}>
-      <Heading level={2}>{staff ? 'Private rescue triage' : 'Your private reports'}</Heading>
+    <View style={{ gap: space.xl }}>
+      <SectionHeader
+        title={staff ? 'Private rescue triage' : 'Your private reports'}
+        count={open}
+        countLabel="open"
+        tone={open ? 'attention' : 'neutral'}
+      />
       <Notice>
         Exact locations and reporter contacts are private. Staff can triage and respond manually, or
         offer an assignment to an approved volunteer.
@@ -328,6 +343,7 @@ function RescueQueue({ staff, onAction }: { staff: boolean; onAction: (a: Action
     </View>
   );
 }
+
 function RescueCard({
   report: r,
   staff,
@@ -344,22 +360,24 @@ function RescueCard({
   const command = (command: string, title: string) => onAction({ command, id: r.id, title });
   return (
     <Card>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Heading level={3}>Report {r.id.slice(0, 8).toUpperCase()}</Heading>
-        <View style={styles.row}>
-          <Badge value={r.status} />
-          <Badge value={r.urgency} />
-        </View>
-      </View>
-      <Body>{r.description}</Body>
-      <Body>Location: {r.location_details}</Body>
+      <CardHeader
+        title={`Report ${r.id.slice(0, 8).toUpperCase()}`}
+        meta={`Received ${new Date(r.created_at).toLocaleString()}`}
+        badges={
+          <>
+            <Badge value={r.status} />
+            <Badge value={r.urgency} />
+          </>
+        }
+      />
+      <Body style={{ fontSize: 14 }}>{r.description}</Body>
+      <Body style={{ fontSize: 14 }}>Location: {r.location_details}</Body>
       {!!staff && (
-        <Body>
+        <Body style={{ fontSize: 14 }}>
           Reporter: {r.reporter_name} · {r.reporter_contact}
         </Body>
       )}
-      <Body style={{ fontSize: 12 }}>Received {new Date(r.created_at).toLocaleString()}</Body>
-      <View style={styles.row}>
+      <View style={[styles.row, { gap: space.sm }]}>
         {!!staff && (
           <>
             {r.status === 'submitted' && (
@@ -381,6 +399,7 @@ function RescueCard({
             {['triaged', 'in_progress'].includes(r.status) && (
               <Button
                 small
+                variant="success"
                 onPress={() => command('resolve_rescue_report', 'Resolve the rescue report')}
               >
                 Resolve
@@ -397,12 +416,24 @@ function RescueCard({
             )}
           </>
         )}
-        <Button small variant="ghost" onPress={() => setExpanded(!expanded)}>
+        <Button
+          small
+          variant="ghost"
+          icon={expanded ? 'chevron-up' : 'chevron-down'}
+          onPress={() => setExpanded(!expanded)}
+        >
           {expanded ? 'Hide timeline' : 'View timeline'}
         </Button>
       </View>
       {!!staff && r.status === 'triaged' && volunteers.length > 0 && (
-        <>
+        <View
+          style={{
+            gap: space.md,
+            paddingTop: space.lg,
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
+          }}
+        >
           <Choices
             label="Offer to an approved volunteer"
             value={volunteer}
@@ -426,21 +457,27 @@ function RescueCard({
           >
             Assign volunteer
           </Button>
-        </>
+        </View>
       )}
       {!!expanded && <Timeline type="rescue" id={r.id} />}
     </Card>
   );
 }
+
 function Assignments({ onAction }: { onAction: (a: Action) => void }) {
   const { user } = useAuth();
   const query = useQuery({ queryKey: ['assignments', user?.id], queryFn: () => api.assignments() });
-  if (query.isLoading) return <Loading />;
+  if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} />;
   const assignments = query.data?.filter((a) => a.volunteer_id === user?.id);
   return (
-    <View style={{ gap: 20 }}>
-      <Notice>
+    <View style={{ gap: space.xl }}>
+      <SectionHeader
+        title="Rescue assignments"
+        count={assignments?.length ?? 0}
+        countLabel="offered to you"
+      />
+      <Notice tone="attention">
         Accept only assignments you can safely handle. Exact locations are shared after acceptance.
         Contact shelter staff if you need help; do not enter private property without permission.
       </Notice>
@@ -455,6 +492,7 @@ function Assignments({ onAction }: { onAction: (a: Action) => void }) {
     </View>
   );
 }
+
 function AssignmentCard({
   assignment: a,
   onAction,
@@ -472,9 +510,11 @@ function AssignmentCard({
   });
   return (
     <Card>
-      <Heading level={3}>Rescue assignment {a.id.slice(0, 8)}</Heading>
-      <Badge value={a.status} />
-      <Body>{a.safety_instructions}</Body>
+      <CardHeader
+        title={`Rescue assignment ${a.id.slice(0, 8)}`}
+        badges={<Badge value={a.status} />}
+      />
+      <Body style={{ fontSize: 14 }}>{a.safety_instructions}</Body>
       {a.status === 'accepted' &&
         (location.error ? (
           <ErrorState error={location.error} />
@@ -487,7 +527,7 @@ function AssignmentCard({
             </Notice>
           ))
         ))}
-      <View style={styles.row}>
+      <View style={[styles.row, { gap: space.sm }]}>
         {(a.status === 'offered'
           ? ['accept', 'decline']
           : a.status === 'accepted'
@@ -496,7 +536,15 @@ function AssignmentCard({
         ).map((action) => (
           <Button
             key={action}
-            variant={action === 'decline' ? 'secondary' : 'primary'}
+            variant={
+              action === 'decline'
+                ? 'secondary'
+                : action === 'complete'
+                  ? 'success'
+                  : action === 'progress'
+                    ? 'secondary'
+                    : 'primary'
+            }
             small
             onPress={() =>
               onAction({
@@ -521,6 +569,7 @@ function AssignmentCard({
     </Card>
   );
 }
+
 function Notifications() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -529,11 +578,18 @@ function Notifications() {
     queryKey: ['notifications', user?.id],
     queryFn: () => api.notifications(),
   });
-  if (query.isLoading) return <Loading />;
+  if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} />;
   const rows = query.data?.filter((n) => n.user_id === user?.id);
+  const unread = rows?.filter((n) => !n.read_at).length ?? 0;
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: space.lg }}>
+      <SectionHeader
+        title="Your updates"
+        count={unread}
+        countLabel="unread"
+        tone={unread ? 'info' : 'neutral'}
+      />
       {!!error && <Notice tone="error">{error}</Notice>}
       {!rows?.length ? (
         <Empty
@@ -542,26 +598,29 @@ function Notifications() {
         />
       ) : (
         rows.map((n) => (
-          <Card key={n.id}>
-            <View style={[styles.row, { justifyContent: 'space-between' }]}>
-              <Heading level={3}>{n.title}</Heading>
-              {!n.read_at && <Badge value="new" />}
-            </View>
-            <Body>{n.body}</Body>
-            <Body style={{ fontSize: 12 }}>{new Date(n.created_at).toLocaleString()}</Body>
+          <Card key={n.id} tone={n.read_at ? undefined : 'info'}>
+            <CardHeader
+              title={n.title}
+              meta={new Date(n.created_at).toLocaleString()}
+              badges={n.read_at ? undefined : <Badge value="new" />}
+            />
+            <Body style={{ fontSize: 14 }}>{n.body}</Body>
             {!n.read_at && (
-              <Button
-                small
-                variant="ghost"
-                onPress={() =>
-                  void api
-                    .command('mark_notification_read', { p_id: n.id })
-                    .then(() => queryClient.invalidateQueries({ queryKey: ['notifications'] }))
-                    .catch((e) => setError(errorMessage(e)))
-                }
-              >
-                Mark as read
-              </Button>
+              <View style={{ alignItems: 'flex-start' }}>
+                <Button
+                  small
+                  variant="ghost"
+                  icon="checkmark-outline"
+                  onPress={() =>
+                    void api
+                      .command('mark_notification_read', { p_id: n.id })
+                      .then(() => queryClient.invalidateQueries({ queryKey: ['notifications'] }))
+                      .catch((e) => setError(errorMessage(e)))
+                  }
+                >
+                  Mark as read
+                </Button>
+              </View>
             )}
           </Card>
         ))
@@ -569,31 +628,93 @@ function Notifications() {
     </View>
   );
 }
+
 function PeopleQueue({ onAction }: { onAction: (a: Action) => void }) {
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: () => api.profiles() });
   const requests = useQuery({ queryKey: ['roleRequests'], queryFn: () => api.roleRequests() });
   const [role, setRole] = useState('staff');
-  if (profiles.isLoading || requests.isLoading) return <Loading />;
+  if (profiles.isLoading || requests.isLoading) return <SkeletonList />;
   if (profiles.error || requests.error)
     return <ErrorState error={profiles.error || requests.error} />;
+  const pending = requests.data?.filter((r) => r.status === 'pending') ?? [];
+  const people = profiles.data ?? [];
+  const columns: Column<Profile>[] = [
+    {
+      key: 'name',
+      header: 'Person',
+      flex: 2,
+      render: (p) => (
+        <View style={{ gap: 2, minWidth: 0 }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{p.full_name}</Text>
+          <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>
+            Account: {p.id}
+          </Text>
+        </View>
+      ),
+    },
+    {
+      key: 'roles',
+      header: 'Roles',
+      flex: 2,
+      render: (p) => (
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          {p.memberships?.length ? (
+            p.memberships.map((m) => <Badge key={m.role} value={m.role} />)
+          ) : (
+            <Badge value="adopter" />
+          )}
+        </View>
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Access',
+      flex: 2,
+      align: 'right',
+      render: (p) => {
+        const has = !!p.memberships?.some((m) => m.role === role);
+        return (
+          <Button
+            variant={has ? 'danger' : 'secondary'}
+            small
+            onPress={() =>
+              onAction({
+                command: 'set_member_role',
+                title: `${has ? 'Revoke' : 'Grant'} ${role} access for ${p.full_name}`,
+                args: { p_user_id: p.id, p_role: role, p_grant: !has },
+              })
+            }
+          >
+            {has ? 'Revoke' : 'Grant'} {role} access
+          </Button>
+        );
+      },
+    },
+  ];
   return (
-    <View style={{ gap: 20 }}>
-      <Heading level={2}>Volunteer requests</Heading>
-      {requests.data?.filter((r) => r.status === 'pending').length ? (
-        requests.data
-          .filter((r) => r.status === 'pending')
-          .map((r) => (
-            <Card key={r.id}>
-              <Heading level={3}>
-                {profiles.data?.find((p) => p.id === r.user_id)?.full_name || 'Adopter'}
-              </Heading>
-              <Body>{r.reason}</Body>
-              <View style={styles.row}>
+    <View style={{ gap: space.xxl }}>
+      <View style={{ gap: space.lg }}>
+        <SectionHeader
+          title="Volunteer requests"
+          count={pending.length}
+          countLabel="pending"
+          tone={pending.length ? 'attention' : 'neutral'}
+        />
+        {pending.length ? (
+          pending.map((r) => (
+            <Card key={r.id} tone="attention">
+              <CardHeader
+                title={profiles.data?.find((p) => p.id === r.user_id)?.full_name || 'Adopter'}
+                meta={`Requested ${new Date(r.created_at).toLocaleDateString()}`}
+                badges={<Badge value={r.status} />}
+              />
+              <Body style={{ fontSize: 14 }}>{r.reason}</Body>
+              <View style={[styles.row, { gap: space.sm }]}>
                 {[true, false].map((approve) => (
                   <Button
                     key={String(approve)}
                     small
-                    variant={approve ? 'primary' : 'danger'}
+                    variant={approve ? 'success' : 'danger'}
                     onPress={() =>
                       onAction({
                         command: 'decide_role_request',
@@ -609,51 +730,37 @@ function PeopleQueue({ onAction }: { onAction: (a: Action) => void }) {
               </View>
             </Card>
           ))
-      ) : (
-        <Body>No pending volunteer requests.</Body>
-      )}
-      <Heading level={2}>Shelter access</Heading>
-      <Notice>
-        Grant privileged access only after verifying the person with your shelter. A user can have
-        multiple roles. Revocations take effect on the next backend request.
-      </Notice>
-      <Choices
-        label="Role to manage"
-        value={role}
-        onChange={setRole}
-        options={['volunteer', 'staff', 'admin'].map((r) => ({ label: r, value: r }))}
-      />
-      {profiles.data?.map((p) => (
-        <Card key={p.id}>
-          <Heading level={3}>{p.full_name}</Heading>
-          <Body style={{ fontSize: 11 }}>Account: {p.id}</Body>
-          <View style={styles.row}>
-            {p.memberships?.map((m) => (
-              <Badge key={m.role} value={m.role} />
-            ))}
-          </View>
-          <Button
-            variant="secondary"
-            small
-            onPress={() =>
-              onAction({
-                command: 'set_member_role',
-                title: `${p.memberships?.some((m) => m.role === role) ? 'Revoke' : 'Grant'} ${role} access for ${p.full_name}`,
-                args: {
-                  p_user_id: p.id,
-                  p_role: role,
-                  p_grant: !p.memberships?.some((m) => m.role === role),
-                },
-              })
-            }
-          >
-            {p.memberships?.some((m) => m.role === role) ? 'Revoke' : 'Grant'} {role} access
-          </Button>
-        </Card>
-      ))}
+        ) : (
+          <Empty
+            title="No pending volunteer requests."
+            body="Requests from adopters who would like to volunteer will appear here for your decision."
+          />
+        )}
+      </View>
+
+      <View style={{ gap: space.lg }}>
+        <SectionHeader title="Shelter access" count={people.length} countLabel="people" />
+        <Notice tone="attention">
+          Grant privileged access only after verifying the person with your shelter. A user can have
+          multiple roles. Revocations take effect on the next backend request.
+        </Notice>
+        <Choices
+          label="Role to manage"
+          value={role}
+          onChange={setRole}
+          options={['volunteer', 'staff', 'admin'].map((r) => ({ label: r, value: r }))}
+        />
+        <DataTable
+          label="Shelter access by person"
+          columns={columns}
+          rows={people}
+          keyExtractor={(p) => p.id}
+        />
+      </View>
     </View>
   );
 }
+
 function AuditPanel() {
   const audit = useQuery({ queryKey: ['audit'], queryFn: () => api.audit() });
   const health = useQuery({
@@ -663,47 +770,124 @@ function AuditPanel() {
         { pending: number; failed: number; delivered: number }[]
       >,
   });
+  const columns: Column<Audit>[] = [
+    { key: 'action', header: 'Action', flex: 2, render: (a) => <Badge value={a.action} /> },
+    {
+      key: 'entity',
+      header: 'Entity',
+      flex: 2,
+      render: (a) => (
+        <Text style={{ fontSize: 13, color: colors.ink }}>
+          {a.entity_type} · {a.entity_id.slice(0, 8)}
+        </Text>
+      ),
+    },
+    {
+      key: 'actor',
+      header: 'Actor',
+      flex: 2,
+      priority: 'low',
+      render: (a) => (
+        <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
+          {a.actor_id ?? 'System / private report intake'}
+        </Text>
+      ),
+    },
+    {
+      key: 'when',
+      header: 'Recorded',
+      flex: 2,
+      align: 'right',
+      render: (a) => (
+        <Text style={{ fontSize: 12, color: colors.muted }}>
+          {new Date(a.created_at).toLocaleString()}
+        </Text>
+      ),
+    },
+  ];
   return (
-    <View style={{ gap: 20 }}>
-      <Heading level={2}>Notification delivery</Heading>
-      {health.error ? (
-        <ErrorState error={health.error} />
-      ) : (
-        health.data?.map((h, i) => (
-          <Card key={i}>
-            <Body>
-              {h.pending} queued · {h.failed} failed · {h.delivered} delivered
-            </Body>
-            <Body>
-              In-app updates remain available even when email delivery is delayed. Delivery retries
-              run separately from adoption decisions.
-            </Body>
-          </Card>
-        ))
-      )}
-      <Heading level={2}>Sensitive action audit</Heading>
-      {audit.isLoading ? (
-        <Loading />
-      ) : audit.error ? (
-        <ErrorState error={audit.error} />
-      ) : !audit.data?.length ? (
-        <Body>No sensitive actions recorded yet.</Body>
-      ) : (
-        audit.data.map((a) => (
-          <Card key={a.id}>
-            <View style={[styles.row, { justifyContent: 'space-between' }]}>
-              <Badge value={a.action} />
-              <Body style={{ fontSize: 11 }}>{new Date(a.created_at).toLocaleString()}</Body>
+    <View style={{ gap: space.xxl }}>
+      <View style={{ gap: space.lg }}>
+        <SectionHeader
+          title="Notification delivery"
+          subtitle="In-app updates remain available even when email delivery is delayed. Delivery retries run separately from adoption decisions."
+        />
+        {health.error ? (
+          <ErrorState error={health.error} />
+        ) : (
+          health.data?.map((h, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: space.lg, flexWrap: 'wrap' }}>
+              <Stat label="Queued" value={h.pending} tone={h.pending ? 'attention' : 'neutral'} />
+              <Stat label="Failed" value={h.failed} tone={h.failed ? 'danger' : 'neutral'} />
+              <Stat label="Delivered" value={h.delivered} tone="success" />
             </View>
-            <Body>
-              {a.entity_type} · {a.entity_id.slice(0, 8)}
-            </Body>
-            <Body style={{ fontSize: 11 }}>
-              Actor: {a.actor_id ?? 'System / private report intake'}
-            </Body>
-          </Card>
-        ))
-      )}
+          ))
+        )}
+      </View>
+
+      <View style={{ gap: space.lg }}>
+        <SectionHeader
+          title="Sensitive action audit"
+          count={audit.data?.length ?? 0}
+          countLabel="recorded"
+        />
+        {audit.isLoading ? (
+          <SkeletonList rows={2} />
+        ) : audit.error ? (
+          <ErrorState error={audit.error} />
+        ) : !audit.data?.length ? (
+          <Empty
+            title="No sensitive actions recorded yet."
+            body="Approvals, rejections, role changes and other privileged actions are logged here."
+          />
+        ) : (
+          <DataTable
+            label="Sensitive action audit"
+            columns={columns}
+            rows={audit.data}
+            keyExtractor={(a) => String(a.id)}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** Compact figure tile for the delivery counts the panel already loads. */
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: 'neutral' | 'attention' | 'danger' | 'success';
+}) {
+  const accent =
+    tone === 'attention'
+      ? colors.highlight
+      : tone === 'danger'
+        ? colors.danger
+        : tone === 'success'
+          ? colors.success
+          : colors.lineStrong;
+  return (
+    <View
+      style={{
+        flexGrow: 1,
+        flexBasis: 150,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderLeftWidth: 3,
+        borderLeftColor: accent,
+        borderRadius: radius.md,
+        padding: space.lg,
+        gap: 4,
+      }}
+    >
+      <Text style={{ fontSize: 13, color: colors.muted }}>{label}</Text>
+      <Text style={{ fontSize: 24, fontWeight: '700', color: colors.ink }}>{value}</Text>
     </View>
   );
 }

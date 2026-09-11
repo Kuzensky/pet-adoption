@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../pets/api';
 import type { Application } from '../pets/types';
@@ -9,32 +9,59 @@ import {
   Body,
   Button,
   Card,
+  CardHeader,
   Empty,
   ErrorState,
   Heading,
-  Loading,
+  SectionHeader,
+  SkeletonList,
+  statusTone,
   styles,
 } from '../../components/ui';
+import { colors, radius, space } from '../../lib/theme';
 import type { Action } from '../../components/ActionDialog';
+
 export function Timeline({ type, id }: { type: string; id: string }) {
   const query = useQuery({ queryKey: ['history', type, id], queryFn: () => api.history(type, id) });
-  if (query.isLoading) return <Loading />;
+  if (query.isLoading) return <SkeletonList rows={1} />;
   if (query.error) return <ErrorState error={query.error} />;
+  if (!query.data?.length) return null;
   return (
-    <View style={{ gap: 16 }}>
-      {query.data?.map((h) => (
-        <View
-          key={h.id}
-          style={{ borderLeftWidth: 2, borderLeftColor: '#CBD7C4', paddingLeft: 16, gap: 5 }}
-        >
-          <Badge value={h.new_state} />
-          <Body>{h.reason}</Body>
-          <Body style={{ fontSize: 11 }}>{new Date(h.created_at).toLocaleString()}</Body>
+    <View
+      style={{
+        gap: space.lg,
+        paddingTop: space.lg,
+        borderTopWidth: 1,
+        borderTopColor: colors.line,
+      }}
+    >
+      {query.data.map((h) => (
+        <View key={h.id} style={{ flexDirection: 'row', gap: space.md }}>
+          <View style={{ alignItems: 'center', width: 10 }}>
+            <View
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: radius.pill,
+                backgroundColor: colors.primary,
+                marginTop: 5,
+              }}
+            />
+            <View style={{ flex: 1, width: 2, backgroundColor: colors.line, marginTop: 4 }} />
+          </View>
+          <View style={{ gap: 5, flex: 1, paddingBottom: space.sm }}>
+            <Badge value={h.new_state} />
+            <Body style={{ fontSize: 14 }}>{h.reason}</Body>
+            <Text style={{ fontSize: 11, color: colors.muted }}>
+              {new Date(h.created_at).toLocaleString()}
+            </Text>
+          </View>
         </View>
       ))}
     </View>
   );
 }
+
 export function ApplicationCards({
   staff = false,
   onAction,
@@ -47,7 +74,7 @@ export function ApplicationCards({
     queryKey: ['applications', user?.id, staff],
     queryFn: () => api.applications(),
   });
-  if (query.isLoading) return <Loading />;
+  if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} retry={() => query.refetch()} />;
   const applications = query.data?.filter((a) => staff || a.adopter_id === user?.id);
   if (!applications?.length)
@@ -67,14 +94,24 @@ export function ApplicationCards({
         )}
       </Empty>
     );
+  const open = applications.filter(
+    (a) => !['placement_completed', 'rejected', 'withdrawn', 'placement_failed'].includes(a.status),
+  ).length;
   return (
-    <View style={{ gap: 20 }}>
+    <View style={{ gap: space.xl }}>
+      <SectionHeader
+        title={staff ? 'Applications to review' : 'Your adoption journeys'}
+        count={open}
+        countLabel="in progress"
+        tone={open ? 'info' : 'neutral'}
+      />
       {applications.map((a) => (
         <ApplicationCard key={a.id} application={a} staff={staff} onAction={onAction} />
       ))}
     </View>
   );
 }
+
 function ApplicationCard({
   application: a,
   staff,
@@ -86,24 +123,39 @@ function ApplicationCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const command = (name: string, title: string) => onAction({ command: name, id: a.id, title });
+  const tone = statusTone(a.status);
   return (
-    <Card>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Heading level={3}>{a.pet_name || 'Adoption application'}</Heading>
-        <Badge value={a.status} />
-      </View>
-      <Body style={{ fontSize: 12 }}>
-        Applied {new Date(a.created_at).toLocaleDateString()} · Ref {a.id.slice(0, 8)}
-      </Body>
+    <Card tone={tone === 'neutral' ? undefined : tone}>
+      <CardHeader
+        title={a.pet_name || 'Adoption application'}
+        meta={`Applied ${new Date(a.created_at).toLocaleDateString()} · Ref ${a.id.slice(0, 8)}`}
+        badges={<Badge value={a.status} />}
+      />
       {!!a.interview_at && (
-        <Card>
+        <View
+          style={{
+            backgroundColor: colors.primarySoft,
+            borderWidth: 1,
+            borderColor: colors.primaryBorder,
+            borderRadius: radius.md,
+            padding: space.lg,
+            gap: 4,
+          }}
+        >
           <Heading level={3}>Your interview</Heading>
-          <Body>{new Date(a.interview_at).toLocaleString()}</Body>
-          <Body>{a.interview_details}</Body>
-        </Card>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.primaryHover }}>
+            {new Date(a.interview_at).toLocaleString()}
+          </Text>
+          <Body style={{ fontSize: 14 }}>{a.interview_details}</Body>
+        </View>
       )}
-      <View style={styles.row}>
-        <Button variant="secondary" small onPress={() => setExpanded(!expanded)}>
+      <View style={[styles.row, { gap: space.sm }]}>
+        <Button
+          variant="secondary"
+          small
+          icon={expanded ? 'chevron-up' : 'chevron-down'}
+          onPress={() => setExpanded(!expanded)}
+        >
           {expanded ? 'Hide details' : 'View details & timeline'}
         </Button>
         {!staff && ['submitted', 'under_review', 'interview', 'approved'].includes(a.status) && (
@@ -155,6 +207,7 @@ function ApplicationCard({
               <>
                 <Button
                   small
+                  variant="success"
                   onPress={() => command('complete_placement', 'Confirm the completed handover')}
                 >
                   Complete placement
@@ -172,15 +225,26 @@ function ApplicationCard({
         )}
       </View>
       {!!expanded && (
-        <View style={{ gap: 20 }}>
-          {Object.entries(a.answers)
-            .filter(([key]) => key !== 'consent')
-            .map(([key, value]) => (
-              <View key={key} style={{ gap: 5 }}>
-                <Heading level={3}>{key.replaceAll('_', ' ')}</Heading>
-                <Body>{String(value)}</Body>
-              </View>
-            ))}
+        <View style={{ gap: space.lg }}>
+          <View
+            style={{
+              gap: space.lg,
+              paddingTop: space.lg,
+              borderTopWidth: 1,
+              borderTopColor: colors.line,
+            }}
+          >
+            {Object.entries(a.answers)
+              .filter(([key]) => key !== 'consent')
+              .map(([key, value]) => (
+                <View key={key} style={{ gap: 4 }}>
+                  <Text style={[styles.overline, { color: colors.muted }]}>
+                    {key.replaceAll('_', ' ').toUpperCase()}
+                  </Text>
+                  <Body style={{ fontSize: 14, color: colors.ink }}>{String(value)}</Body>
+                </View>
+              ))}
+          </View>
           <Heading level={3}>Application timeline</Heading>
           <Timeline type="application" id={a.id} />
         </View>

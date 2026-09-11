@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { requireClient } from '../../lib/supabase';
-import { Page, Loading, Notice, Button } from '../../components/ui';
+import { View } from 'react-native';
+import { Page, Loading, Notice, Button, styles } from '../../components/ui';
+import { space } from '../../lib/theme';
 import { callbackErrorMessage } from './callback-error';
 export default function CallbackScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
@@ -66,8 +68,12 @@ export default function CallbackScreen() {
       {error ? (
         <>
           <Notice tone="error">{error}</Notice>
-          {recovery && <Button href="/auth?mode=reset">Request a new reset link</Button>}
-          <Button href="/auth">Back to sign in</Button>
+          <View style={[styles.row, { gap: space.md }]}>
+            {recovery && <Button href="/auth?mode=reset">Request a new reset link</Button>}
+            <Button href="/auth" variant={recovery ? 'secondary' : 'primary'} icon="arrow-back">
+              Back to sign in
+            </Button>
+          </View>
         </>
       ) : (
         <Loading />

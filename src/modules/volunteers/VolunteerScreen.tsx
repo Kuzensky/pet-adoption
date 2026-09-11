@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../pets/api';
 import { useAuth } from '../auth/provider';
@@ -6,6 +7,7 @@ import {
   Page,
   TitleBlock,
   Card,
+  CardHeader,
   Heading,
   Body,
   Notice,
@@ -13,6 +15,8 @@ import {
   Button,
   Badge,
 } from '../../components/ui';
+import { space } from '../../lib/theme';
+
 export default function VolunteerScreen() {
   const { user } = useAuth();
   const [reason, setReason] = useState('');
@@ -26,6 +30,7 @@ export default function VolunteerScreen() {
     mutationFn: () => api.command('request_volunteer_access', { p_reason: reason }, user?.id),
     onSuccess: () => query.invalidateQueries({ queryKey: ['roleRequests'] }),
   });
+  const mine = requests.data?.filter((r) => r.user_id === user?.id) ?? [];
   return (
     <Page narrow>
       <TitleBlock
@@ -40,26 +45,34 @@ export default function VolunteerScreen() {
           case, review safety instructions, and share progress. Never enter private property or
           approach an animal beyond your training.
         </Body>
-        <Notice>
+        <Notice tone="attention">
           Submitting interest does not grant volunteer access. An administrator reviews each request
           before enabling the volunteer dashboard.
         </Notice>
         {user?.roles.includes('volunteer') ? (
-          <Button href="/dashboard">Open your volunteer dashboard</Button>
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button href="/dashboard" icon="hand-left-outline">
+              Open your volunteer dashboard
+            </Button>
+          </View>
         ) : !user ? (
-          <Button href={{ pathname: '/auth', params: { next: '/volunteer' } }}>
-            Sign in to express interest
-          </Button>
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button href={{ pathname: '/auth', params: { next: '/volunteer' } }}>
+              Sign in to express interest
+            </Button>
+          </View>
         ) : (
-          <>
-            {requests.data
-              ?.filter((r) => r.user_id === user.id)
-              .map((r) => (
-                <Card key={r.id}>
-                  <Badge value={r.status} />
-                  <Body>{r.reason}</Body>
-                </Card>
-              ))}
+          <View style={{ gap: space.lg }}>
+            {mine.map((r) => (
+              <Card key={r.id} tone={r.status === 'pending' ? 'attention' : 'info'}>
+                <CardHeader
+                  title="Your volunteer request"
+                  meta={`Sent ${new Date(r.created_at).toLocaleDateString()}`}
+                  badges={<Badge value={r.status} />}
+                />
+                <Body style={{ fontSize: 14 }}>{r.reason}</Body>
+              </Card>
+            ))}
             {request.isSuccess ? (
               <Notice tone="success">Your interest has been sent to the shelter team.</Notice>
             ) : (
@@ -69,22 +82,23 @@ export default function VolunteerScreen() {
                   value={reason}
                   onChangeText={setReason}
                   multiline
+                  required
+                  hint="At least 20 characters."
                   placeholder="Your availability, experience, and how you’d like to help…"
                 />
                 {!!request.error && <Notice tone="error">{errorMessage(request.error)}</Notice>}
-                <Button
-                  disabled={
-                    reason.trim().length < 20 ||
-                    requests.data?.some((r) => r.user_id === user.id && r.status === 'pending')
-                  }
-                  loading={request.isPending}
-                  onPress={() => request.mutate()}
-                >
-                  Send volunteer interest
-                </Button>
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Button
+                    disabled={reason.trim().length < 20 || mine.some((r) => r.status === 'pending')}
+                    loading={request.isPending}
+                    onPress={() => request.mutate()}
+                  >
+                    Send volunteer interest
+                  </Button>
+                </View>
               </>
             )}
-          </>
+          </View>
         )}
       </Card>
     </Page>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, View, Text, useWindowDimensions } from 'react-native';
+import { Image, Pressable, View, Text } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
@@ -18,10 +18,12 @@ import {
   Icon,
   styles,
 } from '../../components/ui';
-import { colors } from '../../lib/theme';
+import { PET_ASPECT } from '../../components/PetCard';
+import { colors, radius, space, useLayout } from '../../lib/theme';
+
 export default function PetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { width } = useWindowDimensions();
+  const { width } = useLayout();
   const [photo, setPhoto] = useState(0);
   const query = useQuery({ queryKey: ['pets', id], queryFn: () => api.pets({}, id) });
   const pet = query.data?.[0];
@@ -48,6 +50,7 @@ export default function PetDetailScreen() {
         </Empty>
       </Page>
     );
+  const wide = width >= 850;
   return (
     <Page>
       <View style={{ alignItems: 'flex-start' }}>
@@ -55,13 +58,15 @@ export default function PetDetailScreen() {
           Back to all friends
         </Button>
       </View>
-      <View style={{ flexDirection: width >= 850 ? 'row' : 'column', gap: 36 }}>
-        <View style={{ flex: 1, gap: 14 }}>
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.xxxl }}>
+        <View style={{ flex: 1, gap: space.md }}>
           <View
             style={{
-              aspectRatio: 1,
-              backgroundColor: colors.pale,
-              borderRadius: 24,
+              aspectRatio: PET_ASPECT,
+              backgroundColor: colors.surfaceAlt,
+              borderRadius: radius.xl,
+              borderWidth: 1,
+              borderColor: colors.line,
               overflow: 'hidden',
             }}
           >
@@ -73,24 +78,27 @@ export default function PetDetailScreen() {
               />
             ) : (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="paw-outline" size={70} />
+                <Icon name="paw-outline" size={64} color={colors.lineStrong} />
               </View>
             )}
           </View>
           {pet.media.length > 1 && (
-            <View style={styles.row}>
+            <View style={[styles.row, { gap: space.sm }]}>
               {pet.media.map((m, i) => (
                 <Pressable
                   key={m.path || i}
                   onPress={() => setPhoto(i)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: photo === i }}
                   accessibilityLabel={`View photo ${i + 1}: ${m.alt_text}`}
                   style={{
-                    width: 70,
-                    height: 70,
-                    borderWidth: photo === i ? 3 : 0,
-                    borderColor: colors.green,
-                    borderRadius: 10,
+                    width: 76,
+                    aspectRatio: PET_ASPECT,
+                    borderWidth: photo === i ? 2 : 1,
+                    borderColor: photo === i ? colors.primary : colors.line,
+                    borderRadius: radius.md,
                     overflow: 'hidden',
+                    backgroundColor: colors.surfaceAlt,
                   }}
                 >
                   <Image source={{ uri: m.url }} style={{ width: '100%', height: '100%' }} />
@@ -99,34 +107,70 @@ export default function PetDetailScreen() {
             </View>
           )}
         </View>
-        <View style={{ flex: 1, gap: 22 }}>
+        <View style={{ flex: 1, gap: space.lg }}>
           <Eyebrow>A NEW BEST FRIEND, A NEW BEGINNING</Eyebrow>
           <Heading>Meet {pet.name}.</Heading>
           <Badge value={pet.availability} />
-          <Body>
-            {pet.breed} · {pet.age_label} · {pet.sex} · {pet.size}
-          </Body>
-          <View style={styles.row}>
-            {pet.temperament.map((t) => (
-              <Badge key={t} value={t} />
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: space.md,
+              paddingVertical: space.md,
+              borderTopWidth: 1,
+              borderBottomWidth: 1,
+              borderColor: colors.line,
+            }}
+          >
+            {[
+              ['Breed', pet.breed],
+              ['Age', pet.age_label],
+              ['Sex', pet.sex],
+              ['Size', pet.size],
+            ].map(([label, value]) => (
+              <View key={label} style={{ minWidth: 92, gap: 2 }}>
+                <Text style={[styles.overline, { color: colors.muted }]}>
+                  {label.toUpperCase()}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: '600',
+                    color: colors.ink,
+                    textTransform: 'capitalize',
+                  }}
+                >
+                  {value}
+                </Text>
+              </View>
             ))}
           </View>
+          {!!pet.temperament.length && (
+            <View style={[styles.row, { gap: space.sm }]}>
+              {pet.temperament.map((t) => (
+                <Badge key={t} value={t} />
+              ))}
+            </View>
+          )}
           <Body>{pet.description}</Body>
-          <Card>
+          <Card tone="success">
             <Heading level={3}>A home that helps me thrive</Heading>
-            <Body>{pet.care_requirements}</Body>
+            <Body style={{ fontSize: 14 }}>{pet.care_requirements}</Body>
           </Card>
-          <Button
-            href={{ pathname: '/pets/[id]/apply', params: { id } }}
-            disabled={pet.availability !== 'in_care'}
-            icon="heart-outline"
-          >
-            {pet.availability === 'on_hold' ? 'Currently on hold' : `Apply to adopt ${pet.name}`}
-          </Button>
-          <Body style={{ fontSize: 12 }}>
-            An application starts a conversation. Our team reviews each one with care, discusses
-            your needs, and helps you prepare for a good match.
-          </Body>
+          <View style={{ alignItems: 'stretch', gap: space.sm }}>
+            <Button
+              href={{ pathname: '/pets/[id]/apply', params: { id } }}
+              disabled={pet.availability !== 'in_care'}
+              icon="heart-outline"
+              fullWidth
+            >
+              {pet.availability === 'on_hold' ? 'Currently on hold' : `Apply to adopt ${pet.name}`}
+            </Button>
+            <Body style={{ fontSize: 12, lineHeight: 19 }}>
+              An application starts a conversation. Our team reviews each one with care, discusses
+              your needs, and helps you prepare for a good match.
+            </Body>
+          </View>
         </View>
       </View>
       <Notice>

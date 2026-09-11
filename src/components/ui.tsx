@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Platform,
   KeyboardAvoidingView,
   Pressable,
@@ -16,7 +17,21 @@ import {
 import { Link, type Href } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
-import { colors, contactEmail, serif } from '../lib/theme';
+import {
+  bp,
+  colors,
+  contactEmail,
+  display,
+  motion,
+  radius,
+  serif,
+  shadow,
+  space,
+  transition,
+  useEscape,
+  useInteraction,
+  useLayout,
+} from '../lib/theme';
 import { errorMessage } from '../modules/pets/api';
 
 // React Native Web activates non-button roles with Enter, but not Space.
@@ -35,32 +50,41 @@ function spaceActivation(activate: () => void) {
 }
 
 export const styles = StyleSheet.create({
-  body: { fontSize: 15, lineHeight: 24, color: colors.muted },
-  title: { fontFamily: serif, fontSize: 40, lineHeight: 48, color: colors.ink },
-  h2: { fontFamily: serif, fontSize: 28, lineHeight: 35, color: colors.ink },
-  h3: { fontSize: 18, fontWeight: '600', color: colors.ink },
-  label: { fontSize: 13, fontWeight: '600', color: colors.ink, marginBottom: 8 },
+  body: { fontSize: 15, lineHeight: 23, color: colors.muted },
+  title: {
+    fontFamily: serif,
+    fontSize: 38,
+    lineHeight: 46,
+    color: colors.ink,
+    letterSpacing: -0.5,
+  },
+  h2: { fontFamily: serif, fontSize: 25, lineHeight: 33, color: colors.ink },
+  h3: { fontSize: 16, fontWeight: '600', lineHeight: 24, color: colors.ink },
+  label: { fontSize: 13, fontWeight: '600', color: colors.ink, marginBottom: space.sm },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 24,
+    borderRadius: radius.lg,
+    padding: space.xl,
     borderColor: colors.line,
     borderWidth: 1,
-    gap: 16,
+    gap: space.lg,
+    boxShadow: shadow.card,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
   input: {
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 48,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+    minHeight: 46,
     fontSize: 15,
     color: colors.ink,
     backgroundColor: colors.surface,
   },
+  overline: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, lineHeight: 16 },
 });
+
 export function Icon({
   name,
   size = 20,
@@ -72,6 +96,7 @@ export function Icon({
 }) {
   return <Ionicons name={name} size={size} color={color} accessible={false} aria-hidden={true} />;
 }
+
 export function Body({
   children,
   style,
@@ -81,32 +106,64 @@ export function Body({
 }) {
   return <Text style={[styles.body, style]}>{children}</Text>;
 }
+
 export function Heading({ children, level = 1 }: { children: React.ReactNode; level?: 1 | 2 | 3 }) {
+  const { width } = useWindowDimensions();
+  const compact = width < bp.sm;
   return (
     <Text
       accessibilityRole="header"
       aria-level={level}
-      style={level === 1 ? styles.title : level === 2 ? styles.h2 : styles.h3}
+      style={[
+        level === 1 ? styles.title : level === 2 ? styles.h2 : styles.h3,
+        compact && level === 1 && { fontSize: 30, lineHeight: 38 },
+        compact && level === 2 && { fontSize: 22, lineHeight: 29 },
+      ]}
     >
       {children}
     </Text>
   );
 }
+
 export function Eyebrow({ children }: { children: React.ReactNode }) {
-  return (
-    <Text
-      style={{
-        color: colors.green,
-        fontSize: 11,
-        fontWeight: '700',
-        letterSpacing: 2,
-        lineHeight: 18,
-      }}
-    >
-      {children}
-    </Text>
-  );
+  return <Text style={[styles.overline, { color: colors.primary }]}>{children}</Text>;
 }
+
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
+
+const buttonTones: Record<
+  ButtonVariant,
+  { bg: string; hover: string; fg: string; border: string }
+> = {
+  primary: {
+    bg: colors.primary,
+    hover: colors.primaryHover,
+    fg: '#FFFFFF',
+    border: 'transparent',
+  },
+  secondary: {
+    bg: colors.surface,
+    hover: colors.surfaceAlt,
+    fg: colors.ink,
+    border: colors.line,
+  },
+  ghost: {
+    bg: 'transparent',
+    hover: colors.primarySoft,
+    fg: colors.primary,
+    border: 'transparent',
+  },
+  danger: {
+    bg: colors.dangerSoft,
+    hover: colors.dangerBorder,
+    fg: colors.danger,
+    border: colors.dangerBorder,
+  },
+  // Solid success uses the darker ink value: #2E8B6A does not reach 4.5:1 with
+  // white text, so it is reserved for fills, borders and icons.
+  success: { bg: colors.successInk, hover: '#124C39', fg: '#FFFFFF', border: 'transparent' },
+};
+
 export function Button({
   children,
   onPress,
@@ -116,51 +173,60 @@ export function Button({
   disabled,
   loading,
   small = false,
+  fullWidth = false,
+  accessibilityLabel,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onPress?: () => void;
   href?: Href;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: ButtonVariant;
   icon?: React.ComponentProps<typeof Ionicons>['name'];
   disabled?: boolean;
   loading?: boolean;
   small?: boolean;
+  fullWidth?: boolean;
+  accessibilityLabel?: string;
 }) {
-  const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.error : colors.green;
+  const tone = buttonTones[variant];
+  const iconOnly = children === undefined;
+  const { active, handlers } = useInteraction();
   const control = (
     <Pressable
       accessibilityRole={href ? 'link' : 'button'}
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled || loading}
       onPress={onPress}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
-      style={{
-        minHeight: small ? 42 : 48,
-        paddingVertical: small ? 9 : 13,
-        paddingHorizontal: small ? 15 : 22,
-        borderRadius: 10,
-        backgroundColor:
-          variant === 'primary'
-            ? colors.green
-            : variant === 'secondary'
-              ? colors.pale
-              : variant === 'danger'
-                ? '#FAECE9'
-                : 'transparent',
-        borderWidth: variant === 'secondary' ? 1 : 0,
-        borderColor: colors.line,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 9,
-        opacity: disabled || loading ? 0.5 : 1,
-      }}
+      {...handlers}
+      // Flattened, not an array: expo-router's <Link asChild> clones this
+      // Pressable onto an anchor and only forwards a single style object.
+      style={StyleSheet.flatten([
+        {
+          minHeight: 44,
+          paddingVertical: small ? 9 : 11,
+          paddingHorizontal: iconOnly ? 10 : small ? 14 : 18,
+          borderRadius: radius.sm,
+          backgroundColor: active ? tone.hover : tone.bg,
+          borderWidth: tone.border === 'transparent' ? 0 : 1,
+          borderColor: tone.border,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          alignSelf: fullWidth ? 'stretch' : 'flex-start',
+          gap: space.sm,
+          opacity: disabled || loading ? 0.5 : 1,
+        },
+        transition('background-color, border-color', motion.fast),
+      ])}
     >
       {loading ? (
-        <ActivityIndicator color={fg} size="small" />
+        <ActivityIndicator color={tone.fg} size="small" />
       ) : icon ? (
-        <Icon name={icon} size={17} color={fg} />
+        <Icon name={icon} size={17} color={tone.fg} />
       ) : null}
-      <Text style={{ fontSize: 14, fontWeight: '600', color: fg }}>{children}</Text>
+      {!iconOnly && (
+        <Text style={{ fontSize: 14, fontWeight: '600', color: tone.fg }}>{children}</Text>
+      )}
     </Pressable>
   );
   return href && !disabled ? (
@@ -171,34 +237,117 @@ export function Button({
     control
   );
 }
-export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+
+export type Tone = 'neutral' | 'info' | 'attention' | 'success' | 'danger';
+
+const tonePalette: Record<Tone, { bg: string; fg: string; border: string; dot: string }> = {
+  neutral: { bg: colors.surfaceAlt, fg: '#334155', border: colors.line, dot: '#94A3B8' },
+  info: {
+    bg: colors.primarySoft,
+    fg: colors.primaryHover,
+    border: colors.primaryBorder,
+    dot: colors.primary,
+  },
+  attention: {
+    bg: colors.highlightSoft,
+    fg: colors.highlightInk,
+    border: colors.highlightBorder,
+    dot: '#CA8A04',
+  },
+  success: {
+    bg: colors.successSoft,
+    fg: colors.successInk,
+    border: colors.successBorder,
+    dot: colors.success,
+  },
+  danger: {
+    bg: colors.dangerSoft,
+    fg: colors.danger,
+    border: colors.dangerBorder,
+    dot: colors.danger,
+  },
+};
+
+// Maps the statuses the system already uses onto badge tones. No status value is
+// renamed or invented here; unrecognized values fall back to neutral so audit
+// actions and temperament tags render sensibly.
+const statusTones: Record<string, Tone> = {
+  draft: 'neutral',
+  withdrawn: 'neutral',
+  closed: 'neutral',
+  unknown: 'neutral',
+  adopter: 'neutral',
+  low: 'neutral',
+  normal: 'neutral',
+  submitted: 'info',
+  new: 'info',
+  offered: 'info',
+  in_progress: 'info',
+  staff: 'info',
+  admin: 'info',
+  volunteer: 'info',
+  pending: 'attention',
+  pending_review: 'attention',
+  under_review: 'attention',
+  interview: 'attention',
+  on_hold: 'attention',
+  triaged: 'attention',
+  urgent: 'attention',
+  in_care: 'success',
+  published: 'success',
+  approved: 'success',
+  placement_completed: 'success',
+  resolved: 'success',
+  completed: 'success',
+  accepted: 'success',
+  rejected: 'danger',
+  declined: 'danger',
+  placement_failed: 'danger',
+};
+
+export function statusTone(value: string): Tone {
+  return statusTones[value] ?? 'neutral';
 }
-export function Badge({ value }: { value: string }) {
-  const positive = [
-    'in_care',
-    'published',
-    'approved',
-    'placement_completed',
-    'resolved',
-    'completed',
-  ].includes(value);
+
+/**
+ * The single status badge. Its text node is always the raw status string so
+ * status stays greppable and readable without color; the leading dot is the
+ * non-color indicator.
+ */
+export function Badge({ value, tone }: { value: string; tone?: Tone }) {
+  const palette = tonePalette[tone ?? statusTone(value)];
+  const friendly = value === 'in_care';
   return (
     <View
       style={{
         alignSelf: 'flex-start',
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 20,
-        backgroundColor: positive ? colors.pale : '#F6EEE2',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: space.sm + 2,
+        paddingVertical: 4,
+        borderRadius: radius.pill,
+        backgroundColor: palette.bg,
+        borderWidth: 1,
+        borderColor: palette.border,
+        maxWidth: '100%',
       }}
     >
+      <View
+        style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: palette.dot }}
+        aria-hidden={true}
+      />
       <Text
         style={{
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '600',
-          color: positive ? colors.green : '#7C6140',
-          textTransform: 'capitalize',
+          lineHeight: 17,
+          color: palette.fg,
+          // Raw status strings are lowercase and are cased by CSS so the text
+          // node itself stays exactly the status value. The already-written
+          // friendly label is left alone.
+          textTransform: friendly ? 'none' : 'capitalize',
+          flexShrink: 1,
         }}
       >
         {value === 'in_care' ? 'Available for adoption' : value.replaceAll('_', ' ')}
@@ -206,35 +355,192 @@ export function Badge({ value }: { value: string }) {
     </View>
   );
 }
-export function Field({
-  label,
-  error,
-  hint,
-  ...props
-}: TextInputProps & { label: string; error?: string; hint?: string }) {
+
+export function Card({
+  children,
+  style,
+  tone,
+}: {
+  children: React.ReactNode;
+  style?: ViewStyle;
+  tone?: Exclude<Tone, 'neutral'>;
+}) {
+  const accent = tone ? tonePalette[tone] : null;
   return (
-    <View style={{ gap: 2 }}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor="#91998F"
-        {...props}
-        style={[
-          styles.input,
-          props.multiline && { minHeight: 110, textAlignVertical: 'top' },
-          error && { borderColor: colors.error },
-          props.style,
-        ]}
-      />
-      {!!hint && <Body style={{ fontSize: 12 }}>{hint}</Body>}
-      {!!error && (
-        <Text accessibilityRole="alert" style={{ color: colors.error, fontSize: 12, marginTop: 4 }}>
-          {error}
-        </Text>
+    <View
+      style={[styles.card, accent && { borderLeftWidth: 3, borderLeftColor: accent.dot }, style]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** Card header: title on the left, badges or actions on the right. */
+export function CardHeader({
+  title,
+  meta,
+  badges,
+  actions,
+}: {
+  title: string;
+  meta?: string;
+  badges?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        flexWrap: 'wrap',
+        gap: space.md,
+      }}
+    >
+      <View style={{ gap: 2, flexShrink: 1, minWidth: 0 }}>
+        <Heading level={3}>{title}</Heading>
+        {!!meta && <Text style={{ fontSize: 12, color: colors.muted }}>{meta}</Text>}
+      </View>
+      {(badges || actions) && (
+        <View
+          style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center', flexWrap: 'wrap' }}
+        >
+          {badges}
+          {actions}
+        </View>
       )}
     </View>
   );
 }
+
+/** Section title with an optional count derived from the data already on screen. */
+export function SectionHeader({
+  title,
+  subtitle,
+  count,
+  countLabel,
+  tone = 'neutral',
+  actions,
+}: {
+  title: string;
+  subtitle?: string;
+  count?: number;
+  countLabel?: string;
+  tone?: Tone;
+  actions?: React.ReactNode;
+}) {
+  const palette = tonePalette[tone];
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-end',
+        flexWrap: 'wrap',
+        gap: space.md,
+      }}
+    >
+      <View style={{ gap: 6, flexShrink: 1, minWidth: 0 }}>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}
+        >
+          <Heading level={2}>{title}</Heading>
+          {count !== undefined && (
+            <View
+              style={{
+                paddingHorizontal: space.sm + 2,
+                paddingVertical: 3,
+                borderRadius: radius.pill,
+                backgroundColor: palette.bg,
+                borderWidth: 1,
+                borderColor: palette.border,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '600', color: palette.fg }}>
+                {countLabel ? `${count} ${countLabel}` : String(count)}
+              </Text>
+            </View>
+          )}
+        </View>
+        {!!subtitle && <Body style={{ fontSize: 14, maxWidth: 640 }}>{subtitle}</Body>}
+      </View>
+      {actions}
+    </View>
+  );
+}
+
+export function Field({
+  label,
+  error,
+  hint,
+  required,
+  ...props
+}: TextInputProps & { label: string; error?: string; hint?: string; required?: boolean }) {
+  const id = React.useId();
+  const [focused, setFocused] = React.useState(false);
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={styles.label}>
+        {label}
+        {!!required && (
+          <Text style={{ color: colors.danger }} aria-hidden={true}>
+            {' *'}
+          </Text>
+        )}
+      </Text>
+      <TextInput
+        // The accessible name stays exactly the visible label; `required` is
+        // conveyed by aria-required and the asterisk, never by renaming.
+        accessibilityLabel={label}
+        aria-required={required}
+        aria-describedby={describedBy}
+        placeholderTextColor={colors.muted}
+        {...props}
+        onFocus={(e) => {
+          setFocused(true);
+          props.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          props.onBlur?.(e);
+        }}
+        style={[
+          styles.input,
+          props.multiline && { minHeight: 108, textAlignVertical: 'top', paddingTop: space.md },
+          focused && { borderColor: colors.primary },
+          !!error && { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
+          props.style,
+        ]}
+      />
+      {!!hint && (
+        <Text
+          nativeID={hintId}
+          style={[styles.body, { fontSize: 12, lineHeight: 18, marginTop: 4 }]}
+        >
+          {hint}
+        </Text>
+      )}
+      {!!error && (
+        <View
+          style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 4 }}
+          nativeID={errorId}
+        >
+          <Icon name="alert-circle" size={14} color={colors.danger} />
+          <Text
+            accessibilityRole="alert"
+            style={{ color: colors.danger, fontSize: 12, lineHeight: 18, flexShrink: 1 }}
+          >
+            {error}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function FormField<T extends FieldValues>({
   control,
   name,
@@ -256,6 +562,7 @@ export function FormField<T extends FieldValues>({
     />
   );
 }
+
 export function Check({
   label,
   checked,
@@ -275,29 +582,88 @@ export function Check({
       style={{
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 12,
+        gap: space.md,
         minHeight: 44,
         paddingVertical: 10,
       }}
     >
       <View
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 5,
-          borderWidth: 1,
-          borderColor: checked ? colors.green : colors.muted,
-          backgroundColor: checked ? colors.green : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        style={[
+          {
+            width: 22,
+            height: 22,
+            borderRadius: 6,
+            borderWidth: checked ? 0 : 1,
+            borderColor: colors.lineStrong,
+            backgroundColor: checked ? colors.primary : colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 1,
+          },
+          transition('background-color, border-color', motion.fast),
+        ]}
       >
-        {!!checked && <Icon name="checkmark" size={16} color="white" />}
+        {!!checked && <Icon name="checkmark" size={15} color="white" />}
       </View>
-      <Text style={[styles.body, { flex: 1, fontSize: 14, lineHeight: 22 }]}>{label}</Text>
+      <Text style={[styles.body, { flex: 1, fontSize: 14, lineHeight: 22, color: colors.ink }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
+
+function ChoiceOption({
+  option,
+  selected,
+  onSelect,
+}: {
+  option: { label: string; value: string };
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { hovered, handlers } = useInteraction();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
+      {...spaceActivation(onSelect)}
+      {...handlers}
+      onPress={onSelect}
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingHorizontal: space.md + 2,
+          paddingVertical: 10,
+          minHeight: 44,
+          borderRadius: radius.sm,
+          borderWidth: 1,
+          borderColor: selected ? colors.primary : colors.line,
+          backgroundColor: selected
+            ? colors.primarySoft
+            : hovered
+              ? colors.surfaceAlt
+              : colors.surface,
+        },
+        transition('background-color, border-color', motion.fast),
+      ]}
+    >
+      {!!selected && <Icon name="checkmark" size={14} color={colors.primary} />}
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: selected ? '600' : '400',
+          color: selected ? colors.primaryHover : colors.ink,
+        }}
+      >
+        {option.label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function Choices({
   label,
   options,
@@ -310,53 +676,45 @@ export function Choices({
   onChange: (v: string) => void;
 }) {
   return (
-    <View style={{ gap: 9 }}>
+    <View style={{ gap: space.sm }}>
       <Text style={styles.label}>{label}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+      <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
         {options.map((o) => (
-          <Pressable
+          <ChoiceOption
             key={o.value}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: value === o.value }}
-            aria-checked={value === o.value}
-            {...spaceActivation(() => onChange(o.value))}
-            onPress={() => onChange(o.value)}
-            style={{
-              paddingHorizontal: 13,
-              paddingVertical: 11,
-              minHeight: 44,
-              borderRadius: 9,
-              borderWidth: 1,
-              borderColor: value === o.value ? colors.green : colors.line,
-              backgroundColor: value === o.value ? colors.pale : colors.surface,
-            }}
-          >
-            <Text style={{ fontSize: 13, color: colors.ink }}>{o.label}</Text>
-          </Pressable>
+            option={o}
+            selected={value === o.value}
+            onSelect={() => onChange(o.value)}
+          />
         ))}
       </View>
     </View>
   );
 }
+
 export function Notice({
   children,
   tone = 'info',
 }: {
   children: React.ReactNode;
-  tone?: 'info' | 'error' | 'success';
+  tone?: 'info' | 'attention' | 'error' | 'success';
 }) {
+  const key: Tone = tone === 'error' ? 'danger' : tone;
+  const palette = tonePalette[key];
   return (
     <View
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
       accessibilityLiveRegion="polite"
       aria-live="polite"
       style={{
-        backgroundColor: tone === 'error' ? '#FBEEEA' : colors.pale,
-        borderRadius: 12,
-        padding: 16,
+        backgroundColor: palette.bg,
+        borderWidth: 1,
+        borderColor: palette.border,
+        borderRadius: radius.md,
+        padding: space.lg,
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 12,
+        gap: space.md,
       }}
     >
       <Icon
@@ -365,41 +723,72 @@ export function Notice({
             ? 'alert-circle-outline'
             : tone === 'success'
               ? 'checkmark-circle-outline'
-              : 'information-circle-outline'
+              : tone === 'attention'
+                ? 'warning-outline'
+                : 'information-circle-outline'
         }
-        color={tone === 'error' ? colors.error : colors.green}
+        size={18}
+        color={palette.fg}
       />
-      <Text
-        style={[
-          styles.body,
-          { fontSize: 14, flex: 1, color: tone === 'error' ? colors.error : colors.green },
-        ]}
-      >
+      <Text style={[styles.body, { fontSize: 14, lineHeight: 21, flex: 1, color: palette.fg }]}>
         {children}
       </Text>
     </View>
   );
 }
+
 export function Loading() {
   return (
-    <View style={{ padding: 64, alignItems: 'center', gap: 16 }}>
-      <ActivityIndicator color={colors.green} />
+    <View style={{ padding: space.xxxl * 2, alignItems: 'center', gap: space.lg }}>
+      <ActivityIndicator color={colors.primary} />
       <Body>Just a moment…</Body>
     </View>
   );
 }
+
+/** Static placeholder block — deliberately unanimated so it needs no motion opt-out. */
+export function Skeleton({
+  height = 14,
+  width = '100%',
+}: {
+  height?: number;
+  width?: number | `${number}%`;
+}) {
+  return (
+    <View
+      aria-hidden={true}
+      style={{ height, width, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt }}
+    />
+  );
+}
+
+export function SkeletonList({ rows = 3 }: { rows?: number }) {
+  return (
+    <View style={{ gap: space.xl }} accessibilityLiveRegion="polite" aria-busy={true}>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={styles.card}>
+          <Skeleton height={18} width="45%" />
+          <Skeleton height={12} width="80%" />
+          <Skeleton height={12} width="60%" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
   return (
     <Card>
       <Notice tone="error">{errorMessage(error)}</Notice>
       {!!retry && (
-        <Button variant="secondary" onPress={retry}>
+        <Button variant="secondary" icon="refresh-outline" onPress={retry}>
           Try again
         </Button>
       )}
     </Card>
   );
 }
+
 export function Empty({
   title,
   body,
@@ -410,14 +799,252 @@ export function Empty({
   children?: React.ReactNode;
 }) {
   return (
-    <Card style={{ padding: 36, alignItems: 'center' }}>
-      <Icon name="leaf-outline" size={34} color={colors.green} />
+    <Card style={{ padding: space.xxxl, alignItems: 'center', gap: space.md }}>
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: radius.pill,
+          backgroundColor: colors.primarySoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: space.xs,
+        }}
+      >
+        <Icon name="paw-outline" size={22} color={colors.primary} />
+      </View>
       <Heading level={3}>{title}</Heading>
-      <Body style={{ textAlign: 'center', maxWidth: 440 }}>{body}</Body>
-      {children}
+      <Body style={{ textAlign: 'center', maxWidth: 420, fontSize: 14 }}>{body}</Body>
+      {!!children && (
+        <View
+          style={{ flexDirection: 'row', gap: space.md, flexWrap: 'wrap', marginTop: space.sm }}
+        >
+          {children}
+        </View>
+      )}
     </Card>
   );
 }
+
+export type Column<T> = {
+  key: string;
+  header: string;
+  /** Flex weight on wide screens. */
+  flex?: number;
+  align?: 'left' | 'right';
+  /** `low` columns are dropped from the stacked mobile layout. */
+  priority?: 'high' | 'low';
+  render: (row: T) => React.ReactNode;
+};
+
+/**
+ * Renders as a real table on wide screens and as stacked cards below `bp.md`,
+ * so an operational list never forces the page to scroll sideways.
+ */
+export function DataTable<T>({
+  columns,
+  rows,
+  keyExtractor,
+  label,
+}: {
+  columns: Column<T>[];
+  rows: T[];
+  keyExtractor: (row: T) => string;
+  label: string;
+}) {
+  const { isMobile } = useLayout();
+  if (isMobile) {
+    const visible = columns.filter((c) => c.priority !== 'low');
+    return (
+      <View style={{ gap: space.md }}>
+        {rows.map((row) => (
+          <Card key={keyExtractor(row)} style={{ gap: space.md, padding: space.lg }}>
+            {visible.map((column) => (
+              <View key={column.key} style={{ gap: 4 }}>
+                <Text style={[styles.overline, { color: colors.muted }]}>
+                  {column.header.toUpperCase()}
+                </Text>
+                <View style={{ alignItems: 'flex-start' }}>{column.render(row)}</View>
+              </View>
+            ))}
+          </Card>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View
+      role="table"
+      aria-label={label}
+      style={{
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: radius.lg,
+        backgroundColor: colors.surface,
+        overflow: 'hidden',
+        boxShadow: shadow.card,
+      }}
+    >
+      <View
+        role="row"
+        style={{
+          flexDirection: 'row',
+          gap: space.lg,
+          paddingHorizontal: space.lg,
+          paddingVertical: space.md,
+          backgroundColor: colors.surfaceAlt,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.line,
+        }}
+      >
+        {columns.map((column) => (
+          <Text
+            key={column.key}
+            role="columnheader"
+            style={[
+              styles.overline,
+              {
+                color: colors.muted,
+                flex: column.flex ?? 1,
+                textAlign: column.align ?? 'left',
+              },
+            ]}
+          >
+            {column.header.toUpperCase()}
+          </Text>
+        ))}
+      </View>
+      {rows.map((row, index) => (
+        <View
+          key={keyExtractor(row)}
+          role="row"
+          style={{
+            flexDirection: 'row',
+            gap: space.lg,
+            alignItems: 'center',
+            paddingHorizontal: space.lg,
+            paddingVertical: space.md,
+            borderTopWidth: index === 0 ? 0 : 1,
+            borderTopColor: colors.line,
+            minHeight: 56,
+          }}
+        >
+          {columns.map((column) => (
+            <View
+              key={column.key}
+              role="cell"
+              style={{
+                flex: column.flex ?? 1,
+                minWidth: 0,
+                alignItems: column.align === 'right' ? 'flex-end' : 'flex-start',
+              }}
+            >
+              {column.render(row)}
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Anchored menu built on RN's Modal, which already gives us Escape-to-close,
+ * a focus trap and focus restoration on web.
+ */
+export function Popover({
+  visible,
+  onClose,
+  anchor,
+  label,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  anchor: { x: number; y: number; width: number; height: number } | null;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const { width, height } = useWindowDimensions();
+  useEscape(visible, onClose);
+  if (!visible) return null;
+  const panelWidth = Math.min(280, width - space.xl * 2);
+  const left = anchor
+    ? Math.max(
+        space.md,
+        Math.min(anchor.x + anchor.width - panelWidth, width - panelWidth - space.md),
+      )
+    : width - panelWidth - space.md;
+  const top = anchor ? Math.min(anchor.y + anchor.height + space.sm, height - 80) : 64;
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Close menu" onPress={onClose} style={{ flex: 1 }}>
+        <View
+          aria-label={label}
+          // Swallow presses so tapping the panel itself does not reach the backdrop.
+          onStartShouldSetResponder={() => true}
+          style={{
+            position: 'absolute',
+            top,
+            left,
+            width: panelWidth,
+            backgroundColor: colors.surface,
+            borderRadius: radius.lg,
+            borderWidth: 1,
+            borderColor: colors.line,
+            boxShadow: shadow.raised,
+            padding: space.sm,
+            gap: 2,
+          }}
+        >
+          {children}
+        </View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+export function MenuItem({
+  label,
+  icon,
+  onPress,
+  tone = 'default',
+}: {
+  label: string;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  onPress: () => void;
+  tone?: 'default' | 'danger';
+}) {
+  const fg = tone === 'danger' ? colors.danger : colors.ink;
+  const { active, handlers } = useInteraction();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      {...handlers}
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.md,
+          minHeight: 44,
+          paddingHorizontal: space.md,
+          borderRadius: radius.sm,
+          backgroundColor: active
+            ? tone === 'danger'
+              ? colors.dangerSoft
+              : colors.surfaceAlt
+            : 'transparent',
+        },
+        transition('background-color', motion.fast),
+      ]}
+    >
+      {!!icon && <Icon name={icon} size={17} color={fg} />}
+      <Text style={{ fontSize: 14, fontWeight: '500', color: fg }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function Page({
   children,
   narrow = false,
@@ -426,25 +1053,26 @@ export function Page({
   narrow?: boolean;
 }) {
   const { width } = useWindowDimensions();
+  const compact = width < bp.sm;
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.background }}
+        style={{ flex: 1, backgroundColor: colors.surfaceAlt }}
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
       >
         <View
           style={{
             width: '100%',
-            maxWidth: narrow ? 780 : 1200,
+            maxWidth: narrow ? 720 : 1160,
             alignSelf: 'center',
-            paddingHorizontal: width < 600 ? 20 : 40,
-            paddingTop: width < 600 ? 28 : 48,
-            paddingBottom: 64,
-            gap: 28,
+            paddingHorizontal: compact ? space.lg : space.xxxl,
+            paddingTop: compact ? space.xxl : space.xxxl + space.sm,
+            paddingBottom: space.xxxl + space.xl,
+            gap: space.xxl,
           }}
         >
           {children}
@@ -454,30 +1082,44 @@ export function Page({
     </KeyboardAvoidingView>
   );
 }
+
 export function Footer() {
+  const { width } = useWindowDimensions();
   return (
     <View
-      style={{ borderTopWidth: 1, borderTopColor: colors.line, padding: 28, marginTop: 'auto' }}
+      style={{
+        borderTopWidth: 1,
+        borderTopColor: colors.line,
+        backgroundColor: colors.surface,
+        paddingHorizontal: width < bp.sm ? space.lg : space.xxxl,
+        paddingVertical: space.xxxl,
+        marginTop: 'auto',
+      }}
     >
-      <View style={{ maxWidth: 1120, width: '100%', alignSelf: 'center', gap: 16 }}>
+      <View style={{ maxWidth: 1160, width: '100%', alignSelf: 'center', gap: space.lg }}>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <Text style={{ fontFamily: serif, fontSize: 23, color: colors.ink }}>Kindred.</Text>
-          <View style={styles.row}>
-            <Link href="/about" style={styles.body}>
+          <Text style={{ fontFamily: display, fontSize: 20, color: colors.charcoal }}>
+            Paw<Text style={{ color: colors.accentPurple }}>Link</Text>
+          </Text>
+          <View style={[styles.row, { gap: space.xl }]}>
+            <Link href="/about" style={[styles.body, { fontSize: 14, color: colors.primary }]}>
               Our shelter
             </Link>
-            <Link href="/privacy" style={styles.body}>
+            <Link href="/privacy" style={[styles.body, { fontSize: 14, color: colors.primary }]}>
               Privacy
             </Link>
-            <Link href={`mailto:${contactEmail}` as Href} style={styles.body}>
+            <Link
+              href={`mailto:${contactEmail}` as Href}
+              style={[styles.body, { fontSize: 14, color: colors.primary }]}
+            >
               Contact us
             </Link>
           </View>
         </View>
-        <Body style={{ fontSize: 12 }}>
+        <Body style={{ fontSize: 13 }}>
           A little kindness changes a life. Single-shelter adoption and rescue support.
         </Body>
-        <Body style={{ fontSize: 11 }}>
+        <Body style={{ fontSize: 12 }}>
           This platform is not an emergency service. For immediate danger, contact local emergency
           or animal welfare services.
         </Body>
@@ -485,6 +1127,7 @@ export function Footer() {
     </View>
   );
 }
+
 export function TitleBlock({
   eyebrow,
   title,
@@ -495,10 +1138,12 @@ export function TitleBlock({
   subtitle?: string;
 }) {
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: space.md }}>
       <Eyebrow>{eyebrow}</Eyebrow>
       <Heading>{title}</Heading>
-      {!!subtitle && <Body style={{ maxWidth: 680 }}>{subtitle}</Body>}
+      {!!subtitle && (
+        <Body style={{ maxWidth: 660, fontSize: 16, lineHeight: 26 }}>{subtitle}</Body>
+      )}
     </View>
   );
 }

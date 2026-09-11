@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
@@ -16,8 +17,11 @@ import {
   Choices,
   Button,
   Empty,
+  Heading,
   Body,
 } from '../../components/ui';
+import { space } from '../../lib/theme';
+
 export default function ReportScreen() {
   const { user } = useAuth();
   const key = useRef(Crypto.randomUUID());
@@ -50,11 +54,10 @@ export default function ReportScreen() {
         >
           <Body>Reference: {receipt.slice(0, 8).toUpperCase()}</Body>
           <Button href={user ? '/dashboard' : '/'}>
-            {' '}
-            {user ? 'Go to my dashboard' : 'Back to home'}{' '}
+            {user ? 'Go to my dashboard' : 'Back to home'}
           </Button>
         </Empty>
-        <Notice>
+        <Notice tone="attention">
           If the animal or a person is in immediate danger, contact local emergency or animal
           welfare services now.
         </Notice>
@@ -67,24 +70,32 @@ export default function ReportScreen() {
         title="Help an animal be seen."
         subtitle="Tell our shelter team what you noticed. Reports, contact details, and exact locations are kept private."
       />
-      <Notice>
+      <Notice tone="attention">
         This is not an emergency service. Do not approach an aggressive or injured animal. Keep a
         safe distance and contact local emergency or animal welfare services if there is immediate
         danger.
       </Notice>
+
       <Card>
+        <Heading level={2}>How can the shelter reach you?</Heading>
         <FormField
           control={form.control}
           name="reporter_name"
           label="Your name"
           autoComplete="name"
+          required
         />
         <FormField
           control={form.control}
           name="reporter_contact"
           label="Contact email or phone"
           autoCapitalize="none"
+          required
         />
+      </Card>
+
+      <Card>
+        <Heading level={2}>What did you see?</Heading>
         <FormField
           control={form.control}
           name="location_details"
@@ -92,6 +103,7 @@ export default function ReportScreen() {
           hint="An address or nearby landmark helps our team. This will not be published."
           placeholder="Street, barangay, and a helpful landmark"
           multiline
+          required
         />
         <FormField
           control={form.control}
@@ -99,6 +111,7 @@ export default function ReportScreen() {
           label="What’s happening?"
           placeholder="Describe the animal, their condition, and when you last saw them."
           multiline
+          required
         />
         <Controller
           control={form.control}
@@ -116,6 +129,10 @@ export default function ReportScreen() {
             />
           )}
         />
+      </Card>
+
+      <Card>
+        <Heading level={2}>Your consent</Heading>
         <Controller
           control={form.control}
           name="consent"
@@ -130,18 +147,22 @@ export default function ReportScreen() {
         {!!form.formState.errors.consent && (
           <Notice tone="error">{form.formState.errors.consent.message}</Notice>
         )}
+      </Card>
+
+      <View style={{ gap: space.md }}>
         {!!submit.error && <Notice tone="error">{errorMessage(submit.error)}</Notice>}
         <Button
           loading={submit.isPending}
+          fullWidth
           onPress={form.handleSubmit((data) => submit.mutate(data))}
         >
           Send private report
         </Button>
-        <Body style={{ fontSize: 12 }}>
+        <Body style={{ fontSize: 12, lineHeight: 19 }}>
           Please report only what you observed. The shelter triages reports manually based on the
           situation and its available capacity.
         </Body>
-      </Card>
+      </View>
     </Page>
   );
 }

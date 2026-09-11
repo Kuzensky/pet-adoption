@@ -5,9 +5,9 @@ test('landing, shareable filters, and accessible 320px report form', async ({ pa
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await expect(page.getByText('A little love.', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Adopt love,', { exact: false }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/landing-desktop.png', fullPage: true });
-  await page.getByRole('link', { name: 'Find your companion' }).click();
+  await page.getByRole('link', { name: 'View pets' }).click();
   await page.getByRole('radio', { name: 'Cats', exact: true }).click();
   await expect(page).toHaveURL(/species=cat/);
   await expect(page.getByRole('link', { name: /Meet Luna,/ })).toBeVisible();
