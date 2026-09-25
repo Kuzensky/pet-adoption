@@ -52,9 +52,9 @@ function Dot({
   return (
     <View
       aria-hidden={true}
-      pointerEvents="none"
       style={{
         position: 'absolute',
+        pointerEvents: 'none',
         width: size,
         height: size,
         borderRadius: size / 2,
