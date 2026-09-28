@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../pets/api';
 import { useAuth } from '../auth/provider';
@@ -16,9 +16,11 @@ import {
   Badge,
 } from '../../components/ui';
 import { space } from '../../lib/theme';
+import { useToast } from '../../components/ToastProvider';
 
 export default function VolunteerScreen() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [reason, setReason] = useState('');
   const query = useQueryClient();
   const requests = useQuery({
@@ -28,7 +30,13 @@ export default function VolunteerScreen() {
   });
   const request = useMutation({
     mutationFn: () => api.command('request_volunteer_access', { p_reason: reason }, user?.id),
-    onSuccess: () => query.invalidateQueries({ queryKey: ['roleRequests'] }),
+    onSuccess: () => {
+      void query.invalidateQueries({ queryKey: ['roleRequests'] });
+      if (Platform.OS !== 'web') showToast({ title: 'Interest sent', message: 'The shelter team will review it.', tone: 'success' });
+    },
+    onError: (error) => {
+      if (Platform.OS !== 'web') showToast({ title: 'Could not send interest', message: errorMessage(error), tone: 'error' });
+    },
   });
   const mine = requests.data?.filter((r) => r.user_id === user?.id) ?? [];
   return (

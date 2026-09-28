@@ -100,6 +100,23 @@ afterAll(async () => {
 });
 
 describe('database security and adoption invariants', () => {
+  it('lets a signed-in user update only their own display name', async () => {
+    await as('adopter');
+    await rpc('update_my_name', 'Christian Nayre');
+    const profile = await query(`select full_name from public.profiles where id='${ids.adopter}'`);
+    const account = await query(`select raw_user_meta_data from auth.users where id='${ids.adopter}'`);
+    expect(profile[0].full_name).toBe('Christian Nayre');
+    expect(account[0].raw_user_meta_data).toMatchObject({ full_name: 'Christian Nayre' });
+    expect((await query(`select full_name from public.profiles where id='${ids.other}'`))[0].full_name).toBe('other');
+  });
+  it('rejects anonymous display-name updates', async () => {
+    await as('anon');
+    await expect(rpc('update_my_name', 'Someone')).rejects.toThrow(/permission denied/);
+  });
+  it('rejects invalid display-name updates', async () => {
+    await as('adopter');
+    await expect(rpc('update_my_name', '   ')).rejects.toThrow(/between 1 and 100/);
+  });
   it('ignores self-selected privileged registration metadata', async () => {
     const rows = await query(`select role from public.memberships where user_id='${ids.adopter}'`);
     expect(rows).toEqual([{ role: 'adopter' }]);

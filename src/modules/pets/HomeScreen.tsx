@@ -1,4 +1,4 @@
-import { Image, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import {
@@ -17,7 +17,9 @@ import {
 } from '../../components/ui';
 import { PetCard } from '../../components/PetCard';
 import { Hero } from '../../components/Hero';
+import { useActivity } from '../activity/useActivity';
 import { colors, radius, serif, space, useLayout } from '../../lib/theme';
+import NativeHomeScreen from './NativeHomeScreen';
 
 const promises = [
   {
@@ -56,12 +58,40 @@ const steps = [
 ] as const;
 
 export default function HomeScreen() {
+  if (Platform.OS !== 'web') return <NativeHomeScreen />;
+  return <WebHomeScreen />;
+}
+
+function WebHomeScreen() {
   const { width } = useLayout();
   const wide = width >= 800;
   const pets = useQuery({ queryKey: ['pets', 'featured'], queryFn: () => api.pets() });
+  const activity = useActivity();
+  const activeApplications = activity.myApplications.filter(item => !['placement_completed', 'rejected', 'withdrawn', 'placement_failed'].includes(item.status));
+  const unread = activity.myNotifications.filter(item => !item.read_at);
   return (
     <Page>
       <Hero />
+
+      {activity.user && <Card style={{ gap: space.lg }}>
+        <SectionHeader title={`Good to see you, ${activity.user.name}.`} subtitle="Your shelter journey at a glance" />
+        {activity.applications.isLoading || activity.rescues.isLoading || activity.notifications.isLoading ? <Loading /> :
+          activity.applications.error || activity.rescues.error || activity.notifications.error ?
+            <Body>Activity is temporarily unavailable. Open Activity to try again.</Body> :
+            <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.lg }}>
+              {[
+                { label: 'Active applications', count: activeApplications.length, icon: 'document-text-outline' as const },
+                { label: 'Private reports', count: activity.myReports.length, icon: 'flag-outline' as const },
+                { label: 'Unread updates', count: unread.length, icon: 'notifications-outline' as const },
+              ].map(item => <View key={item.label} style={{ flex: 1, gap: space.xs, padding: space.lg,
+                borderWidth: 1, borderColor: colors.line, borderRadius: radius.md }}>
+                <Icon name={item.icon} color={colors.primary} />
+                <Text style={{ color: colors.ink, fontSize: 22, fontWeight: '700' }}>{item.count}</Text>
+                <Body style={{ fontSize: 13 }}>{item.label}</Body>
+              </View>)}
+            </View>}
+        <Button href="/activity" variant="secondary" icon="arrow-forward">Open Activity</Button>
+      </Card>}
 
       <View
         style={{

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import {
   TitleBlock,
   Notice,
   Card,
+  Eyebrow,
   FormField,
   Check,
   Button,
@@ -23,10 +24,12 @@ import {
   ErrorState,
 } from '../../components/ui';
 import { space } from '../../lib/theme';
+import { useToast } from '../../components/ToastProvider';
 
 export default function ApplyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, loading } = useAuth();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const key = useRef(Crypto.randomUUID());
   const [done, setDone] = useState('');
@@ -46,6 +49,10 @@ export default function ApplyScreen() {
     onSuccess: (appId) => {
       setDone(appId);
       void queryClient.invalidateQueries();
+      if (Platform.OS !== 'web') showToast({ title: 'Application sent', message: 'Your shelter team will review it.', tone: 'success' });
+    },
+    onError: (error) => {
+      if (Platform.OS !== 'web') showToast({ title: 'Could not send application', message: errorMessage(error), tone: 'error' });
     },
   });
   if (loading || pet.isLoading)
@@ -107,6 +114,7 @@ export default function ApplyScreen() {
       </Notice>
 
       <Card>
+        <Eyebrow>1 OF 3 · CONTACT</Eyebrow>
         <Heading level={2}>How can we reach you?</Heading>
         <FormField
           control={form.control}
@@ -118,6 +126,7 @@ export default function ApplyScreen() {
       </Card>
 
       <Card>
+        <Eyebrow>2 OF 3 · YOUR HOME</Eyebrow>
         <Heading level={2}>About your home</Heading>
         <FormField
           control={form.control}
@@ -146,6 +155,7 @@ export default function ApplyScreen() {
       </Card>
 
       <Card>
+        <Eyebrow>3 OF 3 · REVIEW AND CONSENT</Eyebrow>
         <Heading level={2}>Your consent</Heading>
         <Controller
           control={form.control}

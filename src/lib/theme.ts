@@ -5,38 +5,38 @@ import { AccessibilityInfo, Platform, useWindowDimensions, type ViewStyle } from
 // report zero violations. Ratios against their intended background are noted so
 // a token is never reused on a surface it was not checked against.
 export const colors = {
-  primary: '#2563EB', // 5.17 on white
-  primaryHover: '#1D4ED8',
-  primarySoft: '#EFF6FF',
-  primaryBorder: '#BFDBFE',
-  highlight: '#FFD60A',
-  highlightSoft: '#FEF9C3',
-  highlightBorder: '#FDE68A',
-  highlightInk: '#713F12', // 8.9 on highlightSoft
-  success: '#2E8B6A', // 3.55 on white — fills, borders and icons only, never text
-  successSoft: '#ECFDF5',
-  successBorder: '#A7F3D0',
-  successInk: '#186049', // 6.4 on successSoft
-  danger: '#B42318', // 6.5 on white and on dangerSoft
-  dangerSoft: '#FEF3F2',
-  dangerBorder: '#FECDCA',
+  primary: Platform.OS === 'web' ? '#2563EB' : '#2E5FB6',
+  primaryHover: Platform.OS === 'web' ? '#1D4ED8' : '#204B98',
+  primarySoft: '#FFFFFF',
+  primaryBorder: '#2563EB',
+  highlight: Platform.OS === 'web' ? '#FFD60A' : '#FFD447',
+  highlightSoft: Platform.OS === 'web' ? '#FFD60A' : '#FFF2BC',
+  highlightBorder: '#111111',
+  highlightInk: '#111111',
+  success: '#2563EB',
+  successSoft: '#FFFFFF',
+  successBorder: '#2563EB',
+  successInk: '#1D4ED8',
+  danger: Platform.OS === 'web' ? '#111111' : '#B83232',
+  dangerSoft: '#FFFFFF',
+  dangerBorder: '#111111',
   background: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceAlt: '#F8FAFC',
-  ink: '#111827', // 16.9 on white
-  muted: '#64748B', // 4.76 on white, 4.58 on surfaceAlt
-  line: '#E2E8F0',
-  lineStrong: '#CBD5E1',
-  overlay: 'rgba(15,23,42,0.55)',
+  surfaceAlt: '#FFFFFF',
+  ink: '#111111',
+  muted: '#555555',
+  line: '#D4D4D4',
+  lineStrong: '#777777',
+  overlay: 'rgba(17,17,17,0.65)',
   // Brand accents. Decorative and wordmark use only — the interactive system
   // (buttons, links, focus) stays on `primary`.
-  accentPurple: '#6D28D9', // 8.1 on cream, 7.6 on white
-  accentPurpleSoft: '#EDE9FE',
-  accentPink: '#F9A8D4',
-  accentPinkSoft: '#FCE7F3',
-  cream: '#FDF8F0',
-  creamDeep: '#F6EDE0',
-  charcoal: '#1B1B1F', // 15.9 on cream
+  accentPurple: '#1D4ED8',
+  accentPurpleSoft: '#FFFFFF',
+  accentPink: '#FFD60A',
+  accentPinkSoft: '#FFFFFF',
+  cream: '#FFFFFF',
+  creamDeep: '#FFFFFF',
+  charcoal: '#111111',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
@@ -150,7 +150,7 @@ export const displayFontName = 'ArchivoBlack';
  */
 export const display = Platform.select({
   web: `${displayFontName}, "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`,
-  default: displayFontName,
+  default: 'BricolageGrotesque_800ExtraBold',
 });
 export const shelterName = process.env.EXPO_PUBLIC_SHELTER_NAME || 'PawLink Animal Shelter';
 export const contactEmail = process.env.EXPO_PUBLIC_CONTACT_EMAIL || 'hello@example.org';

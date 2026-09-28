@@ -93,5 +93,9 @@ export function dashboardGroups(roles: Role[]): NavGroup[] {
 
 /** Public destinations the dashboard header used to provide. */
 export const workspaceLinks: NavLink[] = [
+  { href: '/', label: 'Home', icon: 'home-outline' },
   { href: '/pets', label: 'Find a pet', icon: 'search-outline' },
+  { href: '/activity', label: 'Activity', icon: 'time-outline' },
+  { href: '/report', label: 'Report an animal', icon: 'alert-circle-outline' },
+  { href: '/settings', label: 'Settings', icon: 'settings-outline' },
 ];

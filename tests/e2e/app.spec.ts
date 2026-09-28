@@ -141,7 +141,8 @@ test('private report → triage → staff resolution', async ({ page }) => {
   await page.getByRole('button', { name: 'Send private report' }).click();
   await expect(page.getByText('Thank you for looking out for them.')).toBeVisible();
   // Navigate within the app to preserve the intentionally in-memory demo workspace.
-  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: 'Explore as staff' }).click();
   await page.getByRole('button', { name: 'Rescue triage', exact: true }).click();
   await expect(page.getByText('Location: Private landmark near the village gate')).toBeVisible();
@@ -156,4 +157,48 @@ test('private report → triage → staff resolution', async ({ page }) => {
     .fill('Shelter staff completed the response and confirmed the outcome.');
   await page.getByRole('button', { name: 'Confirm action' }).click();
   await expect(page.getByText('resolved', { exact: true }).filter({ visible: true })).toBeVisible();
+});
+
+test('mobile dock, Activity gate, and Settings navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/');
+  await page.screenshot({ path: 'test-results/landing-mobile.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+  const dock = page.getByRole('navigation', { name: 'Primary' });
+  expect(await dock.evaluate(element => getComputedStyle(element).backdropFilter)).toContain('blur(');
+  await expect(dock.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
+  await expect(dock.getByRole('link', { name: 'Report an animal' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Report an animal' }).last().click();
+  await expect(page).toHaveURL(/\/report$/);
+  await page.goBack();
+  await dock.getByRole('link', { name: 'Activity', exact: true }).click();
+  await expect(page.getByText('Sign in to see your applications')).toBeVisible();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByText('Appearance and accessibility')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+});
+
+test('signed-in Home and Activity use account data', async ({ page }) => {
+  await page.goto('/auth');
+  await page.getByRole('button', { name: 'Explore as adopter' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page.getByText('Active applications')).toBeVisible();
+  await page.getByRole('link', { name: 'Activity', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My applications' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My reports' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+});
+
+test('onboarding explains the journey and offers public choices', async ({ page }) => {
+  await page.goto('/onboarding');
+  await expect(page.getByRole('heading', { name: 'Welcome to PawLink.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Meet them. Know them.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Look out for every paw.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Browse pets' }).click();
+  await expect(page).toHaveURL(/\/pets$/);
 });

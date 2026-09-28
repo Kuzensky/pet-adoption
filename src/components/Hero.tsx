@@ -83,7 +83,9 @@ export function Hero() {
   return (
     <View
       style={{
-        backgroundColor: colors.cream,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
         borderRadius: radius.xl + 8,
         paddingTop: wide ? 56 : space.xxxl,
         paddingHorizontal: medium ? space.xxxl : space.xl,
@@ -93,18 +95,18 @@ export function Hero() {
       }}
     >
       {/* Decorative accents. Hidden from assistive tech. */}
-      <Dot size={wide ? 120 : 64} color={colors.accentPurpleSoft} style={{ top: 24, left: -20 }} />
-      <Dot size={wide ? 88 : 48} color={colors.accentPinkSoft} style={{ top: 90, right: 28 }} />
+      <Dot size={wide ? 120 : 64} color={colors.highlight} style={{ top: 24, left: -20 }} />
+      {medium && <Dot size={wide ? 88 : 48} color={colors.primary} style={{ top: 90, right: 28 }} />}
       {/* Only on wide screens: on narrow layouts this position falls behind the
           trust copy, and tinted text backgrounds cost contrast. */}
-      {wide && <Dot size={40} color={colors.accentPink} style={{ bottom: 140, left: 44 }} />}
+      {wide && <Dot size={40} color={colors.highlight} style={{ bottom: 140, left: 44 }} />}
 
       <View style={{ alignItems: 'center', gap: space.lg }}>
         <AccentBadge
           icon="paw"
           label="Shelter adoption, done thoughtfully"
-          tint={colors.accentPurpleSoft}
-          ink={colors.accentPurple}
+          tint={colors.highlight}
+          ink={colors.ink}
         />
         <Text
           accessibilityRole="header"
@@ -190,7 +192,7 @@ function TrustNote({ align }: { align: 'left' | 'right' }) {
       <AccentBadge
         icon="people-outline"
         label="Human-reviewed"
-        tint={colors.accentPinkSoft}
+        tint={colors.highlight}
         ink={colors.charcoal}
       />
       <Text style={{ fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: align }}>
@@ -218,7 +220,7 @@ function WhatWeDo({
       }}
     >
       <Text
-        style={[styles.overline, { color: colors.accentPurple }]}
+        style={[styles.overline, { color: colors.primaryHover }]}
         accessibilityRole="header"
         aria-level={2}
       >

@@ -14,6 +14,7 @@ type AuthContext = {
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
   demoLogin: (role: Role) => void;
+  updateName: (name: string) => Promise<void>;
 };
 const Context = createContext<AuthContext | null>(null);
 export const authRedirect = () =>
@@ -108,8 +109,18 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       roles: role === 'adopter' ? ['adopter'] : ['adopter', role],
     });
   }
+  async function updateName(name: string) {
+    if (isDemo) {
+      setUser(current => current ? { ...current, name } : current);
+      return;
+    }
+    if (!supabase) throw new Error('PawLink is not connected.');
+    const { error } = await supabase.rpc('update_my_name', { p_full_name: name });
+    if (error) throw error;
+    setUser(current => current ? { ...current, name } : current);
+  }
   return (
-    <Context.Provider value={{ user, loading, session, refresh, signOut, demoLogin }}>
+    <Context.Provider value={{ user, loading, session, refresh, signOut, demoLogin, updateName }}>
       {children}
     </Context.Provider>
   );

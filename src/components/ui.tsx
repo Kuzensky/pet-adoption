@@ -7,14 +7,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
+  Text as RNText,
   TextInput,
   View,
   useWindowDimensions,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { Link, type Href } from 'expo-router';
+import { Link, usePathname, type Href } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import {
@@ -33,6 +33,9 @@ import {
   useLayout,
 } from '../lib/theme';
 import { errorMessage } from '../modules/pets/api';
+import { NativeText } from './NativeTypography';
+
+const Text = Platform.OS === 'web' ? RNText : NativeText;
 
 // React Native Web activates non-button roles with Enter, but not Space.
 // Supply the standard Space behavior for our checkbox and radio controls.
@@ -52,13 +55,13 @@ function spaceActivation(activate: () => void) {
 export const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 23, color: colors.muted },
   title: {
-    fontFamily: serif,
+    fontFamily: display,
     fontSize: 38,
     lineHeight: 46,
     color: colors.ink,
     letterSpacing: -0.5,
   },
-  h2: { fontFamily: serif, fontSize: 25, lineHeight: 33, color: colors.ink },
+  h2: { fontFamily: display, fontSize: 25, lineHeight: 33, color: colors.ink },
   h3: { fontSize: 16, fontWeight: '600', lineHeight: 24, color: colors.ink },
   label: { fontSize: 13, fontWeight: '600', color: colors.ink, marginBottom: space.sm },
   card: {
@@ -79,6 +82,7 @@ export const styles = StyleSheet.create({
     paddingVertical: space.md,
     minHeight: 46,
     fontSize: 15,
+    fontFamily: Platform.OS === 'web' ? undefined : 'Inter_400Regular',
     color: colors.ink,
     backgroundColor: colors.surface,
   },
@@ -111,7 +115,7 @@ export function Heading({ children, level = 1 }: { children: React.ReactNode; le
   const { width } = useWindowDimensions();
   const compact = width < bp.sm;
   return (
-    <Text
+    <RNText
       accessibilityRole="header"
       aria-level={level}
       style={[
@@ -121,7 +125,7 @@ export function Heading({ children, level = 1 }: { children: React.ReactNode; le
       ]}
     >
       {children}
-    </Text>
+    </RNText>
   );
 }
 
@@ -155,13 +159,12 @@ const buttonTones: Record<
   },
   danger: {
     bg: colors.dangerSoft,
-    hover: colors.dangerBorder,
+    hover: colors.highlight,
     fg: colors.danger,
     border: colors.dangerBorder,
   },
-  // Solid success uses the darker ink value: #2E8B6A does not reach 4.5:1 with
-  // white text, so it is reserved for fills, borders and icons.
-  success: { bg: colors.successInk, hover: '#124C39', fg: '#FFFFFF', border: 'transparent' },
+  // Approval actions use the same high-contrast blue as other primary actions.
+  success: { bg: colors.primary, hover: colors.primaryHover, fg: '#FFFFFF', border: 'transparent' },
 };
 
 export function Button({
@@ -175,6 +178,7 @@ export function Button({
   small = false,
   fullWidth = false,
   accessibilityLabel,
+  pill = false,
 }: {
   children?: React.ReactNode;
   onPress?: () => void;
@@ -186,6 +190,7 @@ export function Button({
   small?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
+  pill?: boolean;
 }) {
   const tone = buttonTones[variant];
   const iconOnly = children === undefined;
@@ -205,7 +210,7 @@ export function Button({
           minHeight: 44,
           paddingVertical: small ? 9 : 11,
           paddingHorizontal: iconOnly ? 10 : small ? 14 : 18,
-          borderRadius: radius.sm,
+          borderRadius: pill ? radius.pill : radius.sm,
           backgroundColor: active ? tone.hover : tone.bg,
           borderWidth: tone.border === 'transparent' ? 0 : 1,
           borderColor: tone.border,
@@ -241,7 +246,7 @@ export function Button({
 export type Tone = 'neutral' | 'info' | 'attention' | 'success' | 'danger';
 
 const tonePalette: Record<Tone, { bg: string; fg: string; border: string; dot: string }> = {
-  neutral: { bg: colors.surfaceAlt, fg: '#334155', border: colors.line, dot: '#94A3B8' },
+  neutral: { bg: colors.surfaceAlt, fg: colors.ink, border: colors.line, dot: colors.ink },
   info: {
     bg: colors.primarySoft,
     fg: colors.primaryHover,
@@ -252,7 +257,7 @@ const tonePalette: Record<Tone, { bg: string; fg: string; border: string; dot: s
     bg: colors.highlightSoft,
     fg: colors.highlightInk,
     border: colors.highlightBorder,
-    dot: '#CA8A04',
+    dot: colors.ink,
   },
   success: {
     bg: colors.successSoft,
@@ -1053,31 +1058,35 @@ export function Page({
   narrow?: boolean;
 }) {
   const { width } = useWindowDimensions();
+  const path = usePathname();
   const compact = width < bp.sm;
+  const native = Platform.OS !== 'web';
+  const floatingDock = Platform.OS !== 'ios' && width < bp.md && ['/', '/pets', '/activity'].includes(path);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.surfaceAlt }}
-        contentContainerStyle={{ flexGrow: 1 }}
+        style={{ flex: 1, backgroundColor: native ? '#F7F8F6' : colors.surfaceAlt }}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: floatingDock ? 88 : native ? 44 : 0 }}
         keyboardShouldPersistTaps="handled"
       >
         <View
           style={{
             width: '100%',
-            maxWidth: narrow ? 720 : 1160,
+            maxWidth: native ? undefined : narrow ? 720 : 1160,
             alignSelf: 'center',
-            paddingHorizontal: compact ? space.lg : space.xxxl,
-            paddingTop: compact ? space.xxl : space.xxxl + space.sm,
-            paddingBottom: space.xxxl + space.xl,
-            gap: space.xxl,
+            paddingHorizontal: native ? 20 : compact ? space.lg : space.xxxl,
+            paddingTop: native ? space.lg : compact ? space.xxl : space.xxxl + space.sm,
+            paddingBottom: native ? space.xxl : space.xxxl + space.xl,
+            gap: native ? space.xl : space.xxl,
           }}
         >
           {children}
         </View>
-        <Footer />
+        {!native && <Footer />}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -1099,7 +1108,7 @@ export function Footer() {
       <View style={{ maxWidth: 1160, width: '100%', alignSelf: 'center', gap: space.lg }}>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
           <Text style={{ fontFamily: display, fontSize: 20, color: colors.charcoal }}>
-            Paw<Text style={{ color: colors.accentPurple }}>Link</Text>
+            Paw<Text style={{ color: colors.primary }}>Link</Text>
           </Text>
           <View style={[styles.row, { gap: space.xl }]}>
             <Link href="/about" style={[styles.body, { fontSize: 14, color: colors.primary }]}>

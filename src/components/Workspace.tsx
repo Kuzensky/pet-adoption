@@ -10,7 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Link, type Href } from 'expo-router';
+import { Link, useRouter, type Href } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   colors,
@@ -232,6 +232,7 @@ function AccountMenu({
   closeKey: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const router = useRouter();
   const [anchor, setAnchor] = React.useState<{
     x: number;
     y: number;
@@ -316,6 +317,8 @@ function AccountMenu({
           </View>
         </View>
         <View aria-hidden={true} style={{ height: 1, backgroundColor: colors.line }} />
+        <MenuItem label="Settings" icon="settings-outline" onPress={() => { setOpen(false); router.push('/settings'); }} />
+        <MenuItem label="Activity" icon="time-outline" onPress={() => { setOpen(false); router.push('/activity'); }} />
         <MenuItem
           label="Sign out"
           icon="log-out-outline"
@@ -392,7 +395,7 @@ export function Workspace({
                 borderBottomColor: colors.line,
               }}
             >
-              <Wordmark size="sm" showText={isDesktop} />
+              <Wordmark size="sm" />
             </View>
             <ScrollView
               contentContainerStyle={{

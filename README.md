@@ -27,6 +27,10 @@ EXPO_PUBLIC_DEMO_MODE=true npm run web -- --port 8082
 
 Demo mode uses fictional pets and in-memory records. The banner and sample-role controls are visible only in demo mode. Reloading clears changes. A configured live project never falls back silently to sample data. No demo users, fake listings, or medical records are seeded into production.
 
+The mobile sign-in screen also supports Google and Apple through Supabase OAuth. Enable those providers in the Supabase Auth dashboard and allow `kindred://auth/callback` as a redirect URL before device testing.
+
+Cloudinary URL generation is available through `@cloudinary/url-gen`. Set `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME` to build public delivery URLs with `src/lib/cloudinary.ts`. Cloudinary API keys and secrets must remain on a trusted server. Existing pet-photo uploads continue to use the private, sanitized Supabase Storage path until a server-signed Cloudinary upload flow is configured.
+
 ## Implemented
 
 - Landing page, paginated catalog with URL filters, photo galleries and pet profiles.

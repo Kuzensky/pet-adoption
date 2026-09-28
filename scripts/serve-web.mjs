@@ -34,4 +34,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(500).end('Build the web app with npm run export:web first.');
   }
-}).listen(port, '127.0.0.1', () => console.log(`Kindred live preview: http://127.0.0.1:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`PawLink live preview: http://127.0.0.1:${port}`));

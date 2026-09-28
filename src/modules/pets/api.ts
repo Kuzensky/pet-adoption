@@ -15,6 +15,7 @@ import type {
   RoleRequest,
 } from './types';
 import type { ApplicationInput, RescueInput } from './schemas';
+import { quarantinePetMedia } from './mediaSafety';
 
 export function errorMessage(error: unknown): string {
   const message =
@@ -33,6 +34,9 @@ async function result<T>(request: PromiseLike<{ data: unknown; error: unknown }>
   return data as T;
 }
 async function signMedia(pet: Pet): Promise<Pet> {
+  const safePet = quarantinePetMedia(pet);
+  // Do not request a signed URL or render quarantined media in any app view.
+  if (safePet !== pet) return safePet;
   const media = await Promise.all(
     (pet.media ?? []).map(async (m) => {
       if (m.url || !m.path) return m;

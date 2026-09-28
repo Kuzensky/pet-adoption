@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#315C46",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/icon.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -29,7 +29,9 @@
       [
         "expo-font",
         {
-          "fonts": ["./assets/fonts/ArchivoBlack-Regular.ttf"]
+          "fonts": [
+            "./assets/fonts/ArchivoBlack-Regular.ttf"
+          ]
         }
       ],
       [
@@ -37,7 +39,8 @@
         {
           "photosPermission": "Allow PawLink to select pet photos for shelter listings."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "kindred"
   }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, View, Text } from 'react-native';
+import { Image, Platform, Pressable, View, Text } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
@@ -20,8 +20,14 @@ import {
 } from '../../components/ui';
 import { PET_ASPECT } from '../../components/PetCard';
 import { colors, radius, space, useLayout } from '../../lib/theme';
+import NativePetDetailScreen from './NativePetDetailScreen';
 
 export default function PetDetailScreen() {
+  if (Platform.OS !== 'web') return <NativePetDetailScreen />;
+  return <WebPetDetailScreen />;
+}
+
+function WebPetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width } = useLayout();
   const [photo, setPhoto] = useState(0);

@@ -49,6 +49,9 @@ export default function DashboardScreen() {
     }
     setTab(defaultView(user?.roles ?? []));
   }, [user?.id]);
+  useEffect(() => {
+    if (params.view && views[params.view]) setTab(params.view);
+  }, [params.view]);
   if (loading)
     return (
       <Page>
@@ -114,6 +117,7 @@ export default function DashboardScreen() {
         ) : null
       }
     >
+      {staff && <WorkspaceTaskSummary admin={admin} onNavigate={setTab} />}
       {tab === 'applications' && <ApplicationCards onAction={setAction} />}
       {tab === 'review' && staff && <ApplicationCards staff onAction={setAction} />}
       {(tab === 'pets' || tab === 'approvals') && staff && (
@@ -129,6 +133,30 @@ export default function DashboardScreen() {
       <ActionDialog action={action} onClose={() => setAction(null)} />
     </Workspace>
   );
+}
+
+function WorkspaceTaskSummary({ admin, onNavigate }: { admin: boolean; onNavigate: (view: string) => void }) {
+  const listings = useQuery({ queryKey: ['listings'], queryFn: api.listings });
+  const applications = useQuery({ queryKey: ['applications', 'staff'], queryFn: api.applications });
+  const rescues = useQuery({ queryKey: ['rescues', 'staff'], queryFn: api.rescues });
+  const loading = listings.isLoading || applications.isLoading || rescues.isLoading;
+  const failed = listings.error || applications.error || rescues.error;
+  const queues = [
+    { label: 'Application review', count: applications.data?.filter(a => ['submitted', 'under_review', 'interview'].includes(a.status)).length, view: 'review' },
+    { label: 'Rescue triage', count: rescues.data?.filter(r => ['submitted', 'triaged'].includes(r.status)).length, view: 'triage' },
+    { label: admin ? 'Listing approvals' : 'Listing drafts', count: listings.data?.filter(p => admin ? p.status === 'pending_review' : ['draft', 'rejected'].includes(p.status || '')).length, view: admin ? 'approvals' : 'pets' },
+  ];
+  return <View style={{ gap: space.md }}>
+    <SectionHeader title="Shelter tasks" subtitle="Live queues for the roles approved on your account." />
+    {loading ? <Loading /> : failed ? <Body>Queue counts are unavailable. Open a workspace section to try again.</Body> :
+      <View style={{ flexDirection: 'row', gap: space.md, flexWrap: 'wrap' }}>
+        {queues.map(queue => <Card key={queue.view} style={{ flexGrow: 1, flexBasis: 180, gap: space.sm }}>
+          <Text style={{ color: colors.ink, fontWeight: '700', fontSize: 24 }}>{queue.count}</Text>
+          <Body style={{ fontSize: 13 }}>{queue.label}</Body>
+          <Button variant="ghost" small onPress={() => onNavigate(queue.view)}>Open queue</Button>
+        </Card>)}
+      </View>}
+  </View>;
 }
 
 function ListingQueue({

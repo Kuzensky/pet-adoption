@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { Platform, View, Text, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
@@ -19,6 +19,7 @@ import {
 import { PetCard } from '../../components/PetCard';
 import { bp, colors, radius, space, useLayout } from '../../lib/theme';
 import type { Filters } from './types';
+import NativeCatalogScreen from './NativeCatalogScreen';
 
 const moreFilters = [
   { key: 'age', label: 'Age', values: ['baby', 'young', 'adult', 'senior'] },
@@ -28,6 +29,11 @@ const moreFilters = [
 ];
 
 export default function CatalogScreen() {
+  if (Platform.OS !== 'web') return <NativeCatalogScreen />;
+  return <WebCatalogScreen />;
+}
+
+function WebCatalogScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
   const router = useRouter();
   const { width } = useLayout();
@@ -82,17 +88,6 @@ export default function CatalogScreen() {
               placeholder="Search by name or breed"
             />
           </View>
-          <Choices
-            label="Who are you looking for?"
-            value={filters.species || ''}
-            onChange={(v) => select('species', v)}
-            options={[
-              { label: 'All friends', value: '' },
-              { label: 'Dogs', value: 'dog' },
-              { label: 'Cats', value: 'cat' },
-              { label: 'Other pets', value: 'other' },
-            ]}
-          />
           <View style={{ alignItems: 'flex-start' }}>
             <Button
               variant="secondary"
@@ -102,6 +97,21 @@ export default function CatalogScreen() {
               {expanded ? 'Fewer filters' : 'More filters'}
             </Button>
           </View>
+        </View>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Pet species" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {[
+            { label: 'All pets', value: '' }, { label: 'Dogs', value: 'dog' },
+            { label: 'Cats', value: 'cat' }, { label: 'Other pets', value: 'other' },
+          ].map(option => {
+            const selected = filters.species === option.value;
+            return <Pressable key={option.label} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+              onPress={() => select('species', option.value)} style={{ minHeight: 44, paddingHorizontal: space.lg,
+                alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.pill,
+                borderColor: selected ? colors.ink : colors.line,
+                backgroundColor: selected ? colors.highlight : colors.surface }}>
+              <Text style={{ color: colors.ink, fontWeight: selected ? '700' : '500' }}>{option.label}</Text>
+            </Pressable>;
+          })}
         </View>
         {!!expanded && (
           <View

@@ -776,6 +776,7 @@ export type Database = {
           total_count: number;
         }[];
       };
+      update_my_name: { Args: { p_full_name: string }; Returns: undefined };
       ingest_rescue_report: {
         Args: {
           p_data: Json;
