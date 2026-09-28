@@ -64,6 +64,7 @@
     "test:e2e": "playwright test",
     "test:remote": "node scripts/test-remote-concurrency.mjs",
     "setup:notifications": "node scripts/setup-notifications.mjs",
+    "cloudinary:upload-demo-pets": "node scripts/upload-cloudinary-demo-pets.mjs",
     "admin:bootstrap": "node scripts/bootstrap-admin.mjs",
     "format": "prettier --write app src tests scripts *.ts *.json *.md .github",
     "preview": "node scripts/serve-web.mjs",

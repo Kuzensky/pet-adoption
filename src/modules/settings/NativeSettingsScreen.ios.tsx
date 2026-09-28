@@ -11,11 +11,12 @@ import { contactEmail, shelterName } from '../../lib/theme';
 import { useToast } from '../../components/ToastProvider';
 import { useOnboarding } from '../onboarding/state';
 import { contributors, normalizeDisplayName } from './account';
+import type { Role } from '../pets/types';
 
 const secondary = '#48505D';
 
 export default function NativeSettingsScreen() {
-  const { user, signOut, updateName } = useAuth();
+  const { user, signOut, updateName, projectRole, demoDataEnabled, setProjectRole, setDemoDataEnabled } = useAuth();
   const { reset } = useOnboarding();
   const router = useRouter();
   const { showToast } = useToast();
@@ -74,6 +75,16 @@ export default function NativeSettingsScreen() {
           {!!error && <Text modifiers={[foregroundStyle('#B83232')]}>{error}</Text>}
         </> : <Button label="Sign in" systemImage="person.crop.circle" onPress={() => router.push('/auth')} />}
       </Section>
+
+      {user && <Section title="Project demo" footer={<Text>Role previews and sample data stay on this device and do not change Supabase permissions.</Text>}>
+        {(['adopter', 'volunteer', 'staff', 'admin'] as Role[]).map(role => <Button key={role}
+          label={`${projectRole === role ? '✓ ' : ''}${role[0].toUpperCase()}${role.slice(1)}`}
+          systemImage="person.badge.key" onPress={() => void setProjectRole(role).then(() =>
+            showToast({ title: `${role[0].toUpperCase()}${role.slice(1)} view active` }))} />)}
+        <Button label={demoDataEnabled ? 'Use live data' : 'Load demo data'}
+          systemImage={demoDataEnabled ? 'externaldrive' : 'shippingbox'} onPress={() => void setDemoDataEnabled(!demoDataEnabled).then(() =>
+            showToast({ title: demoDataEnabled ? 'Live data restored' : 'Demo data loaded' }))} />
+      </Section>}
 
       <Section title="Updates" footer={<Text>Application decisions and private report updates appear in Activity.</Text>}>
         <Button label="Activity" systemImage="bell" onPress={() => router.navigate('/activity')} />

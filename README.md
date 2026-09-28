@@ -19,13 +19,7 @@ npm run preview       # http://127.0.0.1:8081
 
 The supplied Supabase project is configured in the ignored `.env.local` file. Expo uses `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; the `NEXT_PUBLIC_*`, server component, and middleware snippets are for Next.js and are not used by this React Native application. `@supabase/ssr` is installed as requested but the mobile client uses `@supabase/supabase-js` directly.
 
-For a temporary sample workspace:
-
-```sh
-EXPO_PUBLIC_DEMO_MODE=true npm run web -- --port 8082
-```
-
-Demo mode uses fictional pets and in-memory records. The banner and sample-role controls are visible only in demo mode. Reloading clears changes. A configured live project never falls back silently to sample data. No demo users, fake listings, or medical records are seeded into production.
+Sign in normally, then open **Settings → Project demo** to switch the local workspace between adopter, volunteer, staff, and administrator views. The **Load demo data** button uses the fictional Cloudinary-hosted pet profiles and in-memory actions without changing Supabase roles or production records. These project controls are intentionally available to every signed-in account and are not suitable for a production release.
 
 The mobile sign-in screen also supports Google and Apple through Supabase OAuth. Enable those providers in the Supabase Auth dashboard and allow `kindred://auth/callback` as a redirect URL before device testing.
 

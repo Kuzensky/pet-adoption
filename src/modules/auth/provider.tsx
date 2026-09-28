@@ -4,6 +4,11 @@ import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { isDemo, supabase } from '../../lib/supabase';
+import {
+  loadProjectDemoPreferences,
+  saveProjectDemoPreferences,
+  setProjectDemoDataActive,
+} from '../../lib/project-demo';
 import type { Role } from '../pets/types';
 
 type Identity = { id: string; email?: string; name: string; roles: Role[] };
@@ -14,6 +19,10 @@ type AuthContext = {
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
   demoLogin: (role: Role) => void;
+  projectRole: Role;
+  demoDataEnabled: boolean;
+  setProjectRole: (role: Role) => Promise<void>;
+  setDemoDataEnabled: (enabled: boolean) => Promise<void>;
   updateName: (name: string) => Promise<void>;
 };
 const Context = createContext<AuthContext | null>(null);
@@ -25,8 +34,12 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [user, setUser] = useState<Identity | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!isDemo);
+  const [projectRole, setProjectRoleState] = useState<Role>('adopter');
+  const [demoDataEnabled, setDemoDataEnabledState] = useState(false);
   const query = useQueryClient();
   const authGeneration = useRef(0);
+  const projectRoleRef = useRef<Role>('adopter');
+  const demoDataRef = useRef(false);
   async function load(current: Session | null) {
     const generation = ++authGeneration.current;
     setSession(current);
@@ -40,20 +53,38 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       .select('role')
       .eq('user_id', current.user.id);
     if (generation !== authGeneration.current) return;
+    const role = projectRoleRef.current;
     setUser({
       id: current.user.id,
       email: current.user.email,
       name: current.user.user_metadata.full_name || 'Friend',
-      roles: error
+      roles: isDemo ? error
         ? ['adopter']
         : (data ?? [])
             .map((m) => m.role)
             .filter((role): role is Role =>
               ['adopter', 'volunteer', 'staff', 'admin'].includes(role),
-            ),
+            ) : role === 'adopter' ? ['adopter'] : ['adopter', role],
     });
     setLoading(false);
   }
+  useEffect(() => {
+    let disposed = false;
+    void loadProjectDemoPreferences().then((preferences) => {
+      if (disposed) return;
+      projectRoleRef.current = preferences.role;
+      demoDataRef.current = preferences.dataEnabled;
+      setProjectRoleState(preferences.role);
+      setDemoDataEnabledState(preferences.dataEnabled);
+      setProjectDemoDataActive(preferences.dataEnabled);
+      setUser(current => current ? {
+        ...current,
+        roles: preferences.role === 'adopter' ? ['adopter'] : ['adopter', preferences.role],
+      } : current);
+      void query.resetQueries();
+    });
+    return () => { disposed = true; };
+  }, []);
   useEffect(() => {
     if (!supabase) return;
     let disposed = false;
@@ -93,7 +124,10 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     setSession(null);
   }
   function demoLogin(role: Role) {
-    if (!isDemo) return;
+    if (!isDemo) {
+      void setProjectRole(role);
+      return;
+    }
     query.clear();
     setUser({
       id: `demo-${role}`,
@@ -109,6 +143,23 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       roles: role === 'adopter' ? ['adopter'] : ['adopter', role],
     });
   }
+  async function setProjectRole(role: Role) {
+    projectRoleRef.current = role;
+    setProjectRoleState(role);
+    setUser(current => current ? {
+      ...current,
+      roles: role === 'adopter' ? ['adopter'] : ['adopter', role],
+    } : current);
+    query.clear();
+    await saveProjectDemoPreferences({ role, dataEnabled: demoDataRef.current });
+  }
+  async function setDemoDataEnabled(enabled: boolean) {
+    demoDataRef.current = enabled;
+    setProjectDemoDataActive(enabled);
+    setDemoDataEnabledState(enabled);
+    query.clear();
+    await saveProjectDemoPreferences({ role: projectRoleRef.current, dataEnabled: enabled });
+  }
   async function updateName(name: string) {
     if (isDemo) {
       setUser(current => current ? { ...current, name } : current);
@@ -120,7 +171,8 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     setUser(current => current ? { ...current, name } : current);
   }
   return (
-    <Context.Provider value={{ user, loading, session, refresh, signOut, demoLogin, updateName }}>
+    <Context.Provider value={{ user, loading, session, refresh, signOut, demoLogin, projectRole,
+      demoDataEnabled, setProjectRole, setDemoDataEnabled, updateName }}>
       {children}
     </Context.Provider>
   );

@@ -8,6 +8,7 @@ import { isDemo } from '../../lib/supabase';
 import { colors, contactEmail, shelterName, space, useLayout } from '../../lib/theme';
 import { Badge, Body, Button, Card, CardHeader, Heading, Notice, Page, SectionHeader } from '../../components/ui';
 import NativeSettingsScreen from './NativeSettingsScreen';
+import type { Role } from '../pets/types';
 
 export default function SettingsScreen() {
   if (Platform.OS === 'ios') {
@@ -20,7 +21,7 @@ export default function SettingsScreen() {
 }
 
 function WebSettingsScreen() {
-  const { user, session, signOut } = useAuth();
+  const { user, session, signOut, projectRole, demoDataEnabled, setProjectRole, setDemoDataEnabled } = useAuth();
   const { isDesktop, reduceMotion } = useLayout();
   const router = useRouter();
   const [error, setError] = useState('');
@@ -43,6 +44,22 @@ function WebSettingsScreen() {
             <Button variant="ghost" icon="log-out-outline" onPress={() => void signOut().then(() => router.replace('/')).catch(e => setError(errorMessage(e)))}>Sign out</Button>
           </> : <><Body>Sign in to view your account and private activity.</Body><Button href="/auth">Sign in</Button></>}
         </Card>
+        {user && <Card>
+          <CardHeader title="Project demo" />
+          <Body>Switch workspaces locally without changing your real Supabase permissions.</Body>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {(['adopter', 'volunteer', 'staff', 'admin'] as Role[]).map(role => <Button key={role}
+              variant={projectRole === role ? 'primary' : 'secondary'} small
+              onPress={() => void setProjectRole(role)}>{role[0].toUpperCase()}{role.slice(1)}</Button>)}
+          </View>
+          <Button variant={demoDataEnabled ? 'secondary' : 'primary'} icon="server-outline"
+            onPress={() => void setDemoDataEnabled(!demoDataEnabled)}>
+            {demoDataEnabled ? 'Use live data' : 'Load demo data'}
+          </Button>
+          <Body style={{ fontSize: 12 }}>{demoDataEnabled
+            ? 'The 11 sample pet profiles and local demo actions are active on this device.'
+            : 'Live Supabase records are active.'}</Body>
+        </Card>}
         <Card>
           <CardHeader title="Appearance and accessibility" />
           <Body>The app uses a high-contrast light theme. Reduced motion {reduceMotion ? 'is enabled' : 'follows your device setting'}.</Body>

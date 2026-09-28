@@ -9,14 +9,26 @@ import type {
   Audit,
   Profile,
 } from './types';
-const image = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`;
+const cloudinaryImage = (id: string) => {
+  // Olive's source is a tall portrait. Pad it into the square card instead of
+  // using a fill crop, which would remove her face near the top of the photo.
+  const transform = id === 'olive'
+    ? 'f_auto,q_auto,c_pad,b_auto,w_900,h_900'
+    : 'f_auto,q_auto,c_fill,g_auto,w_900,h_900';
+  return `https://res.cloudinary.com/dxmitxco1/image/upload/${transform}/pawlink/demo-pets/${id}.jpg`;
+};
+const petPhoto = (id: string, alt_text: string) => ({
+  path: `pawlink/demo-pets/${id}`,
+  alt_text,
+  url: cloudinaryImage(id),
+});
 export const demoPets: Pet[] = [
   {
     id: 'milo',
     animal_id: 'animal-milo',
     name: 'Milo',
     species: 'dog',
-    breed: 'Golden retriever mix',
+    breed: 'Chocolate Labrador mix',
     age_group: 'young',
     age_label: '2 years',
     size: 'large',
@@ -27,14 +39,8 @@ export const demoPets: Pet[] = [
     care_requirements:
       'Daily walks, a little space to play, and a family who can continue his positive-reinforcement training. Our team will discuss his care needs with you.',
     availability: 'in_care',
-    media: [
-      {
-        path: '',
-        alt_text: 'Milo, a golden retriever sitting in the grass',
-        url: image('photo-1552053831-71594a27632d'),
-      },
-    ],
-    total_count: 6,
+    media: [petPhoto('milo', 'Milo, a chocolate Labrador mix against a blue background')],
+    total_count: 11,
   },
   {
     id: 'luna',
@@ -52,21 +58,15 @@ export const demoPets: Pet[] = [
     care_requirements:
       'An indoor home with a quiet place to settle, daily play, and regular veterinary care.',
     availability: 'in_care',
-    media: [
-      {
-        path: '',
-        alt_text: 'Luna, a curious tabby cat',
-        url: image('photo-1573865526739-10659fec78a5'),
-      },
-    ],
-    total_count: 6,
+    media: [petPhoto('luna', 'Luna, a fluffy light-colored cat against a pink background')],
+    total_count: 11,
   },
   {
     id: 'buddy',
     animal_id: 'animal-buddy',
     name: 'Buddy',
     species: 'dog',
-    breed: 'Labrador mix',
+    breed: 'Terrier mix',
     age_group: 'adult',
     age_label: '4 years',
     size: 'medium',
@@ -77,14 +77,8 @@ export const demoPets: Pet[] = [
     care_requirements:
       'A consistent routine, moderate exercise, and a patient family. Meet him with the shelter team to talk about the right fit.',
     availability: 'in_care',
-    media: [
-      {
-        path: '',
-        alt_text: 'Buddy, a friendly dog outdoors',
-        url: image('photo-1543466835-00a7907e9de1'),
-      },
-    ],
-    total_count: 6,
+    media: [petPhoto('buddy', 'Buddy, a brown and white terrier mix tilting his head')],
+    total_count: 11,
   },
   {
     id: 'olive',
@@ -101,24 +95,18 @@ export const demoPets: Pet[] = [
     temperament: ['Gentle', 'Independent'],
     care_requirements: 'Indoor living and a slow introduction to new people and other pets.',
     availability: 'in_care',
-    media: [
-      {
-        path: '',
-        alt_text: 'Olive relaxing in a comfortable spot',
-        url: image('photo-1514888286974-6c03e2ca1dba'),
-      },
-    ],
-    total_count: 6,
+    media: [petPhoto('olive', 'Olive, a gray and white cat against a lilac background')],
+    total_count: 11,
   },
   {
     id: 'archie',
     animal_id: 'animal-archie',
     name: 'Archie',
     species: 'dog',
-    breed: 'Mixed breed',
+    breed: 'Siberian husky',
     age_group: 'baby',
-    age_label: '6 months',
-    size: 'medium',
+    age_label: '10 months',
+    size: 'large',
     sex: 'male',
     description:
       'All paws, possibility, and puppy energy. Archie is learning about the world and would love a patient person to show him the way, one small adventure at a time.',
@@ -126,21 +114,15 @@ export const demoPets: Pet[] = [
     care_requirements:
       'Puppy training, supervised socialization, and someone with time for his daily learning and care.',
     availability: 'in_care',
-    media: [
-      {
-        path: '',
-        alt_text: 'Archie, a young dog ready to play',
-        url: image('photo-1587300003388-59208cc962cb'),
-      },
-    ],
-    total_count: 6,
+    media: [petPhoto('archie', 'Archie, a happy young husky against a yellow background')],
+    total_count: 11,
   },
   {
     id: 'cleo',
     animal_id: 'animal-cleo',
     name: 'Cleo',
     species: 'cat',
-    breed: 'Domestic longhair',
+    breed: 'Siamese mix',
     age_group: 'senior',
     age_label: '8 years',
     size: 'small',
@@ -148,16 +130,105 @@ export const demoPets: Pet[] = [
     description:
       'Cleo has a lifetime of love left to share. She prefers gentle company, cozy blankets, and an unhurried life. Her ideal home comes with a sunny window and a kind heart.',
     temperament: ['Quiet', 'Affectionate'],
-    care_requirements: 'Regular grooming, senior wellness visits, and a calm indoor environment.',
+    care_requirements: 'Senior wellness visits, comfortable indoor spaces, and a calm daily routine.',
     availability: 'on_hold',
-    media: [
-      {
-        path: '',
-        alt_text: 'Cleo, a cat resting peacefully',
-        url: image('photo-1533738363-b7f9aef128ce'),
-      },
-    ],
-    total_count: 6,
+    media: [petPhoto('cleo', 'Cleo, a Siamese mix sitting calmly')],
+    total_count: 11,
+  },
+  {
+    id: 'snowy',
+    animal_id: 'animal-snowy',
+    name: 'Snowy',
+    species: 'cat',
+    breed: 'Domestic mediumhair',
+    age_group: 'baby',
+    age_label: '5 months',
+    size: 'small',
+    sex: 'female',
+    description:
+      'Snowy is a bright little kitten who loves climbing, chasing soft toys, and curling up beside a familiar person when playtime is over.',
+    temperament: ['Curious', 'Playful', 'Sweet'],
+    care_requirements:
+      'Indoor living, kitten-safe enrichment, regular veterinary care, and a patient introduction to other pets.',
+    availability: 'in_care',
+    media: [petPhoto('snowy', 'Snowy, a white kitten against a light blue background')],
+    total_count: 11,
+  },
+  {
+    id: 'ash',
+    animal_id: 'animal-ash',
+    name: 'Ash',
+    species: 'cat',
+    breed: 'British shorthair mix',
+    age_group: 'young',
+    age_label: '1 year',
+    size: 'small',
+    sex: 'male',
+    description:
+      'Ash is an observant young cat who warms up through quiet play and gentle company. Once comfortable, he follows his favorite people from room to room.',
+    temperament: ['Calm', 'Curious', 'Loyal'],
+    care_requirements:
+      'A calm indoor home, daily interactive play, scratching surfaces, and time to settle at his own pace.',
+    availability: 'in_care',
+    media: [petPhoto('ash', 'Ash, a gray young cat against a purple background')],
+    total_count: 11,
+  },
+  {
+    id: 'daisy',
+    animal_id: 'animal-daisy',
+    name: 'Daisy',
+    species: 'dog',
+    breed: 'Maltese mix',
+    age_group: 'adult',
+    age_label: '5 years',
+    size: 'small',
+    sex: 'female',
+    description:
+      'Daisy is a cheerful little companion who enjoys gentle walks, lap time, and greeting familiar faces with her whole body wagging.',
+    temperament: ['Cheerful', 'Affectionate', 'Gentle'],
+    care_requirements:
+      'Regular grooming, light daily exercise, dental care, and a home where she can stay close to her people.',
+    availability: 'in_care',
+    media: [petPhoto('daisy', 'Daisy, a small fluffy dog against a yellow background')],
+    total_count: 11,
+  },
+  {
+    id: 'bruno',
+    animal_id: 'animal-bruno',
+    name: 'Bruno',
+    species: 'dog',
+    breed: 'Rottweiler',
+    age_group: 'young',
+    age_label: '2 years',
+    size: 'large',
+    sex: 'male',
+    description:
+      'Bruno is a smart, devoted dog who enjoys structured play and learning new skills. He is looking for a confident family ready to continue his training.',
+    temperament: ['Loyal', 'Clever', 'Confident'],
+    care_requirements:
+      'Consistent positive-reinforcement training, daily exercise, secure outdoor space, and thoughtful introductions.',
+    availability: 'in_care',
+    media: [petPhoto('bruno', 'Bruno, a young Rottweiler against a light blue background')],
+    total_count: 11,
+  },
+  {
+    id: 'maple',
+    animal_id: 'animal-maple',
+    name: 'Maple',
+    species: 'dog',
+    breed: 'Beagle',
+    age_group: 'adult',
+    age_label: '4 years',
+    size: 'medium',
+    sex: 'female',
+    description:
+      'Maple is a friendly explorer with a wonderful nose and a soft spot for treats. She enjoys relaxed adventures and settling beside her people afterward.',
+    temperament: ['Friendly', 'Curious', 'Food-motivated'],
+    care_requirements:
+      'Leashed walks, scent-based enrichment, a secure home environment, and steady routines that reward calm behavior.',
+    availability: 'in_care',
+    media: [petPhoto('maple', 'Maple, a beagle wearing a red collar against a green background')],
+    total_count: 11,
   },
 ];
 export const demo = {

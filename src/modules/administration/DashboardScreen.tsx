@@ -4,7 +4,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/provider';
 import { api, errorMessage } from '../pets/api';
-import { isDemo } from '../../lib/supabase';
 import {
   Page,
   Body,
@@ -31,7 +30,7 @@ import { dashboardGroups, defaultView, views, workspaceLinks } from './navigatio
 import type { Assignment, Audit, Pet, Profile, Rescue, Role } from '../pets/types';
 
 export default function DashboardScreen() {
-  const { user, loading, signOut, demoLogin } = useAuth();
+  const { user, loading, signOut, demoDataEnabled } = useAuth();
   // `view` lets the listing editor's sidebar return to the section it came
   // from. Without it the dashboard opens on the role default, as before.
   const params = useLocalSearchParams<{ view?: string }>();
@@ -48,7 +47,7 @@ export default function DashboardScreen() {
       return;
     }
     setTab(defaultView(user?.roles ?? []));
-  }, [user?.id]);
+  }, [user?.id, user?.roles.join(',')]);
   useEffect(() => {
     if (params.view && views[params.view]) setTab(params.view);
   }, [params.view]);
@@ -87,11 +86,11 @@ export default function DashboardScreen() {
         onSignOut: () => void signOut().catch((e) => setError(errorMessage(e))),
       }}
       banner={
-        isDemo || error ? (
+        demoDataEnabled || error ? (
           <WorkspaceBanner>
             <View style={{ gap: space.md }}>
               {!!error && <Notice tone="error">{error}</Notice>}
-              {!!isDemo && (
+              {demoDataEnabled && (
                 <View
                   style={{
                     backgroundColor: colors.highlightSoft,
@@ -101,15 +100,7 @@ export default function DashboardScreen() {
                     padding: space.lg,
                   }}
                 >
-                  <Choices
-                    label="Demo persona — temporary sample workspace"
-                    value={user.roles[user.roles.length - 1]}
-                    options={['adopter', 'staff', 'admin', 'volunteer'].map((r) => ({
-                      label: r,
-                      value: r,
-                    }))}
-                    onChange={(r) => demoLogin(r as Role)}
-                  />
+                  <Body>Project demo data is active. Change roles or return to live data from Settings.</Body>
                 </View>
               )}
             </View>

@@ -1,5 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { isDemo, requireClient } from '../../lib/supabase';
+import { isProjectDemoDataEnabled } from '../../lib/project-demo';
 import type { Database } from '../../lib/database.types';
 import { demo, clone } from './demo';
 import type {
@@ -16,6 +17,8 @@ import type {
 } from './types';
 import type { ApplicationInput, RescueInput } from './schemas';
 import { quarantinePetMedia } from './mediaSafety';
+
+const useDemoData = () => isDemo || isProjectDemoDataEnabled();
 
 export function errorMessage(error: unknown): string {
   const message =
@@ -48,7 +51,7 @@ async function signMedia(pet: Pet): Promise<Pet> {
 }
 export const api = {
   async pets(filters: Filters = {}, id?: string): Promise<Pet[]> {
-    if (isDemo) {
+    if (useDemoData()) {
       const pets = demo.pets.filter(
         (p) =>
           p.status === 'published' &&
@@ -83,12 +86,12 @@ export const api = {
     return Promise.all(pets.map(signMedia));
   },
   async applications(): Promise<Application[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.applications)
       : result<Application[]>(requireClient().rpc('get_applications'));
   },
   async history(type: string, id: string): Promise<History[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.histories.filter((h) => h.entity_type === type && h.entity_id === id))
       : result<History[]>(
           requireClient()
@@ -100,7 +103,7 @@ export const api = {
         );
   },
   async listings(): Promise<Pet[]> {
-    if (isDemo) return clone(demo.pets);
+    if (useDemoData()) return clone(demo.pets);
     const data = await result<
       (Pet & { pet_media: Pet['media']; animals: { status: Pet['availability'] } })[]
     >(
@@ -115,7 +118,7 @@ export const api = {
     );
   },
   async rescues(): Promise<Rescue[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.rescues)
       : result<Rescue[]>(
           requireClient()
@@ -126,7 +129,7 @@ export const api = {
         );
   },
   async assignments(): Promise<Assignment[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.assignments)
       : result<Assignment[]>(
           requireClient()
@@ -137,7 +140,7 @@ export const api = {
         );
   },
   async notifications(): Promise<Notification[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.notifications)
       : result<Notification[]>(
           requireClient()
@@ -148,7 +151,7 @@ export const api = {
         );
   },
   async profiles(): Promise<Profile[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.profiles)
       : result<Profile[]>(
           requireClient()
@@ -159,7 +162,7 @@ export const api = {
         );
   },
   async roleRequests(): Promise<RoleRequest[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.requests)
       : result<RoleRequest[]>(
           requireClient()
@@ -170,7 +173,7 @@ export const api = {
         );
   },
   async audit(): Promise<Audit[]> {
-    return isDemo
+    return useDemoData()
       ? clone(demo.audit).reverse()
       : result<Audit[]>(
           requireClient()
@@ -186,7 +189,7 @@ export const api = {
     key: string,
     userId: string,
   ): Promise<string> {
-    if (!isDemo)
+    if (!useDemoData())
       return result<string>(
         requireClient().rpc('submit_application', {
           p_listing_id: id,
@@ -224,7 +227,7 @@ export const api = {
     return appId;
   },
   async submitRescue(data: RescueInput, key: string, userId?: string): Promise<string> {
-    if (isDemo) {
+    if (useDemoData()) {
       const id = Crypto.randomUUID();
       demo.rescues.push({
         ...data,
@@ -251,7 +254,7 @@ export const api = {
     args: Record<string, unknown>,
     actor = 'demo-staff',
   ): Promise<unknown> {
-    if (!isDemo) {
+    if (!useDemoData()) {
       type Commands = Database['public']['Functions'];
       // The shared action dialog supplies a dynamic command envelope. SQL validates
       // its payload, authorization and current resource state atomically.
@@ -422,7 +425,7 @@ export const api = {
   async privateRecord(
     animalId: string,
   ): Promise<{ internal_notes: string; medical_summaries: { notes: string } | null }> {
-    if (isDemo)
+    if (useDemoData())
       return {
         internal_notes: 'Demo intake record. No real private information.',
         medical_summaries: { notes: 'Care needs are discussed during the interview.' },
@@ -436,7 +439,7 @@ export const api = {
     );
   },
   async uploadPhoto(listingId: string, uri: string, alt: string): Promise<void> {
-    if (isDemo) {
+    if (useDemoData()) {
       const listing = demo.pets.find((p) => p.id === listingId);
       if (listing) listing.media.push({ path: '', url: uri, alt_text: alt });
       return;

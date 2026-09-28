@@ -12,6 +12,7 @@ import { NativeText as Text } from '../../components/NativeTypography';
 import { useToast } from '../../components/ToastProvider';
 import { useOnboarding } from '../onboarding/state';
 import { contributors, normalizeDisplayName } from './account';
+import type { Role } from '../pets/types';
 
 function SettingsRow({ href, icon, title, subtitle }: { href: Href; icon: React.ComponentProps<typeof Icon>['name']; title: string; subtitle?: string }) {
   return <Link href={href} asChild><Pressable accessibilityRole="link" style={{ minHeight: 62, flexDirection: 'row',
@@ -27,7 +28,7 @@ function SettingsRow({ href, icon, title, subtitle }: { href: Href; icon: React.
 }
 
 export default function NativeSettingsScreen() {
-  const { user, signOut, updateName } = useAuth();
+  const { user, signOut, updateName, projectRole, demoDataEnabled, setProjectRole, setDemoDataEnabled } = useAuth();
   const { reset } = useOnboarding();
   const { reduceMotion } = useLayout();
   const router = useRouter();
@@ -115,6 +116,34 @@ export default function NativeSettingsScreen() {
       </> : <SettingsRow href="/auth" icon="person-circle-outline" title="Sign in" subtitle="Follow applications and private updates" />}
       </View>
     </View>
+    {user && <View style={{ gap: 10 }}>
+      <NativeSectionTitle title="Project demo" />
+      <Text style={{ color: nativeColors.secondary, fontSize: 13, lineHeight: 19 }}>
+        Preview each workspace without changing your real Supabase permissions. Demo data stays only on this device.
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
+        {(['adopter', 'volunteer', 'staff', 'admin'] as Role[]).map(role => <Pressable key={role}
+          accessibilityRole="button" accessibilityState={{ selected: projectRole === role }}
+          onPress={() => void setProjectRole(role).then(() => showToast({ title: `${role[0].toUpperCase()}${role.slice(1)} view active` }))}
+          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center',
+            backgroundColor: projectRole === role ? nativeColors.blue : '#FFFFFF', borderWidth: 1,
+            borderColor: projectRole === role ? nativeColors.blue : nativeColors.separator }}>
+          <Text style={{ color: projectRole === role ? '#FFFFFF' : colors.ink, fontSize: 13,
+            fontWeight: '800', textTransform: 'capitalize' }}>{role}</Text>
+        </Pressable>)}
+      </View>
+      <Pressable accessibilityRole="button" onPress={() => void setDemoDataEnabled(!demoDataEnabled).then(() =>
+        showToast({ title: demoDataEnabled ? 'Live data restored' : 'Demo data loaded' }))}
+        style={{ minHeight: 52, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: demoDataEnabled ? nativeColors.softYellow : nativeColors.softBlue }}>
+        <Text style={{ color: demoDataEnabled ? '#5E531A' : nativeColors.blue, fontWeight: '800' }}>
+          {demoDataEnabled ? 'Use live data' : 'Load demo data'}
+        </Text>
+      </Pressable>
+      <Text style={{ color: nativeColors.secondary, fontSize: 12, lineHeight: 18 }}>
+        {demoDataEnabled ? 'The 11 sample pet profiles and local demo actions are active.' : 'Live Supabase records are active.'}
+      </Text>
+    </View>}
     <View style={{ gap: 8 }}>
       <NativeSectionTitle title="Help and information" />
       <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: nativeColors.separator }}>
