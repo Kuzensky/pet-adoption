@@ -81,7 +81,8 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         ...current,
         roles: preferences.role === 'adopter' ? ['adopter'] : ['adopter', preferences.role],
       } : current);
-      void query.resetQueries();
+      // Only refetch when the saved data source differs from the default (live data).
+      if (preferences.dataEnabled) void query.resetQueries();
     });
     return () => { disposed = true; };
   }, []);
@@ -96,13 +97,18 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       .catch(() => {
         if (!disposed) setLoading(false);
       });
+    // Supabase emits INITIAL_SESSION on mount and TOKEN_REFRESHED periodically.
+    // Clearing the cache on those would orphan in-flight queries, so only a
+    // change of signed-in user discards cached (possibly private) data.
+    let currentUserId: string | null | undefined;
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       // Defer DB queries outside the auth callback's lock.
       setTimeout(() => {
-        if (!disposed) {
-          query.clear();
-          void load(next);
-        }
+        if (disposed) return;
+        const nextUserId = next?.user.id ?? null;
+        if (currentUserId !== undefined && currentUserId !== nextUserId) query.clear();
+        currentUserId = nextUserId;
+        void load(next);
       }, 0);
     });
     return () => {
