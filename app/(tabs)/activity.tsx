@@ -1,1 +1,1 @@
-export { default } from '../../src/modules/activity/ActivityScreen';
+export { default } from '../../src/modules/activity/NativeActivityScreen';

@@ -141,16 +141,7 @@ export function transition(properties: string, duration: number = motion.fast): 
 
 export const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia' });
 
-/** Family name registered with expo-font in the root layout. */
-export const displayFontName = 'ArchivoBlack';
-/**
- * Heavy geometric display face for the hero headline and the wordmark. On web
- * the stack degrades to a system grotesk while the file loads; on native the
- * name must match the registered family exactly.
- */
-export const display = Platform.select({
-  web: `${displayFontName}, "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`,
-  default: 'BricolageGrotesque_800ExtraBold',
-});
+/** Display face for headings; must match the family registered in the root layout. */
+export const display = 'BricolageGrotesque_800ExtraBold';
 export const shelterName = process.env.EXPO_PUBLIC_SHELTER_NAME || 'PawLink Animal Shelter';
 export const contactEmail = process.env.EXPO_PUBLIC_CONTACT_EMAIL || 'hello@example.org';

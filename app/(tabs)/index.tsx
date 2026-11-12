@@ -1,1 +1,1 @@
-export { default } from '../../src/modules/pets/HomeScreen';
+export { default } from '../../src/modules/pets/NativeHomeScreen';

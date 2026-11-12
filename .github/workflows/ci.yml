@@ -12,15 +12,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npx expo export --platform all
+      # Mobile only: bundle both native platforms to catch build errors.
+      - run: npx expo export --platform ios --platform android
         env:
           EXPO_PUBLIC_DEMO_MODE: 'true'
-      - run: npx playwright install --with-deps chromium
-      - run: EXPO_PUBLIC_DEMO_MODE=true npx expo start --web --port 8082 > /tmp/expo.log 2>&1 &
-      - run: node scripts/wait-for-preview.mjs
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: test-results
-          path: test-results/

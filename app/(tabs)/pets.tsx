@@ -1,1 +1,1 @@
-export { default } from '../../src/modules/pets/CatalogScreen';
+export { default } from '../../src/modules/pets/NativeCatalogScreen';

@@ -18,22 +18,11 @@
       "predictiveBackGestureEnabled": false,
       "package": "org.kindred.adoption"
     },
-    "web": {
-      "favicon": "./assets/favicon.png",
-      "bundler": "metro",
-      "output": "single"
-    },
+    "platforms": ["ios", "android"],
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      [
-        "expo-font",
-        {
-          "fonts": [
-            "./assets/fonts/ArchivoBlack-Regular.ttf"
-          ]
-        }
-      ],
+      "expo-font",
       [
         "expo-image-picker",
         {

@@ -17,8 +17,8 @@ import { Header } from '../src/components/Header';
 import { Dock } from '../src/components/Dock';
 import { nativeColors } from '../src/components/NativeUI';
 import { OnboardingProvider, useOnboarding } from '../src/modules/onboarding/state';
-import { colors, displayFontName } from '../src/lib/theme';
 import { ToastProvider } from '../src/components/ToastProvider';
+import { dockPaths } from '../src/components/Dock';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 30000, retry: 1, refetchOnWindowFocus: true },
@@ -35,19 +35,18 @@ function Chrome() {
   const introShown = useRef(false);
   const { ready } = useOnboarding();
   const workspace = path === '/dashboard' || path.startsWith('/staff/');
-  const nativeTab = Platform.OS !== 'web' && (
-    ['/', '/pets', '/activity'].includes(path) || (Platform.OS === 'ios' && path === '/report')
-  );
+  // Top-level screens use the floating pill navigation instead of a back header.
+  const topLevel = dockPaths.includes(path);
   useEffect(() => {
     // A cold launch at Home plays the brand animation. Deep links keep their destination.
-    if (Platform.OS === 'web' || !ready || path !== '/' || introShown.current) return;
+    if (!ready || path !== '/' || introShown.current) return;
     introShown.current = true;
     router.replace('/intro');
   }, [ready, path, router]);
   return (
-    <View style={{ flex: 1, opacity: Platform.OS !== 'web' && path === '/' && !introShown.current ? 0 : 1 }}>
+    <View style={{ flex: 1, opacity: path === '/' && !introShown.current ? 0 : 1 }}>
       <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
-        {!workspace && path !== '/intro' && path !== '/onboarding' && !nativeTab && Platform.OS !== 'ios' && <Header />}
+        {!workspace && path !== '/intro' && path !== '/onboarding' && !topLevel && Platform.OS !== 'ios' && <Header />}
         <Stack
           screenOptions={({ route, navigation }) => ({
             headerShown: Platform.OS === 'ios',
@@ -56,7 +55,7 @@ function Chrome() {
             headerShadowVisible: false,
             headerStyle: { backgroundColor: nativeColors.canvas },
             headerTintColor: '#111111',
-            contentStyle: { backgroundColor: Platform.OS === 'web' ? colors.surfaceAlt : nativeColors.canvas },
+            contentStyle: { backgroundColor: nativeColors.canvas },
             animation: Platform.OS === 'ios' ? 'default' : 'fade',
             ...(Platform.OS === 'ios' && !noBackRoutes.has(route.name) ? {
               // SDK 57's automatic back item is absent when a deep link makes
@@ -95,22 +94,10 @@ function Chrome() {
   );
 }
 export default function RootLayout() {
-  // Web keeps the landing display face; the native app uses its own typography.
-  const [fontsLoaded, fontError] = useFonts(Platform.OS === 'web' ? {
-    [displayFontName]: require('../assets/fonts/ArchivoBlack-Regular.ttf'),
-  } : {
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
     BricolageGrotesque_800ExtraBold,
   });
-  useEffect(() => {
-    if (
-      Platform.OS === 'web' &&
-      !__DEV__ &&
-      typeof navigator !== 'undefined' &&
-      'serviceWorker' in navigator
-    )
-      void navigator.serviceWorker.register('/sw.js').catch(() => {});
-  }, []);
   if (!fontsLoaded && !fontError) return null;
   return (
     <QueryClientProvider client={queryClient}>
@@ -118,7 +105,7 @@ export default function RootLayout() {
         <OnboardingProvider>
           <SafeAreaProvider>
             <SafeAreaView edges={Platform.OS === 'ios' ? ['left', 'right'] : undefined}
-              style={{ flex: 1, backgroundColor: Platform.OS === 'web' ? colors.surface : nativeColors.canvas }}>
+              style={{ flex: 1, backgroundColor: nativeColors.canvas }}>
               <StatusBar style="dark" />
               <ToastProvider><Chrome /></ToastProvider>
             </SafeAreaView>
