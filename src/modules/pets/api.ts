@@ -18,6 +18,7 @@ import type {
 } from './types';
 import type { ApplicationInput, RescueInput } from './schemas';
 import { quarantinePetMedia } from './mediaSafety';
+import { suggestSamplePets, type PetPreferences, type PetSuggestion } from './recommendations';
 
 const useDemoData = () => isDemo || isProjectDemoDataEnabled();
 
@@ -51,6 +52,11 @@ async function signMedia(pet: Pet): Promise<Pet> {
   return { ...pet, media };
 }
 export const api = {
+  async suggestions(preferences: PetPreferences): Promise<PetSuggestion[]> {
+    if (useDemoData()) return clone(suggestSamplePets(demo.pets,preferences));
+    const rows = await result<PetSuggestion[]>(requireClient().rpc('get_pet_suggestions'));
+    return Promise.all(rows.map(async row => ({...row,pet:await signMedia(row.pet)})));
+  },
   async publicPetPhoto(pet:Pet):Promise<Pet>{return useDemoData()?quarantinePetMedia(pet):signMedia(pet);},
   async pets(filters: Filters = {}, id?: string): Promise<Pet[]> {
     if (useDemoData()) {

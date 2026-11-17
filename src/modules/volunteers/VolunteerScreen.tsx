@@ -16,6 +16,7 @@ import { FormNotice, NativeField } from '../rescue/fields';
 import { ConsentCheck } from '../rescue/fields';
 import { ShelterPicker } from '../shelters/ShelterPicker';
 import { usePersonalProfile } from '../onboarding/usePersonalProfile';
+import { useLocalSearchParams } from 'expo-router';
 
 /** Characters the shelter asks for before an interest can be sent. */
 const MIN_REASON = 20;
@@ -41,12 +42,13 @@ function RequestCard({ request }: { request: RoleRequest }) {
 }
 
 export default function VolunteerScreen() {
+  const params=useLocalSearchParams<{shelter?:string}>();
   const { user, demoDataEnabled } = useAuth();
   const profile = usePersonalProfile();
   const { showToast } = useToast();
   const { c } = useTheme();
   const [reason, setReason] = useState('');
-  const [shelter, setShelter] = useState('');
+  const [shelter, setShelter] = useState(params.shelter??'');
   const [availability, setAvailability] = useState('');
   const [experience, setExperience] = useState('');
   const [contact, setContact] = useState(user?.email ?? '');
@@ -69,6 +71,7 @@ export default function VolunteerScreen() {
       p_details: { availability, experience, contact, consent }, p_key: retryKey.current }, user?.id),
     onSuccess: () => {
       void query.invalidateQueries({ queryKey: ['roleRequests'] });
+      void query.invalidateQueries({ queryKey: ['volunteer-work'] });
       retryKey.current = Crypto.randomUUID();
       if (Platform.OS !== 'web') showToast({ title: 'Interest sent', message: 'The shelter team will review it.', tone: 'success' });
     },

@@ -125,6 +125,7 @@ export default function DashboardScreen() {
       )}
       {tab === 'people' && admin && <PeopleQueue onAction={setAction} />}
       {tab === 'assignments' && volunteer && <Assignments onAction={setAction} />}
+      {admin&&<Button href="/staff/shelter" variant="secondary">Edit active shelter public profile</Button>}
       {tab === 'notifications' && <Notifications />}
       {tab === 'audit' && admin && <AuditPanel />}
       <ActionDialog action={action} onClose={() => setAction(null)} />

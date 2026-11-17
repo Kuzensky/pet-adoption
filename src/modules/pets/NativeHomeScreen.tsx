@@ -15,6 +15,7 @@ import { ShelterToday } from './components/ShelterToday';
 import { SpeciesChips } from './components/SpeciesChips';
 import { ShelterCard } from '../shelters/ShelterCard';
 import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
+import { PetSuggestions } from './components/PetSuggestions';
 
 const GAP = 12;
 
@@ -32,7 +33,6 @@ export default function NativeHomeScreen() {
   const total = all[0]?.total_count ?? all.length;
   const inCategory = all.filter(pet => !category || pet.species === category);
   const grid = inCategory.slice(0, 4);
-  const recommended = all.filter(pet => !grid.includes(pet)).slice(0, 8);
   // Two columns inside the page's 20pt gutters.
   const cardWidth = Math.floor((width - 40 - GAP) / 2);
 
@@ -54,6 +54,7 @@ export default function NativeHomeScreen() {
     </Animated.View>
 
     <AdoptionNextSteps/>
+    <PetSuggestions/>
     <Animated.View entering={rise(1)}>
       <HomeShortcuts available={pets.isLoading || pets.error ? null : total} />
     </Animated.View>
@@ -89,15 +90,5 @@ export default function NativeHomeScreen() {
         </View> : <NativeEmpty title="No pets here yet" body="Try another type." />}
     </Animated.View>
 
-    {!!recommended.length && <Animated.View entering={rise(4)} style={{ gap: 14 }}>
-      <NativeSectionTitle title="Recommended" href="/pets" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }}
-        contentContainerStyle={{ gap: GAP, paddingHorizontal: 20, paddingBottom: 6 }}>
-        {recommended.map((pet, index) => <Animated.View key={pet.id}
-          entering={FadeInRight.duration(480).delay(140 + Math.min(index, 6) * 70).easing(easeOut)}>
-          <NativePetCard pet={pet} width={168} />
-        </Animated.View>)}
-      </ScrollView>
-    </Animated.View>}
   </NativePage>;
 }

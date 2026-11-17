@@ -1,0 +1,40 @@
+appId: host.exp.Exponent
+---
+# Requires a signed-out test project at its welcome tour. No app data is cleared.
+- assertVisible: Skip
+- tapOn: Skip
+- extendedWaitUntil:
+    visible: Create account
+    timeout: 30000
+- assertVisible: Continue as guest
+- assertVisible: Already have an account.*Log in
+- takeScreenshot: welcome-access-choice
+- tapOn: Continue as guest
+- extendedWaitUntil:
+    visible: About you
+    timeout: 45000
+- tapOn:
+    text: Full name
+    index: 1
+- inputText: ${PROFILE_NAME}
+- tapOn:
+    text: Age
+    index: 1
+- inputText: '25'
+- tapOn:
+    text: City or municipality
+    index: 1
+- inputText: Verification City
+- tapOn: Contact
+- inputText: '09000000000'
+- hideKeyboard
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Your pet interests
+    timeout: 30000
+- tapOn: '[Cc]at'
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Your preferences
+    timeout: 30000
+- takeScreenshot: saved-preferences-before-restart

@@ -28,13 +28,27 @@ try{
   const reporter=await actor('Rescue verification reporter'),staff=await actor('Rescue verification staff'),other=await actor('Other shelter staff'),volunteer=await actor('Volunteer verification applicant');
   await sql(`begin;insert into public.organizations(id,name) values('${shelter}','Private rescue verification'),('${foreignShelter}','Other private rescue verification');
     insert into public.memberships(user_id,organization_id,role) values('${staff.id}','${shelter}','admin'),('${other.id}','${foreignShelter}','staff');commit;`);
+  const profileUpdate={p_shelter:shelter,p_version:1,p_data:{opening_hours:'Verification visits by appointment.',adoption_requirements:'Discuss the care plan with this shelter.',adoption_process:'Apply, meet, then arrange handover.'}};
+  assert((await other.c.rpc('update_shelter_profile',profileUpdate)).error);
+  const publicProfile=await rpc(staff.c,'update_shelter_profile',profileUpdate);assert.equal(publicProfile.profile_version,2);
+  assert.equal((await rpc(reporter.c,'get_shelters',{p_id:shelter}))[0].opening_hours,profileUpdate.p_data.opening_hours);
+  assert((await staff.c.rpc('update_shelter_profile',profileUpdate)).error);
+  const suggestions=await rpc(reporter.c,'get_pet_suggestions');assert(suggestions.length>0);assert(suggestions.length<=6);
+  assert(suggestions.every(row=>row.matches.length===0&&row.pet.availability==='in_care'&&!('internal_notes'in row.pet)));
+  console.log('PASS: owning-admin shelter edits, stale-edit rejection, safe public details, and own-profile pet suggestions.');
   const details={availability:'Saturday afternoons',experience:'Animal care experience and willing to complete safety training.',contact:'09000000000',consent:true};
   const request={p_reason:'I would like to help care for rescued animals.',p_shelter:shelter,p_details:details,p_key:randomUUID()};
   const requestId=await rpc(volunteer.c,'request_volunteer_access',request);
   assert.equal(await rpc(volunteer.c,'request_volunteer_access',request),requestId);
+  assert.equal((await rpc(volunteer.c,'get_my_volunteer_work')).requests[0].id,requestId);
+  assert.equal((await rpc(reporter.c,'get_my_volunteer_work')).requests.length,0);
+  assert((await reporter.c.rpc('get_volunteer_request',{p_id:requestId})).error);
   assert((await other.c.rpc('decide_role_request',{p_id:requestId,p_approve:true,p_reason:'Must not approve another shelter request.'})).error);
   assert.deepEqual(await rpc(staff.c,'get_shelter_volunteers',{p_shelter:shelter}),[]);
   await rpc(staff.c,'decide_role_request',{p_id:requestId,p_approve:true,p_reason:'Reviewed availability, experience, contact, and consent.'});
+  assert.equal((await rpc(volunteer.c,'get_volunteer_request',{p_id:requestId})).has_access,true);
+  const decisionNotices=(await volunteer.c.from('notifications').select('*')).data.filter(n=>n.title==='Volunteer request reviewed');
+  assert.equal(decisionNotices[0].target_type,'volunteer_request');assert.equal(decisionNotices[0].target_id,requestId);
   assert((await rpc(staff.c,'get_shelter_volunteers',{p_shelter:shelter})).some(v=>v.id===volunteer.id));
   const payload={organization_id:shelter,reporter_name:'Rescue verification reporter',reporter_contact:'09000000000',description:'An injured dog is resting beside a quiet street.',location_details:'Private location, near the blue gate',urgency:'normal',consent:true,idempotency_key:randomUUID()};
   async function submit(){const r=await fetch(`${url}/functions/v1/submit-rescue-report`,{method:'POST',headers:{apikey:key,Authorization:`Bearer ${reporter.session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});const body=await r.json();assert.equal(r.status,201,JSON.stringify(body));return body.id;}
@@ -82,6 +96,8 @@ try{
   const notices=(await reporter.c.from('notifications').select('*')).data.filter(n=>n.title==='Rescue report update');
   assert(notices.length>=2);assert(notices.every(n=>n.organization_id===shelter&&n.target_type==='rescue'&&n.target_id===report));
   await sql(`delete from public.memberships where user_id='${volunteer.id}' and organization_id='${shelter}';`);
+  assert.equal((await rpc(volunteer.c,'get_volunteer_request',{p_id:requestId})).has_access,false);
+  assert.equal((await rpc(volunteer.c,'get_my_volunteer_work')).assignments.length,0);
   assert.equal((await volunteer.c.from('rescue_assignments').select('*').eq('id',assignment)).data.length,0);
   console.log('PASS: selected-shelter Edge ingress/retry, guest volunteer answers/approval, foreign staff denial, offer privacy, accepted location/progress/completion, reporter notifications, and revocation.');
 }finally{

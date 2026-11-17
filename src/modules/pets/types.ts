@@ -24,6 +24,10 @@ export type Pet = {
 };
 /** A shelter and how many of its published animals are in care or on hold. */
 export type Shelter = {
+  opening_hours?: string;
+  adoption_requirements?: string;
+  adoption_process?: string;
+  profile_version?: number;
   id: string;
   name: string;
   city: string | null;
@@ -120,6 +124,9 @@ export type Notification = {
 };
 export type Profile = { id: string; full_name: string; memberships?: { role: Role }[] };
 export type RoleRequest = {
+  shelter_name?: string;
+  has_access?: boolean;
+  profile_snapshot?: { full_name?: string; age?: number; city?: string };
   organization_id?: string;
   details?: { availability?: string; experience?: string; contact?: string; consent?: boolean };
   decision_reason?: string | null;

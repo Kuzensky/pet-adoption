@@ -91,8 +91,17 @@ export default function ShelterDetailScreen() {
           {!!info.email && <ContactRow icon="mail" label={info.email} url={`mailto:${info.email}`} />}
         </View>}
         <PillButton label="Message this shelter" href={{pathname:'/messages/new',params:{shelter:info.id}}} />
+        <TextAction label="Apply to volunteer here" href={{pathname:'/volunteer',params:{shelter:info.id}}} />
       </Surface>
     </Animated.View>
+    <Surface><NativeSectionTitle title="Plan a visit" />
+      <Text style={{lineHeight:22}}>{info.opening_hours||'Contact this shelter to arrange a visit. Visiting hours have not been published yet.'}</Text>
+    </Surface>
+    <Surface><NativeSectionTitle title="Adopting from this shelter" />
+      {!!info.adoption_requirements&&<><Text style={{fontWeight:'700'}}>Requirements</Text><Text style={{lineHeight:22}}>{info.adoption_requirements}</Text></>}
+      {!!info.adoption_process&&<><Text style={{fontWeight:'700'}}>Adoption process</Text><Text style={{lineHeight:22}}>{info.adoption_process}</Text></>}
+      {!info.adoption_requirements&&!info.adoption_process&&<Text style={{lineHeight:22}}>Ask this shelter about its application, interview, and handover requirements before applying.</Text>}
+    </Surface>
 
     <Animated.View entering={rise(1)} style={{ gap: 14 }}>
       <NativeSectionTitle title="Animals in care" />

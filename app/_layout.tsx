@@ -124,6 +124,7 @@ function Chrome() {
           <Stack.Screen name="shelters/index" options={{ title: 'Shelters' }} />
           <Stack.Screen name="shelters/[id]" options={{ title: 'Shelter' }} />
           <Stack.Screen name="volunteer" options={{ title: 'Volunteer' }} />
+          <Stack.Screen name="volunteer-requests/[id]" options={{ title: 'Volunteer request' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
           <Stack.Screen name="auth/index" options={{ title: 'Account', headerShown: false }} />
           <Stack.Screen name="intro" options={{ headerShown: false, animation: 'fade' }} />
@@ -132,6 +133,7 @@ function Chrome() {
           <Stack.Screen name="profile-setup" options={{ headerShown: false }} />
           <Stack.Screen name="dashboard" options={{ headerShown: false }} />
           <Stack.Screen name="staff/listings/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="staff/shelter" options={{ title: 'Shelter profile' }} />
         </Stack>
       </View>
       {!workspace && <Dock />}

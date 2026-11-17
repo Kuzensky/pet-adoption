@@ -1,0 +1,28 @@
+appId: host.exp.Exponent
+---
+# Run after terminating/relaunching the same test project's Expo Go process.
+- extendedWaitUntil:
+    visible: Your preferences
+    timeout: 45000
+- takeScreenshot: resumed-preferences-after-restart
+- tapOn: '[Ss]enior'
+- tapOn: '[Ss]mall'
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Life at home
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      text: Continue
+    direction: DOWN
+    timeout: 15000
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Review your profile
+    timeout: 30000
+- tapOn: '.*I agree to the privacy information.*'
+- tapOn: Start exploring
+- extendedWaitUntil:
+    visible: Edit pet preferences
+    timeout: 45000
+- takeScreenshot: completed-guest-home

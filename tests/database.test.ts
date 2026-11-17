@@ -104,6 +104,46 @@ afterAll(async () => {
 });
 
 describe('database security and adoption invariants', () => {
+  it('ranks preference matches across the full catalog before applying the suggestion limit',async()=>{
+    await db.query("update public.adopter_profiles set species=array['cat'],pet_ages=array['senior'],pet_sizes=array['small'] where user_id=$1",[ids.adopter]);
+    const preferredAnimal=crypto.randomUUID(),preferred=crypto.randomUUID();
+    await db.query("insert into public.animals(id,name) values($1,'Older cat')",[preferredAnimal]);
+    await db.query(`insert into public.pet_listings(id,animal_id,name,species,breed,age_group,age_label,size,sex,description,care_requirements,status,created_at)
+      values($1,$2,'Older cat','cat','Mixed','senior','10 years','small','unknown','A quiet cat who needs a home.','Routine care and enrichment.','published',now()-interval '2 years')`,[preferred,preferredAnimal]);
+    await db.exec(`do $$ declare animal uuid;begin for i in 1..55 loop insert into public.animals(name) values('Recent dog '||i) returning id into animal;
+      insert into public.pet_listings(animal_id,name,species,breed,age_group,age_label,size,sex,description,care_requirements,status)
+      values(animal,'Recent dog '||i,'dog','Mixed','young','2 years','large','unknown','A friendly dog who needs a home.','Routine care and exercise.','published');end loop;end $$;`);
+    await as('adopter');const suggestions=await rpc('get_pet_suggestions') as {pet:Record<string,unknown>;matches:string[]}[];
+    expect(suggestions).toHaveLength(6);expect(suggestions[0].pet.id).toBe(preferred);expect(suggestions[0].matches).toEqual(['species','age','size']);
+    expect(suggestions[0].pet).not.toHaveProperty('internal_notes');expect(suggestions[0].pet).not.toHaveProperty('contact');
+    await as('other');expect((await rpc('get_pet_suggestions') as {matches:string[]}[]).every(s=>s.matches.length===0)).toBe(true);
+  });
+  it('allows only the shelter administrator to update public visiting and adoption information with version checks',async()=>{
+    const shelter='00000000-0000-0000-0000-000000000001';
+    await as('admin');const updated=await rpc('update_shelter_profile',shelter,1,{opening_hours:'Visits by appointment on weekends.',adoption_requirements:'Application and care discussion required.',adoption_process:'Apply, meet, then arrange handover.'}) as Record<string,unknown>;
+    expect(updated.profile_version).toBe(2);
+    await as('anon');const rows=await db.query<Record<string,unknown>>('select * from public.get_shelters($1)',[shelter]);
+    expect(rows.rows[0].opening_hours).toBe('Visits by appointment on weekends.');expect(rows.rows[0]).not.toHaveProperty('internal_notes');
+    await as('admin');await expect(rpc('update_shelter_profile',shelter,1,{name:'Stale edit'})).rejects.toThrow(/Reload before saving/);
+  });
+  it('does not let ordinary staff edit a shelter public profile',async()=>{
+    await as('staff');await expect(rpc('update_shelter_profile','00000000-0000-0000-0000-000000000001',1,{name:'Unauthorized edit'})).rejects.toThrow(/Administrator access/);
+  });
+  it('does not let one shelter administrator edit another shelter public profile',async()=>{
+    const foreign=crypto.randomUUID();await db.query('insert into public.organizations(id,name) values($1,$2)',[foreign,'Other shelter']);
+    await as('admin');await expect(rpc('update_shelter_profile',foreign,1,{name:'Unauthorized cross-shelter edit'})).rejects.toThrow(/Administrator access/);
+  });
+  it('returns only owned volunteer work and targets decisions at the exact request',async()=>{
+    await as('adopter');const id=await rpc('request_volunteer_access','I want to help care for rescued animals.','00000000-0000-0000-0000-000000000001',
+      {availability:'Saturday mornings',experience:'Animal care and safe handling experience.',contact:'09000000000',consent:true},crypto.randomUUID());
+    expect((await rpc('get_my_volunteer_work') as {requests:unknown[]}).requests).toHaveLength(1);
+    await as('other');expect((await rpc('get_my_volunteer_work') as {requests:unknown[]}).requests).toHaveLength(0);
+    await as('admin');await rpc('decide_role_request',id,true,'Availability, consent, and experience reviewed.');
+    await as('adopter');const detail=await rpc('get_volunteer_request',id) as {has_access:boolean;request:Record<string,unknown>};
+    expect(detail.has_access).toBe(true);expect(detail.request.status).toBe('approved');
+    const notice=(await db.query<Record<string,unknown>>('select * from public.notifications')).rows.find(n=>n.title==='Volunteer request reviewed');
+    expect(notice?.target_type).toBe('volunteer_request');expect(notice?.target_id).toBe(id);
+  });
   it('lets the owning shelter start a reporter conversation using validated rescue context',async()=>{
     const report=crypto.randomUUID(),shelter='00000000-0000-0000-0000-000000000001';
     await db.query(`insert into public.rescue_reports(id,reporter_id,reporter_name,reporter_contact,description,location_details,urgency,idempotency_key,payload_hash)

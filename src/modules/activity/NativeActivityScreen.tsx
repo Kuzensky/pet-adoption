@@ -17,6 +17,7 @@ import { useTheme } from '../../lib/appearance';
 import type { Palette } from '../../lib/theme';
 import { ApplicationDraftList } from '../applications/ApplicationDraftList';
 import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
+import { VolunteerJourneyList } from '../volunteers/VolunteerJourneyList';
 
 /** Card edge: a hairline on dark canvases, a soft drop on light ones. */
 const chrome = (c: Palette): ViewStyle => c.mode === 'dark'
@@ -137,6 +138,8 @@ function UpdateCard({ item, index, onRead }: { item: Notification; index: number
       href={{pathname:'/rescues/[id]',params:{id:item.target_id}}}/>}
     {item.target_type==='assignment'&&item.target_id&&<TextAction label="Open rescue assignment"
       href={{pathname:'/assignments/[id]',params:{id:item.target_id}}}/>}
+    {item.target_type==='volunteer_request'&&item.target_id&&<TextAction label="Open volunteer request"
+      href={{pathname:'/volunteer-requests/[id]',params:{id:item.target_id}}}/>}
     {unread && <Animated.View exiting={FadeOut.duration(180)}>
       <TextAction label="Mark as read" onPress={() => onRead(item.id)} />
     </Animated.View>}
@@ -175,8 +178,10 @@ export default function NativeActivityScreen() {
 
   return <NativePage safeTop>
     <Animated.View entering={rise(0)}><NativeTitle title="My Journey" /></Animated.View>
+    {!!user&&<TextAction label="Refresh journey" onPress={()=>{for(const key of ['applications','rescues','notifications','volunteer-work','adoption-tasks'])void cache.invalidateQueries({queryKey:[key]});}} />}
     {!!user&&<ApplicationDraftList/>}
     {!!user&&<AdoptionNextSteps/>}
+    {!!user&&<VolunteerJourneyList/>}
     {!user ? <Animated.View entering={rise(1)}>
       <Surface style={{ alignItems: 'center', paddingVertical: 36, gap: 12, overflow: 'hidden' }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentSoft, alignItems: 'center',

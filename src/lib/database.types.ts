@@ -652,6 +652,10 @@ export type Database = {
       get_my_account_merges: {Args:Record<string,never>;Returns:Json};
       get_shelter_volunteers: { Args: { p_shelter: string }; Returns: Json };
       get_rescue_journey: { Args: { p_id: string }; Returns: Json };
+      get_pet_suggestions: { Args: Record<string, never>; Returns: Json };
+      get_my_volunteer_work: { Args: Record<string, never>; Returns: Json };
+      get_volunteer_request: { Args: {p_id:string}; Returns: Json };
+      update_shelter_profile: { Args: {p_shelter:string;p_version:number;p_data:Json}; Returns: Json };
       get_assignment_journey: { Args: { p_id: string }; Returns: Json };
       intake_rescued_animal: { Args: { p_report: string; p_data: Json }; Returns: string };
       get_application_drafts: { Args: Record<string, never>; Returns: Json };
