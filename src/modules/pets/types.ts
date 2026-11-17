@@ -87,6 +87,7 @@ export type History = {
   created_at: string;
 };
 export type Rescue = {
+  intake_listing_id?: string | null;
   organization_id?: string;
   id: string;
   reporter_id: string | null;

@@ -34,7 +34,8 @@ import { ShelterPicker } from '../shelters/ShelterPicker';
 import { usePersonalProfile } from '../onboarding/usePersonalProfile';
 
 /** Confirmation after a report is sent: a glowing check and the reference to quote. */
-function ReportReceipt({ reference, signedIn }: { reference: string; signedIn: boolean }) {
+function ReportReceipt({ id, signedIn }: { id: string; signedIn: boolean }) {
+  const reference = id.slice(0,8).toUpperCase();
   const { c } = useTheme();
   useEffect(() => { haptics.success(); }, []);
   return <NativePage header contentContainerStyle={{ gap: 18 }}>
@@ -64,6 +65,7 @@ function ReportReceipt({ reference, signedIn }: { reference: string; signedIn: b
       <FormNotice tone="attention">For immediate danger, contact local emergency or animal welfare services.</FormNotice>
     </Animated.View>
     <Animated.View entering={rise(4)}>
+      <PillButton label="View report and add optional photos" href={{pathname:'/rescues/[id]',params:{id}}} />
       <PillButton tone="primary" label={signedIn ? 'View Activity' : 'Back to home'} href={signedIn ? '/activity' : '/'} />
     </Animated.View>
   </NativePage>;
@@ -110,7 +112,7 @@ export default function ReportScreen() {
     },
   });
   if (Platform.OS !== 'web') {
-    if (receipt) return <ReportReceipt reference={receipt.slice(0, 8).toUpperCase()} signedIn={!!user} />;
+    if (receipt) return <ReportReceipt id={receipt} signedIn={!!user} />;
     return <NativePage header contentContainerStyle={{ gap: 18 }}>
       <Animated.View entering={rise(0)}><NativeTitle eyebrow="Private report" title="Report an animal" /></Animated.View>
       <Animated.View entering={rise(1)}>
@@ -163,6 +165,7 @@ export default function ReportScreen() {
           body="Your private report is in the shelter’s triage queue. A staff member will review it; a response or rescue is not guaranteed."
         >
           <Body>Reference: {receipt.slice(0, 8).toUpperCase()}</Body>
+          <Button href={{pathname:'/rescues/[id]',params:{id:receipt}}}>View report and add optional photos</Button>
           <Button href={user ? '/dashboard' : '/'}>
             {user ? 'Go to my dashboard' : 'Back to home'}
           </Button>

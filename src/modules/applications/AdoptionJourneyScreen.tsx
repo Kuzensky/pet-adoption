@@ -104,10 +104,9 @@ export default function AdoptionJourneyScreen() {
     if (staff) {
       await run(async () => {
         const thread = await chatApi.find(journey.scope, app.shelter_id, app.adopter_id);
-        if (!thread) throw new Error('This application’s conversation is not available yet.');
         router.push({
-          pathname: '/messages/[id]',
-          params: { id: thread.id, staff: '1', application: id },
+          pathname: thread ? '/messages/[id]' : '/messages/new',
+          params: { ...(thread?{id:thread.id}:{}), shelter:app.shelter_id, customer:app.adopter_id, staff: '1', application: id },
         });
       });
     } else

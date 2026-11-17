@@ -29,6 +29,9 @@ import { Workspace } from '../../components/Workspace';
 import { dashboardGroups, workspaceLinks } from '../administration/navigation';
 import { colors, radius, space } from '../../lib/theme';
 import { useTheme } from '../../lib/appearance';
+import { rescueApi } from '../rescue/api';
+import { demo } from './demo';
+import { isDemo } from '../../lib/supabase';
 
 const defaults: ListingInput = {
   name: '',
@@ -47,12 +50,14 @@ const defaults: ListingInput = {
 
 export default function ListingEditorScreen() {
   useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, rescue } = useLocalSearchParams<{ id: string; rescue?: string }>();
   const isNew = id === 'new';
-  const { user, loading, signOut, activeShelterId } = useAuth();
+  const { user, loading, signOut, activeShelterId, demoDataEnabled } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
   const staff = !!user?.roles.some((r) => r === 'staff' || r === 'admin');
+  const rescueSource = useQuery({queryKey:['rescue-journey',demoDataEnabled?'demo':'live',user?.id,rescue],enabled:staff&&isNew&&!!rescue,
+    queryFn:()=>rescueApi.report({userId:user!.id,demo:isDemo||demoDataEnabled,staff:true},rescue!)});
   const query = useQuery({
     queryKey: ['listings'],
     queryFn: () => api.listings(),
@@ -78,13 +83,24 @@ export default function ListingEditorScreen() {
     mutationFn: async (data: ListingInput) => {
       const normalized = {
         ...data,
-        organization_id: activeShelterId,
+        organization_id: rescueSource.data?.shelter.id ?? activeShelterId,
         temperament: data.temperament
           .split(',')
           .map((t) => t.trim())
           .filter(Boolean),
       };
       if (normalized.temperament.length > 8) throw new Error('Use at most eight temperament tags.');
+      if (isNew && rescue) {
+        if (!rescueSource.data?.can_manage) throw new Error('Open an authorized resolved report before recording intake.');
+        if (isDemo || demoDataEnabled) {
+          if (rescueSource.data.report.status!=='resolved') throw new Error('Resolve the rescue before recording animal intake.');
+          const created = rescueSource.data.intake_listing_id ?? await api.command('create_animal_and_listing', { p_data: normalized }, user?.id);
+          const report = demo.rescues.find(r => r.id === rescue);
+          if (report) report.intake_listing_id = String(created);
+          return created;
+        }
+        return api.command('intake_rescued_animal', {p_report:rescue,p_data:normalized},user?.id);
+      }
       if (isNew) return api.command('create_animal_and_listing', { p_data: normalized }, user?.id);
       if (reason.trim().length < 5) throw new Error('Explain the listing change.');
       return api.command(
@@ -129,7 +145,7 @@ export default function ListingEditorScreen() {
       setUploading(false);
     }
   }
-  if (loading || (!isNew && query.isLoading && staff))
+  if (loading || (!isNew && query.isLoading && staff) || (!!rescue && staff && rescueSource.isPending))
     return (
       <Page>
         <Loading />
@@ -146,6 +162,7 @@ export default function ListingEditorScreen() {
         </Empty>
       </Page>
     );
+  if (rescue && (rescueSource.error || !rescueSource.data?.can_manage)) return <Page><ErrorState error={rescueSource.error ?? new Error('Staff access for the receiving shelter is required.')} /></Page>;
   if (query.error)
     return (
       <Page>

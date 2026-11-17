@@ -105,7 +105,7 @@ function ReportCard({ item, index }: { item: Rescue; index: number }) {
   const steps = reportSteps(item.status);
   return <PipelineCard index={index} title="Animal report" detail={new Date(item.created_at).toLocaleDateString()}
     status={item.status} tone={current >= steps.length ? 'accent' : 'accentSoft'} steps={steps} current={current} danger={false}
-    href={{ pathname: '/dashboard', params: { view: 'reports' } }} />;
+    href={{ pathname: '/rescues/[id]', params: { id: item.id } }} />;
 }
 
 /** Accent dot with a breathing halo; marks an unread update. */
@@ -133,6 +133,10 @@ function UpdateCard({ item, index, onRead }: { item: Notification; index: number
       href={{pathname:'/messages/[id]',params:{id:item.target_id}}}/>}
     {item.target_type==='application'&&item.target_id&&<TextAction label="Open adoption journey"
       href={{pathname:'/applications/[id]',params:{id:item.target_id}}}/>}
+    {item.target_type==='rescue'&&item.target_id&&<TextAction label="Open rescue report"
+      href={{pathname:'/rescues/[id]',params:{id:item.target_id}}}/>}
+    {item.target_type==='assignment'&&item.target_id&&<TextAction label="Open rescue assignment"
+      href={{pathname:'/assignments/[id]',params:{id:item.target_id}}}/>}
     {unread && <Animated.View exiting={FadeOut.duration(180)}>
       <TextAction label="Mark as read" onPress={() => onRead(item.id)} />
     </Animated.View>}

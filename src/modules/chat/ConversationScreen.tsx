@@ -17,7 +17,7 @@ import { useChatRealtime, useChatScope } from './useChat';
 import type { ChatAttachment, SendMessage, ShelterMessage } from './types';
 
 export default function ConversationScreen() {
-  const p=useLocalSearchParams<{id?:string;shelter?:string;listing?:string;application?:string;appointment?:string;rescue?:string;staff?:string}>();
+  const p=useLocalSearchParams<{id?:string;shelter?:string;customer?:string;listing?:string;application?:string;appointment?:string;rescue?:string;staff?:string}>();
   const router=useRouter(); const {user}=useAuth(); const {c}=useTheme(); const insets=useSafeAreaInsets();
   const staff=p.staff==='1'; const {scope,key}=useChatScope(staff); const client=useQueryClient(); const {showToast}=useToast();
   const [draft,setDraft]=useState(''); const [pending,setPending]=useState(false); const [error,setError]=useState('');
@@ -26,8 +26,8 @@ export default function ConversationScreen() {
   const [photoAlt,setPhotoAlt]=useState('');
   const [preview,setPreview]=useState<ChatAttachment|null>(null);
   const [action,setAction]=useState<'report'|'restrict'|null>(null); const [reason,setReason]=useState('');
-  const detail=useQuery({queryKey:[...key,'thread',p.id??'new',p.shelter], enabled:!!user && (!!p.id || !!p.shelter),
-    queryFn:()=>p.id ? chatApi.thread(scope,p.id) : chatApi.find(scope,p.shelter!) });
+  const detail=useQuery({queryKey:[...key,'thread',p.id??'new',p.shelter,p.customer], enabled:!!user && (!!p.id || !!p.shelter),
+    queryFn:()=>p.id ? chatApi.thread(scope,p.id) : chatApi.find(scope,p.shelter!,staff?p.customer:undefined) });
   const thread=detail.data; const id=thread?.id; const shelterId=thread?.organization_id??p.shelter;
   const shelter=useQuery({queryKey:['shelters',scope.demo?'demo':'live',shelterId], enabled:!!shelterId && !thread,
     queryFn:()=>api.shelters(shelterId)});
@@ -80,13 +80,13 @@ export default function ConversationScreen() {
   async function send(retryValue?:{payload:SendMessage;key:string}) {
     if(pending || !shelterId)return;
     const attempt=retryValue??{key:Crypto.randomUUID(),payload:{shelter_id:shelterId,body:draft.trim(),
-      ...(thread?{customer_id:thread.customer_id}:{}),...(contextType&&contextId?{context_type:contextType,context_id:contextId}:{})}};
+      ...(thread?{customer_id:thread.customer_id}:staff&&p.customer?{customer_id:p.customer}:{}),...(contextType&&contextId?{context_type:contextType,context_id:contextId}:{})}};
     if(!attempt.payload.body&&!selectedPhoto&&!attempt.payload.attachment_id)return;
     setPending(true);setError('');
     let messageAttempted=false;
     try {
       if(!retryValue&&selectedPhoto){
-        const uploaded=await chatApi.upload(scope,shelterId,thread?.customer_id??user!.id,selectedPhoto,photoAlt.trim()||`Photo shared with ${name}`);
+        const uploaded=await chatApi.upload(scope,shelterId,thread?.customer_id??(staff?p.customer:undefined)??user!.id,selectedPhoto,photoAlt.trim()||`Photo shared with ${name}`);
         attempt.payload.attachment_id=uploaded.id;
       }
       messageAttempted=true;

@@ -104,6 +104,70 @@ afterAll(async () => {
 });
 
 describe('database security and adoption invariants', () => {
+  it('lets the owning shelter start a reporter conversation using validated rescue context',async()=>{
+    const report=crypto.randomUUID(),shelter='00000000-0000-0000-0000-000000000001';
+    await db.query(`insert into public.rescue_reports(id,reporter_id,reporter_name,reporter_contact,description,location_details,urgency,idempotency_key,payload_hash)
+      values($1,$2,'Reporter','09000000000','An injured dog near the roadside.','Private exact address','normal',$3,'fixture')`,[report,ids.adopter,crypto.randomUUID()]);
+    await as('staff');const payload={shelter_id:shelter,customer_id:ids.adopter,context_type:'rescue',context_id:report,body:'When did you last see the animal?'};
+    const key=crypto.randomUUID(),message=await rpc('send_shelter_message',payload,key) as Record<string,unknown>;
+    expect(message.sender_side).toBe('shelter');expect(message.sender_id).toBe(ids.staff);
+    expect((await rpc('send_shelter_message',payload,key) as Record<string,unknown>).id).toBe(message.id);
+    await as('adopter');expect(await rpc('get_conversations')).toHaveLength(1);
+    expect((await rpc('get_conversation_messages',message.conversation_id) as Record<string,unknown>[])[0].body).toBe(payload.body);
+  });
+  it('does not let staff start an unrelated customer conversation without a specific authorized case',async()=>{
+    await as('staff');await expect(rpc('send_shelter_message',{shelter_id:'00000000-0000-0000-0000-000000000001',customer_id:ids.other,body:'Unrelated contact'},crypto.randomUUID())).rejects.toThrow(/authorized customer case/);
+  });
+  it('keeps rescue photos private and grants an assigned volunteer access only while accepted', async () => {
+    const report=crypto.randomUUID(),key=crypto.randomUUID(),path=`${report}/${crypto.randomUUID()}.jpg`,hash='a'.repeat(64);
+    await db.query(`insert into public.rescue_reports(id,reporter_id,reporter_name,reporter_contact,description,location_details,urgency,status,idempotency_key,payload_hash)
+      values($1,$2,'Reporter','09000000000','An injured dog near the roadside.','Private exact address','normal','triaged',$3,'fixture')`,[report,ids.adopter,crypto.randomUUID()]);
+    await db.query("insert into storage.objects(bucket_id,name) values('rescue-evidence',$1)",[path]);
+    await as('service_role');
+    const photo=await rpc('register_rescue_media',ids.adopter,report,key,hash,'Observed condition of the animal',path) as Record<string,unknown>;
+    expect((await rpc('register_rescue_media',ids.adopter,report,key,hash,'Observed condition of the animal',path) as Record<string,unknown>).id).toBe(photo.id);
+    await as('other');expect((await db.query("select * from storage.objects where bucket_id='rescue-evidence'")).rows).toHaveLength(0);
+    await as('adopter');expect((await db.query("select * from storage.objects where bucket_id='rescue-evidence'")).rows).toHaveLength(1);
+    await as('staff');const assignment=await rpc('assign_rescue_report',report,ids.volunteer,'Keep a safe distance and call shelter staff.');
+    await as('volunteer');let journey=await rpc('get_assignment_journey',assignment) as Record<string,unknown>;
+    expect(journey.location_details).toBeNull();expect(journey.photos).toEqual([]);
+    expect((await db.query("select * from storage.objects where bucket_id='rescue-evidence'")).rows).toHaveLength(0);
+    await rpc('accept_assignment',assignment,'I can safely help with this task.');
+    journey=await rpc('get_assignment_journey',assignment) as Record<string,unknown>;
+    expect(journey.location_details).toBe('Private exact address');expect(journey.photos).toHaveLength(1);
+    expect((await db.query("select * from storage.objects where bucket_id='rescue-evidence'")).rows).toHaveLength(1);
+    await rpc('complete_assignment',assignment,'Animal delivered safely to shelter staff.');
+    expect((await rpc('get_assignment_journey',assignment) as Record<string,unknown>).location_details).toBeNull();
+    expect((await db.query("select * from storage.objects where bucket_id='rescue-evidence'")).rows).toHaveLength(0);
+  });
+  it('denies unrelated users access to legacy ownerless reports and their upload command', async () => {
+    const report=crypto.randomUUID();
+    await db.query(`insert into public.rescue_reports(id,reporter_id,reporter_name,reporter_contact,description,location_details,urgency,idempotency_key,payload_hash)
+      values($1,null,'Reporter','09000000000','An injured dog near the roadside.','Private exact address','normal',$2,'fixture')`,[report,crypto.randomUUID()]);
+    await as('other');await db.exec('savepoint legacy_read');
+    await expect(rpc('get_rescue_journey',report)).rejects.toThrow(/not accessible/);
+    await db.exec('rollback to savepoint legacy_read');await as('service_role');
+    await expect(rpc('authorize_rescue_upload',ids.other,report,crypto.randomUUID(),'a'.repeat(64),'Photo description')).rejects.toThrow(/Only the reporter/);
+  });
+  it('links resolved rescues to one private draft intake and preserves review before publication', async () => {
+    const report=crypto.randomUUID();
+    await db.query(`insert into public.rescue_reports(id,reporter_id,reporter_name,reporter_contact,description,location_details,urgency,status,idempotency_key,payload_hash)
+      values($1,$2,'Reporter','09000000000','An injured dog near the roadside.','Private exact address','normal','resolved',$3,'fixture')`,[report,ids.adopter,crypto.randomUUID()]);
+    const data={name:'Rescued pet',species:'dog',breed:'Mixed breed',age_group:'adult',age_label:'About 3 years',size:'medium',sex:'unknown',
+      description:'A calm dog assessed by the shelter team.',care_requirements:'Routine care and a veterinary assessment.',temperament:[]};
+    await as('staff');const draft=await rpc('intake_rescued_animal',report,data);
+    expect(await rpc('intake_rescued_animal',report,data)).toBe(draft);
+    const journey=await rpc('get_rescue_journey',report) as Record<string,unknown>;expect(journey.intake_listing_id).toBe(draft);
+    await as('adopter');expect((await rpc('get_rescue_journey',report) as Record<string,unknown>).intake_listing_id).toBeNull();
+    await as('anon');expect((await db.query('select * from public.get_public_pets()')).rows.some(p=>(p as Record<string,unknown>).id===draft)).toBe(false);
+    const rows=await query(`select status from public.pet_listings where id='${draft}'`);expect(rows[0].status).toBe('draft');
+  });
+  it('does not allow intake before rescue resolution', async () => {
+    const report=crypto.randomUUID();
+    await db.query(`insert into public.rescue_reports(id,reporter_id,reporter_name,reporter_contact,description,location_details,urgency,idempotency_key,payload_hash)
+      values($1,$2,'Reporter','09000000000','An injured dog near the roadside.','Private exact address','normal',$3,'fixture')`,[report,ids.adopter,crypto.randomUUID()]);
+    await as('staff');await expect(rpc('intake_rescued_animal',report,{})).rejects.toThrow(/Resolve the rescue/);
+  });
   it('routes persistent guest rescue reports only to the explicitly selected shelter', async () => {
     const selected='00000000-0000-0000-0000-000000000099';
     await db.query('insert into public.organizations(id,name) values($1,$2)',[selected,'Receiving shelter']);

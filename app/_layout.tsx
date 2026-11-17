@@ -111,6 +111,8 @@ function Chrome() {
           {/* Tab screens draw their own titles; the floating navigation replaces a header. */}
           <Stack.Screen name="(tabs)" options={{ title: 'PawLink', headerShown: false }} />
           <Stack.Screen name="report" options={{ title: 'Report an animal' }} />
+          <Stack.Screen name="rescues/[id]" options={{ title: 'Private rescue report' }} />
+          <Stack.Screen name="assignments/[id]" options={{ title: 'Rescue assignment' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="saved-pets" options={{ title: 'Saved pets' }} />
           <Stack.Screen name="save-account" options={{ title: 'Login and recovery' }} />

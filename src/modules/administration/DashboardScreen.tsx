@@ -399,6 +399,7 @@ function RescueCard({
       />
       <Body style={{ fontSize: 14 }}>{r.description}</Body>
       <Body style={{ fontSize: 14 }}>Location: {r.location_details}</Body>
+      <Button small variant="secondary" href={{pathname:'/rescues/[id]',params:{id:r.id}}}>Report details, photos, and conversation</Button>
       {!!staff && (
         <Body style={{ fontSize: 14 }}>
           Reporter: {r.reporter_name} · {r.reporter_contact}
@@ -541,6 +542,7 @@ function AssignmentCard({
         title={`Rescue assignment ${a.id.slice(0, 8)}`}
         badges={<Badge value={a.status} />}
       />
+      <Button small variant="secondary" href={{pathname:'/assignments/[id]',params:{id:a.id}}}>Open assignment details</Button>
       <Body style={{ fontSize: 14 }}>{a.safety_instructions}</Body>
       {a.status === 'accepted' &&
         (location.error ? (
