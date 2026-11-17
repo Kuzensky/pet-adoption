@@ -25,6 +25,8 @@ const checklist = {
   consent_confirmed: true,
   interview_completed: true,
 };
+const adopterHandover={care_received:true,support_understood:true,ready_for_handover:true};
+const staffHandover={identity_checked:true,care_discussed:true,records_shared:true,adopter_acknowledged:true};
 async function as(role: keyof typeof ids | 'anon' | 'service_role') {
   await db.exec('reset role');
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
@@ -102,6 +104,90 @@ afterAll(async () => {
 });
 
 describe('database security and adoption invariants', () => {
+  it('creates a retry-safe meeting proposal, accepts an adopter response, and never approves by finishing a meeting', async () => {
+    const id=await apply();await as('staff');await rpc('start_application_review',id,'Review started');
+    const when=new Date(Date.now()+86400000).toISOString(),key=crypto.randomUUID();
+    const appointment=await rpc('propose_adoption_appointment',id,'meet_pet',when,'Meet at the shelter reception.',key) as Record<string,unknown>;
+    const retry=await rpc('propose_adoption_appointment',id,'meet_pet',when,'Meet at the shelter reception.',key) as Record<string,unknown>;
+    expect(retry.id).toBe(appointment.id);expect(appointment.status).toBe('proposed');expect(appointment).not.toHaveProperty('client_payload');
+    await as('adopter');await rpc('respond_adoption_appointment',appointment.id,1,'confirm','');
+    await as('staff');await rpc('finish_adoption_appointment',appointment.id,2,'completed','Met the adopter and discussed care.');
+    await as('adopter');
+    const journey=await rpc('get_adoption_journey',id) as {application:Record<string,unknown>;appointments:Record<string,unknown>[]};
+    expect(journey.application.status).toBe('interview');expect(journey.appointments[0].status).toBe('completed');
+    expect((await rpc('get_conversation_messages',(await rpc('get_conversations') as Record<string,unknown>[])[0].id) as Record<string,unknown>[])
+      .some(m=>m.sender_side==='system'&&m.context_type==='appointment')).toBe(true);
+  });
+  it('rejects stale appointment responses and preserves a reschedule request until the shelter proposes another time', async () => {
+    const id=await apply();await interview(id);await as('adopter');
+    const journey=await rpc('get_adoption_journey',id) as {appointments:Record<string,unknown>[]};
+    const first=journey.appointments[0];
+    await rpc('respond_adoption_appointment',first.id,1,'request_reschedule','Could we meet on another day?');
+    await db.exec('savepoint stale_response');
+    await expect(rpc('respond_adoption_appointment',first.id,1,'confirm','')).rejects.toThrow(/changed/);
+    await db.exec('rollback to savepoint stale_response');
+    await as('staff');
+    const next=await rpc('propose_adoption_appointment',id,'interview',new Date(Date.now()+172800000).toISOString(),'Please meet at the front desk.',crypto.randomUUID()) as Record<string,unknown>;
+    expect(next.id).not.toBe(first.id);
+    const rows=await query(`select status from public.adoption_appointments where application_id='${id}' order by created_at,id`);
+    expect(rows.map(r=>r.status).sort()).toEqual(['cancelled','proposed']);
+  });
+  it('does not allow another customer to see or respond to an appointment', async () => {
+    const id=await apply();await interview(id);await as('adopter');
+    const journey=await rpc('get_adoption_journey',id) as {appointments:Record<string,unknown>[]};
+    await as('other');expect((await db.query('select * from public.adoption_appointments')).rows).toHaveLength(0);
+    await expect(rpc('respond_adoption_appointment',journey.appointments[0].id,1,'confirm','')).rejects.toThrow(/not accessible/);
+  });
+  it('cancels active appointments when the applicant withdraws while retaining their journey history', async () => {
+    const id=await apply();await interview(id);await as('adopter');await rpc('withdraw_application',id,'My circumstances have changed.');
+    const journey=await rpc('get_adoption_journey',id) as {appointments:Record<string,unknown>[];application:Record<string,unknown>};
+    expect(journey.application.status).toBe('withdrawn');expect(journey.appointments[0].status).toBe('cancelled');
+    expect((await rpc('get_adoption_tasks') as {appointments:unknown[]}).appointments).toHaveLength(0);
+  });
+  it('requires the adopter’s handover acknowledgment even when staff completed their checklist', async () => {
+    const id=await apply();await interview(id);await rpc('approve_application',id,'Checklist reviewed',checklist);
+    await expect(rpc('complete_placement',id,'Handover discussion completed',staffHandover)).rejects.toThrow(/adopter must acknowledge/);
+  });
+  it('creates private 7- and 30-day follow-ups only after a fully acknowledged handover', async () => {
+    const id=await apply();await interview(id);await rpc('approve_application',id,'Checklist reviewed',checklist);
+    await as('adopter');await rpc('acknowledge_adoption_handover',id,adopterHandover);
+    await as('staff');await rpc('complete_placement',id,'Handover and care discussion completed',staffHandover);
+    await as('adopter');
+    const journey=await rpc('get_adoption_journey',id) as {follow_ups:Record<string,unknown>[];handover:Record<string,unknown>};
+    expect(journey.follow_ups.map(f=>f.day_number)).toEqual([7,30]);expect(journey.handover.completed_at).toBeTruthy();
+    expect(Date.parse(String(journey.follow_ups[1].due_at))-Date.parse(String(journey.follow_ups[0].due_at))).toBe(23*86400000);
+    await as('other');expect((await db.query('select * from public.adoption_follow_ups')).rows).toHaveLength(0);
+    await expect(rpc('get_adoption_journey',id)).rejects.toThrow(/not accessible/);
+  });
+  it('records a due aftercare update, flags requested help, and exposes the shelter response to the adopter', async () => {
+    const id=await apply();await interview(id);await rpc('approve_application',id,'Checklist reviewed',checklist);
+    await as('adopter');await rpc('acknowledge_adoption_handover',id,adopterHandover);
+    await as('staff');await rpc('complete_placement',id,'Handover and care discussion completed',staffHandover);
+    await db.exec('reset role');
+    const follow=(await db.query<{id:string}>("update public.adoption_follow_ups set due_at=now()-interval '1 day' where application_id=$1 and day_number=7 returning id",[id])).rows[0];
+    await as('adopter');await rpc('submit_adoption_follow_up',follow.id,1,'Settling well, but I would appreciate feeding advice.',true);
+    await as('staff');await rpc('review_adoption_follow_up',follow.id,2,'We will discuss a suitable feeding routine in our conversation.');
+    await as('adopter');const journey=await rpc('get_adoption_journey',id) as {follow_ups:Record<string,unknown>[]};
+    expect(journey.follow_ups[0]).toMatchObject({needs_help:true,version:3,response_message:'We will discuss a suitable feeding routine in our conversation.'});
+    expect(journey.follow_ups[0].reviewed_at).toBeTruthy();
+  });
+  it('does not accept a check-in before its scheduled due date', async () => {
+    const id=await apply();await interview(id);await rpc('approve_application',id,'Checklist reviewed',checklist);
+    await as('adopter');await rpc('acknowledge_adoption_handover',id,adopterHandover);
+    await as('staff');await rpc('complete_placement',id,'Handover and care discussion completed',staffHandover);
+    await as('adopter');const journey=await rpc('get_adoption_journey',id) as {follow_ups:Record<string,unknown>[]};
+    await expect(rpc('submit_adoption_follow_up',journey.follow_ups[0].id,1,'An early check-in that should wait.',false)).rejects.toThrow(/not due yet/);
+  });
+  it('removes appointment and aftercare access immediately when staff membership is revoked', async () => {
+    const id=await apply();await interview(id);await rpc('approve_application',id,'Checklist reviewed',checklist);
+    await as('adopter');await rpc('acknowledge_adoption_handover',id,adopterHandover);
+    await as('staff');await rpc('complete_placement',id,'Handover and care discussion completed',staffHandover);
+    await db.exec('reset role');await db.query("delete from public.memberships where user_id=$1 and role='staff'",[ids.staff]);
+    await as('staff');expect((await db.query('select * from public.adoption_appointments')).rows).toHaveLength(0);
+    expect((await db.query('select * from public.adoption_follow_ups')).rows).toHaveLength(0);
+    expect((await db.query('select * from public.handover_acknowledgments')).rows).toHaveLength(0);
+    await expect(rpc('get_adoption_journey',id)).rejects.toThrow(/not accessible/);
+  });
   it('persists saved pets privately and retains their public identity after adoption', async () => {
     await as('adopter');
     await rpc('set_saved_pet',listing,true);
@@ -465,7 +551,8 @@ describe('database security and adoption invariants', () => {
     await apply('other');
     await interview(id);
     await rpc('approve_application', id, 'Checklist reviewed', checklist);
-    await rpc('complete_placement', id, 'Handover completed with adopter');
+    await as('adopter');await rpc('acknowledge_adoption_handover',id,adopterHandover);
+    await as('staff');await rpc('complete_placement', id, 'Handover completed with adopter',staffHandover);
     expect((await query(`select status from public.animals where id='${animal}'`))[0].status).toBe(
       'adopted',
     );
@@ -497,7 +584,15 @@ describe('database security and adoption invariants', () => {
     expect(await query(`select * from public.status_history where entity_id='${id}'`)).toHaveLength(
       1,
     );
-    expect(await query('select * from private.notification_outbox')).toHaveLength(1);
+    expect(await query('select * from private.notification_outbox')).toHaveLength(3);
+    expect(await query(`select * from public.notifications where target_type='application' and target_id='${id}'`)).toHaveLength(3);
+  });
+  it('keeps guest application updates in-app without queueing email to an unverified address', async () => {
+    await db.query('update auth.users set email_confirmed_at=null where id=$1',[ids.adopter]);
+    const id=await apply();
+    const notifications=await query(`select * from public.notifications where user_id='${ids.adopter}'`);
+    expect(notifications).toHaveLength(1);expect(notifications[0]).toMatchObject({target_type:'application',target_id:id});
+    expect(await query(`select o.* from private.notification_outbox o join public.notifications n on n.id=o.notification_id where n.user_id='${ids.adopter}'`)).toHaveLength(0);
   });
   it('email failure leaves the application intact and reschedules delivery', async () => {
     const id = await apply();

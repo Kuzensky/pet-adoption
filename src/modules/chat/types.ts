@@ -5,6 +5,7 @@ export type ShelterMessage = {
   sender_side: 'customer' | 'shelter' | 'system'; sender_name: string;
   body: string; context_type: MessageContext['type'] | null; context_id: string | null;
   context_name: string | null; client_key: string | null; created_at: string;
+  context_application_id?:string;
   attachment?: ChatAttachment | null;
 };
 export type Conversation = {

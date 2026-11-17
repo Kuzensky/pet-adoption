@@ -17,7 +17,7 @@ import { useChatRealtime, useChatScope } from './useChat';
 import type { ChatAttachment, SendMessage, ShelterMessage } from './types';
 
 export default function ConversationScreen() {
-  const p=useLocalSearchParams<{id?:string;shelter?:string;listing?:string;application?:string;rescue?:string;staff?:string}>();
+  const p=useLocalSearchParams<{id?:string;shelter?:string;listing?:string;application?:string;appointment?:string;rescue?:string;staff?:string}>();
   const router=useRouter(); const {user}=useAuth(); const {c}=useTheme(); const insets=useSafeAreaInsets();
   const staff=p.staff==='1'; const {scope,key}=useChatScope(staff); const client=useQueryClient(); const {showToast}=useToast();
   const [draft,setDraft]=useState(''); const [pending,setPending]=useState(false); const [error,setError]=useState('');
@@ -33,8 +33,8 @@ export default function ConversationScreen() {
     queryFn:()=>api.shelters(shelterId)});
   const name=thread?.shelter_name??shelter.data?.[0]?.name??'Shelter';
   const photo=thread?.shelter_photo??shelter.data?.[0]?.photo_url;
-  const contextId=p.listing??p.application??p.rescue;
-  const contextType=p.listing?'listing':p.application?'application':p.rescue?'rescue':undefined;
+  const contextId=p.appointment??p.listing??p.application??p.rescue;
+  const contextType=p.appointment?'appointment':p.listing?'listing':p.application?'application':p.rescue?'rescue':undefined;
   const contextPet=useQuery({queryKey:['pets',scope.demo?'demo':'live',p.listing],enabled:!!p.listing,
     queryFn:()=>api.pets({},p.listing)});
   const messages=useInfiniteQuery({queryKey:[...key,'messages',id], enabled:!!id,initialPageParam:undefined as number|undefined,
@@ -57,7 +57,7 @@ export default function ConversationScreen() {
   },[id,newest,scope.userId,scope.demo,scope.staff,client]));
   useEffect(()=>{
     if(!p.id && thread) router.replace({pathname:'/messages/[id]',params:{id:thread.id,...(p.listing?{listing:p.listing}:{}),
-      ...(p.application?{application:p.application}:{}),...(p.rescue?{rescue:p.rescue}:{})}});
+      ...(p.application?{application:p.application}:{}),...(p.appointment?{appointment:p.appointment}:{}),...(p.rescue?{rescue:p.rescue}:{})}});
   },[thread?.id,p.id]);
   useEffect(()=>{
     if(thread&&!scope.demo&&thread.customer_id!==user?.id&&p.staff!=='1')
@@ -128,7 +128,7 @@ export default function ConversationScreen() {
         }} />}
         {staff&&canAdmin&&<TextAction label={thread.restricted?'Reopen messaging':'Pause messaging'} onPress={()=>{setAction('restrict');setReason('');}} />}
       </View>}
-      {!!contextId&&<Surface style={{padding:12,gap:4}}><Text style={{fontWeight:'600'}}>About {contextPet.data?.[0]?.name??(contextType==='application'?'your application':contextType==='rescue'?'your rescue report':'this pet')}</Text>
+      {!!contextId&&<Surface style={{padding:12,gap:4}}><Text style={{fontWeight:'600'}}>About {contextPet.data?.[0]?.name??(contextType==='appointment'?'your appointment':contextType==='application'?'your application':contextType==='rescue'?'your rescue report':'this pet')}</Text>
         {p.listing&&<TextAction label="View pet" href={{pathname:'/pets/[id]',params:{id:p.listing}}} />}</Surface>}
       {paused&&<Text style={{color:c.ink2}}>Messaging is paused. Your application history and shelter updates remain available.</Text>}
       {action&&<Surface style={{gap:10}}><Text style={{fontWeight:'700'}}>{action==='report'?'Report this conversation':'Reason for changing messaging access'}</Text>
@@ -173,7 +173,12 @@ export default function ConversationScreen() {
 
 function MessageBubble({message,mine,readSeq,onPhoto,onReload}:{message:ShelterMessage;mine:boolean;readSeq:number;onPhoto:(photo:ChatAttachment)=>void;onReload:()=>void}) {
   const {c}=useTheme();
-  if(message.sender_side==='system')return <View style={{alignSelf:'center',padding:12,maxWidth:'90%'}}><Text style={{color:c.ink2,textAlign:'center',fontSize:12}}>{message.body}</Text></View>;
+  const applicationId=message.context_type==='application'?message.context_id:message.context_application_id;
+  if(message.sender_side==='system')return <Surface style={{alignSelf:'center',padding:14,maxWidth:'94%',gap:8}}>
+    <Text style={{fontWeight:'700',fontSize:13}}>{message.context_name??'Adoption update'}</Text>
+    <Text style={{color:c.ink2,fontSize:13,lineHeight:20}}>{message.body}</Text>
+    {!!applicationId&&<TextAction label="Open adoption journey" href={{pathname:'/applications/[id]',params:{id:applicationId}}}/>}
+  </Surface>;
   return <View style={{alignSelf:mine?'flex-end':'flex-start',maxWidth:'88%',paddingHorizontal:16,paddingVertical:12,gap:5,
     backgroundColor:mine?c.accent:c.surface2,borderRadius:22}}>
     <Text style={{fontSize:11,fontWeight:'600',color:mine?c.accentInk:c.ink2}}>{message.sender_name}{message.sender_side==='shelter'?' · Shelter staff':''}</Text>

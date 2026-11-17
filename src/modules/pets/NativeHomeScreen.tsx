@@ -14,6 +14,7 @@ import { HomeShortcuts } from './components/HomeShortcuts';
 import { ShelterToday } from './components/ShelterToday';
 import { SpeciesChips } from './components/SpeciesChips';
 import { ShelterCard } from '../shelters/ShelterCard';
+import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
 
 const GAP = 12;
 
@@ -52,6 +53,7 @@ export default function NativeHomeScreen() {
       <IconButton icon="settings" label="Settings" href="/settings" />
     </Animated.View>
 
+    <AdoptionNextSteps/>
     <Animated.View entering={rise(1)}>
       <HomeShortcuts available={pets.isLoading || pets.error ? null : total} />
     </Animated.View>

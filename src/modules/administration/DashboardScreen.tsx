@@ -25,6 +25,7 @@ import {
 import { Workspace, WorkspaceBanner } from '../../components/Workspace';
 import { ActionDialog, type Action } from '../../components/ActionDialog';
 import { ApplicationCards, Timeline } from '../applications/ApplicationCards';
+import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
 import { colors, radius, space } from '../../lib/theme';
 import { useTheme } from '../../lib/appearance';
 import { dashboardGroups, defaultView, views, workspaceLinks } from './navigation';
@@ -113,6 +114,7 @@ export default function DashboardScreen() {
     >
       {staff && <Button href={{pathname:'/chat',params:{staff:'1'}}} variant="secondary" icon="chatbubble-ellipses-outline">Open shelter inbox</Button>}
       {staff && <WorkspaceTaskSummary admin={admin} onNavigate={setTab} />}
+      {staff && <AdoptionNextSteps staff/>}
       {tab === 'applications' && <ApplicationCards onAction={setAction} />}
       {tab === 'review' && staff && <ApplicationCards staff onAction={setAction} />}
       {(tab === 'pets' || tab === 'approvals') && staff && (
@@ -131,8 +133,10 @@ export default function DashboardScreen() {
 }
 
 function WorkspaceTaskSummary({ admin, onNavigate }: { admin: boolean; onNavigate: (view: string) => void }) {
+  const {user,activeShelterId,demoDataEnabled}=useAuth();
   const listings = useQuery({ queryKey: ['listings'], queryFn: api.listings });
-  const applications = useQuery({ queryKey: ['applications', 'staff'], queryFn: api.applications });
+  const applications = useQuery({ queryKey: ['applications',demoDataEnabled?'demo':'live',user?.id,activeShelterId,'staff'],
+    queryFn:()=>api.applications(demoDataEnabled?undefined:activeShelterId??undefined) });
   const rescues = useQuery({ queryKey: ['rescues', 'staff'], queryFn: api.rescues });
   const loading = listings.isLoading || applications.isLoading || rescues.isLoading;
   const failed = listings.error || applications.error || rescues.error;

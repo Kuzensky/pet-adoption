@@ -4,9 +4,9 @@ import { api } from '../pets/api';
 
 /** Private activity is fetched only after authentication; server RLS remains authoritative. */
 export function useActivity() {
-  const { user } = useAuth();
+  const { user,demoDataEnabled } = useAuth();
   const enabled = !!user;
-  const applications = useQuery({ queryKey: ['applications', user?.id], queryFn: api.applications, enabled });
+  const applications = useQuery({ queryKey: ['applications',demoDataEnabled?'demo':'live',user?.id], queryFn: ()=>api.applications(), enabled });
   const rescues = useQuery({ queryKey: ['rescues', user?.id], queryFn: api.rescues, enabled });
   const notifications = useQuery({ queryKey: ['notifications', user?.id], queryFn: api.notifications, enabled });
   return {

@@ -639,6 +639,14 @@ export type Database = {
     };
     Functions: {
       set_saved_pet: { Args: { p_listing: string; p_saved: boolean }; Returns: undefined };
+      get_adoption_journey: { Args: {p_application:string};Returns:Json };
+      get_adoption_tasks: { Args: {p_shelter?:string};Returns:Json };
+      propose_adoption_appointment: {Args:{p_application:string;p_kind:string;p_starts_at:string;p_details:string;p_key:string};Returns:Json};
+      respond_adoption_appointment: {Args:{p_id:string;p_version:number;p_response:string;p_note?:string};Returns:undefined};
+      finish_adoption_appointment: {Args:{p_id:string;p_version:number;p_action:string;p_note:string};Returns:undefined};
+      acknowledge_adoption_handover: {Args:{p_application:string;p_acknowledgments:Json};Returns:undefined};
+      submit_adoption_follow_up: {Args:{p_id:string;p_version:number;p_update:string;p_needs_help:boolean};Returns:undefined};
+      review_adoption_follow_up: {Args:{p_id:string;p_version:number;p_response:string};Returns:undefined};
       get_saved_pets: { Args: Record<string, never>; Returns: Json };
       get_application_drafts: { Args: Record<string, never>; Returns: Json };
       save_application_draft: { Args: { p_listing: string; p_answers: Json }; Returns: Json };
@@ -709,7 +717,7 @@ export type Database = {
         Returns: undefined;
       };
       complete_placement: {
-        Args: { p_id: string; p_reason: string };
+        Args: { p_id: string; p_reason: string; p_acknowledgments?:Json };
         Returns: undefined;
       };
       create_animal_and_listing: { Args: { p_data: Json }; Returns: string };
@@ -743,7 +751,7 @@ export type Database = {
         };
         Returns: undefined;
       };
-      get_applications: { Args: never; Returns: Json };
+      get_applications: { Args: {p_shelter?:string}; Returns: Json };
       get_assignment_location: {
         Args: { p_id: string };
         Returns: {

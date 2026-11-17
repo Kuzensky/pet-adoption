@@ -37,6 +37,15 @@ async function signMessage(message:ShelterMessage):Promise<ShelterMessage> {
   return {...message,attachment:{...message.attachment,url:error?undefined:data?.signedUrl}};
 }
 export const chatApi = {
+  async addDemoAdoptionUpdate(scope:ChatScope,shelterId:string,customerId:string,applicationId:string,body:string){
+    if(!scope.demo)throw new Error('Sample updates cannot write live messages.');
+    const data=await sample(scope);const shelter=demo.shelters.find(s=>s.id===shelterId);
+    if(!shelter)throw new Error('Sample shelter not found.');
+    const message=sendDemoMessage(data,{...scope,userId:customerId,staff:false},
+      {shelter_id:shelterId,body,context_type:'application',context_id:applicationId},Crypto.randomUUID(),shelter,Crypto.randomUUID);
+    Object.assign(message,{sender_id:null,sender_side:'system',sender_name:'Adoption update'});
+    await saveSample(scope,data);
+  },
   async inbox(scope: ChatScope, shelter?: string, before?: string): Promise<Conversation[]> {
     if (!scope.demo) return rpc('get_conversations', { ...(shelter ? { p_shelter: shelter } : {}), ...(before ? { p_before: before } : {}) });
     const data = await sample(scope);

@@ -110,6 +110,7 @@ function Chrome() {
           <Stack.Screen name="report" options={{ title: 'Report an animal' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="saved-pets" options={{ title: 'Saved pets' }} />
+          <Stack.Screen name="applications/[id]" options={{ title: 'Adoption journey' }} />
           <Stack.Screen name="pets/[id]/index" options={{ title: 'Pet profile' }} />
           <Stack.Screen name="pets/[id]/apply" options={{ title: 'Apply to adopt' }} />
           <Stack.Screen name="about" options={{ title: 'How it works' }} />

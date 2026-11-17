@@ -69,10 +69,10 @@ export function ApplicationCards({
   staff?: boolean;
   onAction: (a: Action) => void;
 }) {
-  const { user } = useAuth();
+  const { user,activeShelterId,demoDataEnabled } = useAuth();
   const query = useQuery({
-    queryKey: ['applications', user?.id, staff],
-    queryFn: () => api.applications(),
+    queryKey: ['applications',demoDataEnabled?'demo':'live',user?.id,staff?activeShelterId:'personal',staff],
+    queryFn: () => api.applications(staff&&!demoDataEnabled?activeShelterId??undefined:undefined),
   });
   if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} retry={() => query.refetch()} />;
@@ -131,25 +131,8 @@ function ApplicationCard({
         meta={`Applied ${new Date(a.created_at).toLocaleDateString()} · Ref ${a.id.slice(0, 8)}`}
         badges={<Badge value={a.status} />}
       />
-      {!!a.interview_at && (
-        <View
-          style={{
-            backgroundColor: colors.primarySoft,
-            borderWidth: 1,
-            borderColor: colors.primaryBorder,
-            borderRadius: radius.md,
-            padding: space.lg,
-            gap: 4,
-          }}
-        >
-          <Heading level={3}>Your interview</Heading>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.primaryHover }}>
-            {new Date(a.interview_at).toLocaleString()}
-          </Text>
-          <Body style={{ fontSize: 14 }}>{a.interview_details}</Body>
-        </View>
-      )}
       <View style={[styles.row, { gap: space.sm }]}>
+        <Button small href={{pathname:'/applications/[id]',params:{id:a.id}}}>Open adoption journey</Button>
         <Button
           variant="secondary"
           small
@@ -208,7 +191,7 @@ function ApplicationCard({
                 <Button
                   small
                   variant="success"
-                  onPress={() => command('complete_placement', 'Confirm the completed handover')}
+                  href={{pathname:'/applications/[id]',params:{id:a.id}}}
                 >
                   Complete placement
                 </Button>

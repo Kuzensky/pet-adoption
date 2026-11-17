@@ -2,6 +2,8 @@
 
 Source of requirements: the user-approved “PawLink: A Complete Shelter Adoption Journey” plan attached on November 17, 2026. The entire plan remains the completion target.
 
+Delivery preference: commit each completed section after its checks pass. The completed foundation is committed as `33d55e6`; subsequent sections receive separate commits. The full goal remains active until all acceptance scenarios are verified.
+
 ## Foundation in progress
 
 - Live data is the default; use a new preference version so old saved demo defaults do not enable sample records silently.
@@ -16,7 +18,7 @@ Source of requirements: the user-approved “PawLink: A Complete Shelter Adoptio
 - Shelter membership selection appears in Settings. Cross-shelter review, edit, customer-directory, membership-grant and media-authorization regression tests run locally.
 - Unit checks cover role isolation and restoring real roles on leaving demo.
 
-Local checks: 77 tests pass and TypeScript passes. Current iOS and Android exports pass, including shelter attribution, saved pets, application drafts, and explicit Realtime authentication. Simulator inspection confirms the welcome tour renders; the new forms and saved-pets screens still need native interaction checks.
+Local checks: 88 tests pass and TypeScript passes. Current iOS and Android exports pass, including appointment, handover, and aftercare screens. Simulator inspection confirms the welcome tour renders; new forms and complete native journeys still need interaction checks.
 
 ## Hosted foundations and messaging
 
@@ -45,12 +47,25 @@ Local checks: 77 tests pass and TypeScript passes. Current iOS and Android expor
 - Guest profiles are labelled and logout/device-reset confirmations explain loss of an unlinked session. The actual Save my account linking/merge flow remains unfinished.
 - Final hosted smoke checks pass for the safe public catalog, denied public access to private records, and deployed Edge Function authentication/validation. Security advisors report no errors after the saved-pets/drafts migration.
 
+## Appointments, handover, and aftercare
+
+- Added a dedicated adoption journey route linked from Home, My Journey, the staff review queue, notifications, and factual conversation cards. It retains the application's answers, care requirements, status history, actual shelter, appointments, handover acknowledgment, and check-ins after the public listing is archived.
+- Staff propose interviews, pet meetings, and handover appointments. Adopters confirm, decline, or request another time. Replacements cancel old proposals; version checks reject stale actions; retries reuse a proposal. Meeting completion never approves an application automatically.
+- Staff review queues now filter the active shelter on the server and include user/workspace/shelter in their cache keys.
+- The adopter acknowledges care, support, and readiness for handover. Staff separately confirm identity, care discussion, shared records, and acknowledgment before explicitly completing adoption. Existing animal-first locking and reservation rules remain intact.
+- Completing handover creates private follow-up records due in 7 and 30 days. Due check-ins accept updates and a request for help; shelter staff respond and mark them reviewed. Home and the shelter workspace show upcoming appointments and aftercare tasks.
+- Application events and appointment actions create factual system cards in the owning shelter conversation. Application notifications open the exact journey. Email queueing requires a verified address, while guest notifications remain available in-app.
+- The hosted test uncovered that migration `20261117091659` had been recorded with zero statements because deployment picked up the file before its SQL was written. A separate repair migration now installs the missing tables/RPCs without rewriting hosted history. A regression test exercises both the fresh-install path and that exact empty-history scenario.
+- The hosted adoption test passed using isolated anonymous guest and staff sessions: draft removal, stable submission retry, saved-pet identity after adoption, restored sessions, another shelter's denial, proposal/reschedule/confirmation, explicit approval, both handover acknowledgments, 7/30-day records, due check-in response, actual staff messaging, and immediate membership revocation. Its initial submission runs under authenticated guest claims inside a private fixture transaction, then all later steps use real REST clients. Temporary fixtures were removed.
+- The hosted concurrency check passed: competing approvals produce exactly one reservation and duplicate active applications are rejected. Its fixtures now use an isolated shelter so test updates never enter real shelter inboxes.
+- Final hosted verification passed after the notification-target adjustment, including exact application notification links; security advisors reported no errors. API clients and native bundle exports do not yet prove two-device native interaction or email-link recovery. Sample appointment/aftercare metadata persists separately; full sample app/pet hydration and a shared sample-shelter selector remain in the demo section.
+
 ## Remaining required work
 
 1. Finish server ownership integration: request/ingress shelter routing, active-shelter query filters and cache namespaces, invitation flow, persisted separated demo fixtures, hosted migration/config verification.
 2. Finish account verification/deep-link device checks, guest recovery and authenticated account merging. Verify five-step onboarding on a real connected anonymous session and on a second device.
 3. Finish hosted/device messaging verification, especially Realtime delivery, reconnect, attachment processing, read state, and revocation; add appointment context and factual workflow update cards as adoption records are implemented.
-4. Saved pets and preference suggestions, shelter details/hours/policies, application drafts and snapshots, appointments and responses, review/reservation/handover, 7/30-day follow-ups and linked notifications.
+4. Preference suggestions and shelter details/hours/policies; native interaction verification for saved pets, drafts, appointments, reservation, handover, follow-ups, and their notification links.
 5. Shelter-specific rescue reports/photos/intake, volunteer requests/approval/offers/accepted assignment access.
 6. Five-tab mobile journey; complete shelter workspace; three distinct shelter names; eleven existing photos; sample fixtures across workflow stages; staff accounts.
 7. Database isolation/concurrency tests, native builds, live cross-account and two-device checks covering every acceptance scenario in the approved plan.

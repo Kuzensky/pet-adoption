@@ -63,6 +63,7 @@
     "check": "npm run typecheck && npm test",
     "test:remote": "node scripts/test-remote-concurrency.mjs",
     "test:live-messaging": "node scripts/test-live-messaging.mjs",
+    "test:live-adoption": "node scripts/test-live-adoption-journey.mjs",
     "setup:notifications": "node scripts/setup-notifications.mjs",
     "cloudinary:upload-demo-pets": "node scripts/upload-cloudinary-demo-pets.mjs",
     "admin:bootstrap": "node scripts/bootstrap-admin.mjs",

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const exec = promisify(execFile);
 const dir = await mkdtemp(join(tmpdir(), 'pawlink-concurrency-'));
 const id = Object.fromEntries(
-  ['staff', 'a', 'b', 'animal', 'listing', 'appA', 'appB', 'dupA', 'dupB'].map((k) => [
+  ['shelter', 'staff', 'a', 'b', 'animal', 'listing', 'appA', 'appB', 'dupA', 'dupB'].map((k) => [
     k,
     randomUUID(),
   ]),
@@ -20,6 +20,20 @@ const ids = Object.values(id)
   .join(',');
 let sequence = 0;
 async function sql(source) {
+  if (process.env.SUPABASE_ACCESS_TOKEN) {
+    const project = (await readFile('supabase/.temp/project-ref', 'utf8')).trim();
+    const response = await fetch(`https://api.supabase.com/v1/projects/${project}/database/query`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ query: source }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    return { rows: await response.json() };
+  }
   const file = join(dir, `${sequence++}.sql`);
   await writeFile(file, source);
   try {
@@ -43,8 +57,9 @@ try {
       ('${id.staff}','test-${id.staff}@example.invalid',now(),'{"full_name":"Concurrency test staff"}'),
       ('${id.a}','test-${id.a}@example.invalid',now(),'{"full_name":"Concurrency test adopter"}'),
       ('${id.b}','test-${id.b}@example.invalid',now(),'{"full_name":"Concurrency test adopter"}');
-    insert into public.memberships(user_id,role) values('${id.staff}','staff');
-    insert into public.animals(id,name) values('${id.animal}','Private concurrency test');
+    insert into public.organizations(id,name) values('${id.shelter}','Private concurrency verification');
+    insert into public.memberships(user_id,organization_id,role) values('${id.staff}','${id.shelter}','staff');
+    insert into public.animals(id,name,organization_id) values('${id.animal}','Private concurrency test','${id.shelter}');
     insert into public.pet_listings(id,animal_id,name,species,breed,age_group,age_label,size,sex,description,care_requirements)
       values('${id.listing}','${id.animal}','Private concurrency test','dog','Mix','adult','3 years','medium','unknown','Private test fixture that is never published.','Private test fixture care needs.');
     insert into public.adoption_applications(id,animal_id,listing_id,adopter_id,status,answers,idempotency_key) values
@@ -95,12 +110,16 @@ try {
     delete from public.notifications where user_id in(${ids});
     delete from public.audit_events where actor_id in(${ids}) or entity_id in(${ids});
     delete from public.status_history where actor_id in(${ids}) or entity_id in(${ids});
+    delete from public.conversation_reads where conversation_id in(select id from public.conversations where organization_id='${id.shelter}');
+    delete from public.messages where conversation_id in(select id from public.conversations where organization_id='${id.shelter}');
+    delete from public.conversations where organization_id='${id.shelter}';
     delete from public.adoption_applications where animal_id='${id.animal}';
     delete from public.pet_listings where id='${id.listing}';
     delete from public.animals where id='${id.animal}';
     delete from public.memberships where user_id in(${ids});
     delete from public.profiles where id in(${ids});
-    delete from auth.users where id in(${ids}); commit;`);
+    delete from auth.users where id in(${ids});
+    delete from public.organizations where id='${id.shelter}'; commit;`);
   await rm(dir, { recursive: true, force: true });
   console.log('Private test fixtures removed.');
 }

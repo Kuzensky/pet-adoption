@@ -102,10 +102,10 @@ export const api = {
     const rows = await result<Shelter[]>(requireClient().rpc('get_shelters', id ? { p_id: id } : {}));
     return rows.map((s) => ({ ...s, in_care: Number(s.in_care), on_hold: Number(s.on_hold) }));
   },
-  async applications(): Promise<Application[]> {
+  async applications(shelter?:string): Promise<Application[]> {
     return useDemoData()
-      ? clone(demo.applications)
-      : result<Application[]>(requireClient().rpc('get_applications'));
+      ? clone(demo.applications.filter(a=>!shelter||demo.pets.some(p=>p.animal_id===a.animal_id&&p.shelter_id===shelter)))
+      : result<Application[]>(requireClient().rpc('get_applications',shelter?{p_shelter:shelter}:{}));
   },
   async history(type: string, id: string): Promise<History[]> {
     return useDemoData()

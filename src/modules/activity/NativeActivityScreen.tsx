@@ -16,6 +16,7 @@ import { useToast } from '../../components/ToastProvider';
 import { useTheme } from '../../lib/appearance';
 import type { Palette } from '../../lib/theme';
 import { ApplicationDraftList } from '../applications/ApplicationDraftList';
+import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
 
 /** Card edge: a hairline on dark canvases, a soft drop on light ones. */
 const chrome = (c: Palette): ViewStyle => c.mode === 'dark'
@@ -96,7 +97,7 @@ function ApplicationCard({ item, index }: { item: Application; index: number }) 
   const done = item.status === 'placement_completed';
   return <PipelineCard index={index} title={item.pet_name || 'Application'} detail={new Date(item.created_at).toLocaleDateString()}
     status={item.status} tone={ended ? 'danger' : done ? 'accent' : 'accentSoft'} steps={applicationSteps} current={current}
-    danger={ended} href={{ pathname: '/dashboard', params: { view: 'applications' } }} />;
+    danger={ended} href={{ pathname: '/applications/[id]', params: { id:item.id } }} />;
 }
 
 function ReportCard({ item, index }: { item: Rescue; index: number }) {
@@ -130,6 +131,8 @@ function UpdateCard({ item, index, onRead }: { item: Notification; index: number
     <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20 }}>{item.body}</Text>
     {item.target_type==='conversation'&&item.target_id&&<TextAction label="Open conversation"
       href={{pathname:'/messages/[id]',params:{id:item.target_id}}}/>}
+    {item.target_type==='application'&&item.target_id&&<TextAction label="Open adoption journey"
+      href={{pathname:'/applications/[id]',params:{id:item.target_id}}}/>}
     {unread && <Animated.View exiting={FadeOut.duration(180)}>
       <TextAction label="Mark as read" onPress={() => onRead(item.id)} />
     </Animated.View>}
@@ -169,6 +172,7 @@ export default function NativeActivityScreen() {
   return <NativePage safeTop>
     <Animated.View entering={rise(0)}><NativeTitle title="My Journey" /></Animated.View>
     {!!user&&<ApplicationDraftList/>}
+    {!!user&&<AdoptionNextSteps/>}
     {!user ? <Animated.View entering={rise(1)}>
       <Surface style={{ alignItems: 'center', paddingVertical: 36, gap: 12, overflow: 'hidden' }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentSoft, alignItems: 'center',
