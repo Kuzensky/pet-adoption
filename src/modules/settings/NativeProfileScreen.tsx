@@ -61,6 +61,7 @@ export default function NativeProfileScreen() {
 
     <View style={{ gap: 10 }}>
       {!!user&&<Tile title="Saved pets" href="/saved-pets"/>}
+      {!!user&&<Tile title={user.isGuest?'Save my account':'Login and recovery'} href="/save-account"/>}
       <Animated.View entering={rise(3)}>
         <Tile title="Activity" value={unread ? `${unread} new` : undefined} href="/activity" />
       </Animated.View>

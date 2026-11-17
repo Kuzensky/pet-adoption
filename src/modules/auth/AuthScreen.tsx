@@ -19,6 +19,9 @@ import { DisplayText, NativeText as Text, typeScale } from '../../components/Nat
 import { PressScale, reflow, rise } from '../../components/motion';
 import { GlowingMark } from '../onboarding/GlowingMark';
 import { GlowField } from './AuthField';
+import { completeAuthCallback } from './complete-callback';
+import { readDeviceJson,writeDeviceJson } from '../../lib/device-json';
+import { authRouteKey,routeForCallback,type PendingAuthRoute } from './callback-route';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -44,7 +47,7 @@ export default function AuthScreen() {
   const params = useLocalSearchParams<{ next?: string; mode?: string; welcome?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { demoLogin } = useAuth();
+  const { demoLogin,user } = useAuth();
   const { c } = useTheme();
   const [mode, setMode] = useState(
     ['password', 'reset', 'register'].includes(params.mode || '') ? params.mode! : 'signin',
@@ -67,6 +70,7 @@ export default function AuthScreen() {
   const destination =
     params.next?.startsWith('/') && !params.next.startsWith('//') ? params.next : Platform.OS === 'web' ? '/dashboard' : '/';
   async function submit() {
+    if(user?.isGuest){router.replace('/save-account');return;}
     setError('');
     setMessage('');
     setBusy(true);
@@ -76,6 +80,7 @@ export default function AuthScreen() {
         z.string().min(12, 'Use at least 12 characters for your password.').parse(password);
       const client = requireClient();
       if (mode === 'register') {
+        await writeDeviceJson(authRouteKey,{kind:'signin',destination,createdAt:new Date().toISOString()} satisfies PendingAuthRoute);
         const { data, error } = await client.auth.signUp({
           email: email.trim(),
           password,
@@ -85,8 +90,9 @@ export default function AuthScreen() {
         if (data.session) { router.replace(destination as Href); return; }
         setMessage('Check your email to verify your account, then return here to sign in.');
       } else if (mode === 'reset') {
+        await writeDeviceJson(authRouteKey,{kind:'reset',destination:'/auth?mode=password',createdAt:new Date().toISOString()} satisfies PendingAuthRoute);
         const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${authRedirect()}?next=reset`,
+          redirectTo: authRedirect(),
         });
         if (error) throw error;
         setMessage('If that email has an account, a password reset link is on its way.');
@@ -127,6 +133,7 @@ export default function AuthScreen() {
     }
   }
   async function signInWithGoogle() {
+    if(user?.isGuest){router.replace('/save-account');return;}
     setError('');
     setMessage('');
     setSocialBusy(true);
@@ -135,6 +142,7 @@ export default function AuthScreen() {
         throw new Error('Google sign-in is not enabled for this project yet. Please use email and password.');
       }
       const redirectTo = authRedirect();
+      await writeDeviceJson(authRouteKey,{kind:'signin',destination,createdAt:new Date().toISOString()} satisfies PendingAuthRoute);
       const client = requireClient();
       const { data, error } = await client.auth.signInWithOAuth({
         provider: 'google',
@@ -153,8 +161,9 @@ export default function AuthScreen() {
       if (callbackError) throw new Error(callbackError);
       const code = callback.searchParams.get('code');
       if (!code) throw new Error('The sign-in response was incomplete. Please try again.');
-      const { error: exchangeError } = await client.auth.exchangeCodeForSession(code);
-      if (exchangeError) throw exchangeError;
+      await routeForCallback(code,()=>readDeviceJson<PendingAuthRoute>(authRouteKey));
+      await completeAuthCallback(client.auth,{code,flowId:callback.searchParams.get('sb_flow_id')});
+      await writeDeviceJson(authRouteKey,null);
       router.replace(destination as Href);
     } catch (e) {
       setError(errorMessage(e));

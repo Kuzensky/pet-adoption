@@ -2,7 +2,7 @@
 
 Source of requirements: the user-approved “PawLink: A Complete Shelter Adoption Journey” plan attached on November 17, 2026. The entire plan remains the completion target.
 
-Delivery preference: commit each completed section after its checks pass. The completed foundation is committed as `33d55e6`; subsequent sections receive separate commits. The full goal remains active until all acceptance scenarios are verified.
+Delivery preference: commit each completed section after its checks pass. The foundation is committed as `33d55e6` and the adoption workflow as `455e52f`; subsequent sections receive separate commits. The full goal remains active until all acceptance scenarios are verified.
 
 ## Foundation in progress
 
@@ -18,7 +18,7 @@ Delivery preference: commit each completed section after its checks pass. The co
 - Shelter membership selection appears in Settings. Cross-shelter review, edit, customer-directory, membership-grant and media-authorization regression tests run locally.
 - Unit checks cover role isolation and restoring real roles on leaving demo.
 
-Local checks: 88 tests pass and TypeScript passes. Current iOS and Android exports pass, including appointment, handover, and aftercare screens. Simulator inspection confirms the welcome tour renders; new forms and complete native journeys still need interaction checks.
+Local checks: 98 tests pass and TypeScript passes. Current iOS and Android exports pass, including recovery login, appointment, handover, and aftercare screens. Simulator inspection confirms the welcome tour and signed-in recovery page render; complete native journeys still need interaction checks.
 
 ## Hosted foundations and messaging
 
@@ -44,7 +44,7 @@ Local checks: 88 tests pass and TypeScript passes. Current iOS and Android expor
 - Three added database tests cover private saved records, archived pet identity, private draft resumption, repeated submission, and rejected arbitrary draft fields. All 77 tests and TypeScript pass with the latest draft-list UI integration; both native exports also pass.
 - Saved-pet controls and a Saved pets screen are connected to Profile, with separate durable demo data.
 - Application forms now load saved answers, prefill profile/home/contact fields, save partial drafts automatically or explicitly, and route completed submissions to My Journey. My Journey lists resumable drafts and allows discarding them. Native rendering and hosted draft submission still need integration verification.
-- Guest profiles are labelled and logout/device-reset confirmations explain loss of an unlinked session. The actual Save my account linking/merge flow remains unfinished.
+- Guest profiles are labelled and logout/device-reset confirmations explain loss of an unlinked session. New-login linking is implemented below; existing-account merging and external verification remain unfinished.
 - Final hosted smoke checks pass for the safe public catalog, denied public access to private records, and deployed Edge Function authentication/validation. Security advisors report no errors after the saved-pets/drafts migration.
 
 ## Appointments, handover, and aftercare
@@ -59,6 +59,16 @@ Local checks: 88 tests pass and TypeScript passes. Current iOS and Android expor
 - The hosted adoption test passed using isolated anonymous guest and staff sessions: draft removal, stable submission retry, saved-pet identity after adoption, restored sessions, another shelter's denial, proposal/reschedule/confirmation, explicit approval, both handover acknowledgments, 7/30-day records, due check-in response, actual staff messaging, and immediate membership revocation. Its initial submission runs under authenticated guest claims inside a private fixture transaction, then all later steps use real REST clients. Temporary fixtures were removed.
 - The hosted concurrency check passed: competing approvals produce exactly one reservation and duplicate active applications are rejected. Its fixtures now use an isolated shelter so test updates never enter real shelter inboxes.
 - Final hosted verification passed after the notification-target adjustment, including exact application notification links; security advisors reported no errors. API clients and native bundle exports do not yet prove two-device native interaction or email-link recovery. Sample appointment/aftercare metadata persists separately; full sample app/pet hydration and a shared sample-shelter selector remain in the demo section.
+
+## Recovery login implementation
+
+- Added Save my account / Login and recovery from Profile and Settings. Recovery remains accessible to an incomplete profile so a guest can secure unfinished onboarding.
+- A guest requests email verification using `updateUser`, verifies the email link or code, and then sets a password on the same identity. Unfinished requests persist, and long-lived sessions can request/resend a reauthentication code when the provider requires it.
+- Google appears only when enabled and uses `linkIdentity`, preserving the guest UID. Project demo cannot change live credentials.
+- Callback handling shares one code exchange between the browser result and deep-link listener. It validates the expected guest UID, blocks unsolicited account replacement, preserves internal return-to-pet destinations, and routes password recovery correctly.
+- Return destinations are stored on the device, so the existing exact callback URLs remain unchanged. Automatic approval review rejected an attempted wildcard allowlist expansion; the process did not run, the local wildcard edit was reverted, and no hosted Auth settings were changed. This safe alternative does not require broadening redirect permissions.
+- All 98 tests and both native exports pass. The public Auth settings endpoint confirms guest, email, and Google are enabled and email verification remains required. Maestro 2.8.0 is available locally; its driver successfully inspected the signed-in recovery screen. The existing simulator has real account details and incomplete onboarding, which were preserved, and its original profile-setup route was restored.
+- Actual email delivery, Google consent, and guest linking through a complete native interaction are still unverified. Existing-account merging is the next required section. Until that merge exists, ordinary sign-in from a guest routes to account recovery instead of silently replacing its session.
 
 ## Remaining required work
 

@@ -56,6 +56,8 @@ function Chrome() {
       if (path !== '/auth' && path !== '/welcome') router.replace({ pathname: '/welcome', params: { next } });
       return;
     }
+    if(path==='/auth'&&user.isGuest){router.replace('/save-account');return;}
+    if(path==='/save-account')return;
     // Password recovery must remain available even for incomplete profiles.
     if (path === '/auth' && ['password','reset'].includes(params.mode || '')) return;
     if (profile.isPending) return;
@@ -110,6 +112,7 @@ function Chrome() {
           <Stack.Screen name="report" options={{ title: 'Report an animal' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="saved-pets" options={{ title: 'Saved pets' }} />
+          <Stack.Screen name="save-account" options={{ title: 'Login and recovery' }} />
           <Stack.Screen name="applications/[id]" options={{ title: 'Adoption journey' }} />
           <Stack.Screen name="pets/[id]/index" options={{ title: 'Pet profile' }} />
           <Stack.Screen name="pets/[id]/apply" options={{ title: 'Apply to adopt' }} />

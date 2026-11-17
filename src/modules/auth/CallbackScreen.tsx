@@ -11,13 +11,16 @@ import { DisplayText, NativeText as Text, typeScale } from '../../components/Nat
 import { rise } from '../../components/motion';
 import { GlowingMark } from '../onboarding/GlowingMark';
 import { callbackErrorMessage } from './callback-error';
+import { completeAuthCallback } from './complete-callback';
+import { readDeviceJson,writeDeviceJson } from '../../lib/device-json';
+import { authRouteKey,callbackDestination,routeForCallback,type PendingAuthRoute } from './callback-route';
 
 export default function CallbackScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
   const url = Linking.useURL();
   const router = useRouter();
   const { c } = useTheme();
-  const started = useRef(false);
+  const started = useRef('');
   const [error, setError] = useState('');
   const [recovery, setRecovery] = useState(false);
   useEffect(() => {
@@ -31,7 +34,8 @@ export default function CallbackScreen() {
       const next = params.next || parsed?.searchParams.get('next');
       const isRecovery = next === 'reset' || hash.get('type') === 'recovery';
       setRecovery(isRecovery);
-      if (started.current) return;
+      const callbackKey=code||access||'';
+      if (callbackKey&&started.current===callbackKey) return;
       const linkError =
         params.error_description ||
         parsed?.searchParams.get('error_description') ||
@@ -46,26 +50,18 @@ export default function CallbackScreen() {
         );
         return;
       }
-      started.current = true;
+      started.current = callbackKey;
       setError('');
+      let recoveryFlow=isRecovery;
       try {
         const client = requireClient();
-        if (code) {
-          const { error } = await client.auth.exchangeCodeForSession(
-            code,
-            flowId ? { flowId } : undefined,
-          );
-          if (error) throw error;
-        } else if (access && refresh) {
-          const { error } = await client.auth.setSession({
-            access_token: access,
-            refresh_token: refresh,
-          });
-          if (error) throw error;
-        }
-        router.replace(isRecovery ? '/auth?mode=password' : '/dashboard');
+        const pending=await routeForCallback(callbackKey,()=>readDeviceJson<PendingAuthRoute>(authRouteKey));
+        recoveryFlow=isRecovery||pending?.kind==='reset';setRecovery(recoveryFlow);
+        await completeAuthCallback(client.auth,{code,flowId,access,refresh},pending?.kind==='link'?pending.userId:undefined);
+        await writeDeviceJson(authRouteKey,null);
+        router.replace(callbackDestination(next,pending,recoveryFlow) as import('expo-router').Href);
       } catch (e) {
-        setError(callbackErrorMessage(e, isRecovery));
+        setError(callbackErrorMessage(e, recoveryFlow));
       }
     }
     void finish();

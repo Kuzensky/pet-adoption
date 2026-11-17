@@ -162,6 +162,7 @@ export default function NativeSettingsScreen() {
     {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 13 }}>{error}</Text>}
 
     {user && <Group title="Account" index={next()}>
+      <Row icon="shield" label={user.isGuest?'Save my account':'Login and recovery'} href="/save-account"/>
       <Row icon="edit-2" label="Edit name" onPress={() => { setDraftName(user.name); setEditingName(true); }} />
       {user.roles.some(role => role !== 'adopter') && <Row icon="grid" label="Shelter workspace" href="/dashboard" />}
       {!isDemo && <Row icon="key" label="Reset password" href={{ pathname: '/auth', params: { mode: 'reset' } }} />}
