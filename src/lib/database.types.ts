@@ -812,6 +812,24 @@ export type Database = {
           shelter_name: string;
         }[];
       };
+      create_shelter_invitation: {
+        Args: { p_shelter: string; p_role: string; p_email?: string; p_note?: string };
+        Returns: Json;
+      };
+      get_shelter_invitations: {
+        Args: { p_shelter: string };
+        Returns: {
+          id: string; role: string; email: string | null; note: string | null; created_at: string;
+          expires_at: string; accepted_at: string | null; accepted_name: string | null;
+          revoked_at: string | null; status: string;
+        }[];
+      };
+      revoke_shelter_invitation: { Args: { p_id: string }; Returns: undefined };
+      accept_shelter_invitation: { Args: { p_code: string }; Returns: Json };
+      get_shelter_members: {
+        Args: { p_shelter: string };
+        Returns: { user_id: string; full_name: string; roles: string[] }[];
+      };
       get_shelters: {
         Args: { p_id?: string };
         Returns: {

@@ -886,3 +886,83 @@ describe('database security and adoption invariants', () => {
     ).rejects.toThrow(/retain an administrator/);
   });
 });
+
+describe('shelter staff invitations', () => {
+  const shelter = '00000000-0000-0000-0000-000000000001';
+  // Each test runs in one transaction; a savepoint keeps it usable after an expected error.
+  const fails = async (run: () => Promise<unknown>, message: RegExp) => {
+    await db.exec('savepoint expected_error');
+    await expect(run()).rejects.toThrow(message);
+    await db.exec('rollback to savepoint expected_error');
+  };
+  const roles = async (user: string, org = shelter) =>
+    (await query(`select role from public.memberships where user_id='${user}' and organization_id='${org}' order by role`)).map(r => r.role);
+
+  it('lets a shelter administrator invite staff, and the invitee joins exactly that shelter and role', async () => {
+    await as('admin');
+    const invite = await rpc('create_shelter_invitation', shelter, 'staff', 'Other@Example.org', 'Weekend coordinator') as Record<string, string>;
+    expect(invite.code).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+    expect(JSON.stringify(await query('select * from public.shelter_invitations'))).not.toContain(invite.code);
+    await as('other');
+    const joined = await rpc('accept_shelter_invitation', invite.code.toLowerCase()) as Record<string, string>;
+    expect(joined).toMatchObject({ organization_id: shelter, role: 'staff' });
+    expect(await roles(ids.other)).toEqual(['adopter', 'staff']);
+    expect(await rpc('accept_shelter_invitation', invite.code)).toMatchObject({ role: 'staff' });
+    await as('admin');
+    const list = await db.query<Record<string, unknown>>('select * from public.get_shelter_invitations($1)', [shelter]);
+    expect(list.rows[0]).toMatchObject({ status: 'accepted', accepted_name: 'other' });
+    expect(list.rows[0]).not.toHaveProperty('code_hash');
+    const members = await db.query<Record<string, unknown>>('select * from public.get_shelter_members($1)', [shelter]);
+    expect(members.rows.find(m => m.user_id === ids.other)?.roles).toEqual(['staff']);
+  });
+
+  it('rejects codes used by another person, revoked, expired, or bound to another email', async () => {
+    await as('admin');
+    const used = await rpc('create_shelter_invitation', shelter, 'staff') as Record<string, string>;
+    const bound = await rpc('create_shelter_invitation', shelter, 'staff', 'someone@example.org') as Record<string, string>;
+    const revoked = await rpc('create_shelter_invitation', shelter, 'admin') as Record<string, string>;
+    const expired = await rpc('create_shelter_invitation', shelter, 'staff') as Record<string, string>;
+    await rpc('revoke_shelter_invitation', revoked.id);
+    await query(`update public.shelter_invitations set expires_at=now()-interval '1 minute' where id='${expired.id}'`);
+    await as('other');
+    await rpc('accept_shelter_invitation', used.code);
+    await fails(() => rpc('accept_shelter_invitation', bound.code), /different email/);
+    await as('adopter');
+    await fails(() => rpc('accept_shelter_invitation', used.code), /not valid/);
+    await fails(() => rpc('accept_shelter_invitation', revoked.code), /not valid/);
+    await fails(() => rpc('accept_shelter_invitation', expired.code), /not valid/);
+    await fails(() => rpc('accept_shelter_invitation', 'AAAA-BBBB-CCCC'), /not valid/);
+    expect(await roles(ids.adopter)).toEqual(['adopter']);
+  });
+
+  it('allows only administrators of that shelter to invite, list or revoke', async () => {
+    const foreign = crypto.randomUUID();
+    await db.query('insert into public.organizations(id,name) values($1,$2)', [foreign, 'Other shelter']);
+    await as('staff');
+    await fails(() => rpc('create_shelter_invitation', shelter, 'staff'), /permission/);
+    await fails(() => db.query('select * from public.get_shelter_invitations($1)', [shelter]), /permission/);
+    await as('admin');
+    await fails(() => rpc('create_shelter_invitation', foreign, 'staff'), /permission/);
+    await fails(() => rpc('create_shelter_invitation', shelter, 'adopter'), /staff or administrator/);
+    const invite = await rpc('create_shelter_invitation', shelter, 'staff') as Record<string, string>;
+    await as('staff');
+    await fails(() => rpc('revoke_shelter_invitation', invite.id), /permission/);
+    await as('anon');
+    await fails(() => rpc('accept_shelter_invitation', invite.code), /permission denied/);
+  });
+
+  it('requires a permanent account to accept, and public signup grants only the adopter role', async () => {
+    const guest = crypto.randomUUID();
+    await db.query('insert into auth.users(id,is_anonymous) values($1,true)', [guest]);
+    expect(await roles(guest)).toEqual(['adopter']);
+    await as('admin');
+    const invite = await rpc('create_shelter_invitation', shelter, 'admin') as Record<string, string>;
+    await db.exec('reset role');
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [guest]);
+    await db.exec('set role authenticated');
+    await fails(() => rpc('accept_shelter_invitation', invite.code), /Save your account/);
+    expect(await roles(guest)).toEqual(['adopter']);
+    await db.exec('set role authenticated');
+    await fails(() => db.query("insert into public.memberships(user_id,organization_id,role) values($1,$2,'staff')", [guest, shelter]), /permission denied|row-level security/);
+  });
+});

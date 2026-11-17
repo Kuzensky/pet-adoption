@@ -3,8 +3,7 @@ import { Image, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/provider';
-import { demo } from '../pets/demo';
-import { errorMessage } from '../pets/api';
+import { api, errorMessage } from '../pets/api';
 import { NativeEmpty, NativePage, NativeTitle, PillButton, Surface, TextAction } from '../../components/NativeUI';
 import { NativeText as Text } from '../../components/NativeTypography';
 import { useTheme } from '../../lib/appearance';
@@ -18,10 +17,12 @@ export default function ChatScreen() {
   const [shelterView,setShelterView] = useState(params.staff==='1');
   useEffect(()=>{setShelterView(params.staff==='1');},[params.staff]);
   const [showReports,setShowReports] = useState(false);
-  const [sampleShelter,setSampleShelter] = useState(demo.shelters[0].id);
   const canStaff = !!user?.roles.some(r => r==='staff' || r==='admin');
   const staff = shelterView && canStaff;
-  const shelter = staff ? demoDataEnabled ? sampleShelter : activeShelterId ?? undefined : undefined;
+  // The inbox follows the workspace's active shelter (a sample shelter in the Project demo).
+  const shelter = staff ? activeShelterId ?? undefined : undefined;
+  const shelters = useQuery({ queryKey: ['shelters', demoDataEnabled ? 'demo' : 'live'], queryFn: () => api.shelters(), enabled: staff });
+  const shelterName = shelters.data?.find(s => s.id === shelter)?.name;
   const { scope,key } = useChatScope(staff);
   const { c } = useTheme();
   const query = useInfiniteQuery({ queryKey:[...key,'inbox',shelter], enabled:!!user && (!staff || !!shelter),
@@ -43,8 +44,9 @@ export default function ChatScreen() {
         <TextAction label="Review conversation" href={{pathname:'/messages/[id]',params:{id:report.conversation_id,staff:'1'}}}/></Surface>)}
       {reports.data?.length===0&&<Text style={{color:c.ink2}}>No conversation reports for this shelter.</Text>}
     </View>}
-    {staff && demoDataEnabled && <View style={{ gap:8 }}>
-      {demo.shelters.map(s=><PillButton key={s.id} compact tone={shelter===s.id?'primary':'ghost'} label={s.name} onPress={()=>setSampleShelter(s.id)} />)}
+    {staff && <View style={{ flexDirection:'row',alignItems:'center',gap:8 }}>
+      <Text style={{ flex:1,fontSize:14,fontWeight:'600' }}>{shelterName ? `Inbox for ${shelterName}` : 'Choose an active shelter in Settings'}</Text>
+      <TextAction label="Switch" href="/settings" />
     </View>}
     {scope.demo && <Text style={{ color:c.ink2,fontSize:12 }}>Project demo · conversations are saved on this device</Text>}
     {query.isPending ? <Shimmer style={{height:110,borderRadius:24}} /> : query.error ?

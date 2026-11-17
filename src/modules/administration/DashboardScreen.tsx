@@ -26,6 +26,8 @@ import { Workspace, WorkspaceBanner } from '../../components/Workspace';
 import { ActionDialog, type Action } from '../../components/ActionDialog';
 import { ApplicationCards, Timeline } from '../applications/ApplicationCards';
 import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
+import { TeamSection } from './TeamSection';
+import { useWorkspaceKey } from '../auth/workspace';
 import { colors, radius, space } from '../../lib/theme';
 import { useTheme } from '../../lib/appearance';
 import { dashboardGroups, defaultView, views, workspaceLinks } from './navigation';
@@ -151,7 +153,8 @@ export default function DashboardScreen() {
 
 function WorkspaceTaskSummary({ admin, onNavigate }: { admin: boolean; onNavigate: (view: string) => void }) {
   const {user,activeShelterId,demoDataEnabled}=useAuth();
-  const listings = useQuery({ queryKey: ['listings'], queryFn: api.listings });
+  const workspace = useWorkspaceKey();
+  const listings = useQuery({ queryKey: ['listings', ...workspace], queryFn: () => api.listings(activeShelterId ?? undefined) });
   const applications = useQuery({ queryKey: ['applications',demoDataEnabled?'demo':'live',user?.id,activeShelterId,'staff'],
     queryFn:()=>api.applications(activeShelterId??undefined) });
   const rescues = useQuery({ queryKey: ['rescues',demoDataEnabled?'demo':'live',user?.id,activeShelterId,'staff'], queryFn: () => api.rescues(activeShelterId??undefined) });
@@ -184,7 +187,9 @@ function ListingQueue({
   admin: boolean;
   onAction: (a: Action) => void;
 }) {
-  const query = useQuery({ queryKey: ['listings'], queryFn: () => api.listings() });
+  const { activeShelterId } = useAuth();
+  const workspace = useWorkspaceKey();
+  const query = useQuery({ queryKey: ['listings', ...workspace], queryFn: () => api.listings(activeShelterId ?? undefined) });
   if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} retry={() => query.refetch()} />;
   const pets = query.data?.filter((p) => !approvals || p.status === 'pending_review');
@@ -511,7 +516,8 @@ function RescueCard({
 
 function Assignments({ onAction }: { onAction: (a: Action) => void }) {
   const { user } = useAuth();
-  const query = useQuery({ queryKey: ['assignments', user?.id], queryFn: () => api.assignments() });
+  const workspace = useWorkspaceKey();
+  const query = useQuery({ queryKey: ['assignments', ...workspace, user?.id], queryFn: () => api.assignments() });
   if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} />;
   const assignments = query.data?.filter((a) => a.volunteer_id === user?.id);
@@ -618,10 +624,11 @@ function AssignmentCard({
 
 function Notifications() {
   const { user } = useAuth();
+  const workspace = useWorkspaceKey();
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
   const query = useQuery({
-    queryKey: ['notifications', user?.id],
+    queryKey: ['notifications', ...workspace, user?.id],
     queryFn: () => api.notifications(),
   });
   if (query.isLoading) return <SkeletonList />;
@@ -677,67 +684,14 @@ function Notifications() {
 
 function PeopleQueue({ onAction }: { onAction: (a: Action) => void }) {
   const {user,activeShelterId,demoDataEnabled}=useAuth();
-  const profiles = useQuery({ queryKey: ['profiles'], queryFn: () => api.profiles() });
+  const profiles = useQuery({ queryKey: ['profiles', ...useWorkspaceKey()], queryFn: () => api.profiles() });
   const requests = useQuery({ queryKey: ['roleRequests',demoDataEnabled?'demo':'live',user?.id,activeShelterId], queryFn: () => api.roleRequests(activeShelterId??undefined) });
-  const [role, setRole] = useState('staff');
+  const shelters = useQuery({ queryKey: ['shelters', demoDataEnabled ? 'demo' : 'live'], queryFn: () => api.shelters() });
+  const shelterName = shelters.data?.find(s => s.id === activeShelterId)?.name ?? 'this shelter';
   if (profiles.isLoading || requests.isLoading) return <SkeletonList />;
   if (profiles.error || requests.error)
     return <ErrorState error={profiles.error || requests.error} />;
   const pending = requests.data?.filter((r) => r.status === 'pending') ?? [];
-  const people = profiles.data ?? [];
-  const columns: Column<Profile>[] = [
-    {
-      key: 'name',
-      header: 'Person',
-      flex: 2,
-      render: (p) => (
-        <View style={{ gap: 2, minWidth: 0 }}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{p.full_name}</Text>
-          <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>
-            Account: {p.id}
-          </Text>
-        </View>
-      ),
-    },
-    {
-      key: 'roles',
-      header: 'Roles',
-      flex: 2,
-      render: (p) => (
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          {p.memberships?.length ? (
-            p.memberships.map((m) => <Badge key={m.role} value={m.role} />)
-          ) : (
-            <Badge value="adopter" />
-          )}
-        </View>
-      ),
-    },
-    {
-      key: 'action',
-      header: 'Access',
-      flex: 2,
-      align: 'right',
-      render: (p) => {
-        const has = !!p.memberships?.some((m) => m.role === role);
-        return (
-          <Button
-            variant={has ? 'danger' : 'secondary'}
-            small
-            onPress={() =>
-              onAction({
-                command: 'set_member_role',
-                title: `${has ? 'Revoke' : 'Grant'} ${role} access for ${p.full_name}`,
-                args: { p_user_id: p.id, p_role: role, p_grant: !has },
-              })
-            }
-          >
-            {has ? 'Revoke' : 'Grant'} {role} access
-          </Button>
-        );
-      },
-    },
-  ];
   return (
     <View style={{ gap: space.xxl }}>
       <View style={{ gap: space.lg }}>
@@ -791,31 +745,13 @@ function PeopleQueue({ onAction }: { onAction: (a: Action) => void }) {
         )}
       </View>
 
-      <View style={{ gap: space.lg }}>
-        <SectionHeader title="Shelter access" count={people.length} countLabel="people" />
-        <Notice tone="attention">
-          Grant privileged access only after verifying the person with your shelter. A user can have
-          multiple roles. Revocations take effect on the next backend request.
-        </Notice>
-        <Choices
-          label="Role to manage"
-          value={role}
-          onChange={setRole}
-          options={['volunteer', 'staff', 'admin'].map((r) => ({ label: r, value: r }))}
-        />
-        <DataTable
-          label="Shelter access by person"
-          columns={columns}
-          rows={people}
-          keyExtractor={(p) => p.id}
-        />
-      </View>
+      <TeamSection shelterName={shelterName} onAction={onAction} />
     </View>
   );
 }
 
 function AuditPanel() {
-  const audit = useQuery({ queryKey: ['audit'], queryFn: () => api.audit() });
+  const audit = useQuery({ queryKey: ['audit', ...useWorkspaceKey()], queryFn: () => api.audit() });
   const health = useQuery({
     queryKey: ['delivery'],
     queryFn: () =>

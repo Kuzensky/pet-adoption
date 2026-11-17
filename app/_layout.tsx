@@ -134,6 +134,7 @@ function Chrome() {
           <Stack.Screen name="dashboard" options={{ headerShown: false }} />
           <Stack.Screen name="staff/listings/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="staff/shelter" options={{ title: 'Shelter profile' }} />
+          <Stack.Screen name="join-shelter" options={{ title: 'Join a shelter team' }} />
         </Stack>
       </View>
       {!workspace && <Dock />}

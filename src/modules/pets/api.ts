@@ -128,17 +128,16 @@ export const api = {
             .order('created_at'),
         );
   },
-  async listings(): Promise<Pet[]> {
-    if (useDemoData()) return clone(demo.pets);
+  /** Staff listing records, filtered on the server to one shelter when given. */
+  async listings(shelter?: string): Promise<Pet[]> {
+    if (useDemoData()) return clone(demo.pets.filter(p => !shelter || p.shelter_id === shelter));
+    let request = requireClient()
+      .from('pet_listings')
+      .select('*,pet_media(path,alt_text),animals!inner(status,organization_id)');
+    if (shelter) request = request.eq('animals.organization_id', shelter);
     const data = await result<
       (Pet & { pet_media: Pet['media']; animals: { status: Pet['availability'] } })[]
-    >(
-      requireClient()
-        .from('pet_listings')
-        .select('*,pet_media(path,alt_text),animals(status)')
-        .order('created_at', { ascending: false })
-        .limit(100),
-    );
+    >(request.order('created_at', { ascending: false }).limit(100));
     return Promise.all(
       data.map((p) => signMedia({ ...p, media: p.pet_media, availability: p.animals.status })),
     );

@@ -59,8 +59,8 @@ export default function ListingEditorScreen() {
   const rescueSource = useQuery({queryKey:['rescue-journey',demoDataEnabled?'demo':'live',user?.id,rescue],enabled:staff&&isNew&&!!rescue,
     queryFn:()=>rescueApi.report({userId:user!.id,demo:isDemo||demoDataEnabled,staff:true},rescue!)});
   const query = useQuery({
-    queryKey: ['listings'],
-    queryFn: () => api.listings(),
+    queryKey: ['listings', demoDataEnabled || isDemo ? 'demo' : 'live', user?.id, activeShelterId],
+    queryFn: () => api.listings(activeShelterId ?? undefined),
     enabled: staff && !isNew,
   });
   const pet = query.data?.find((p) => p.id === id);

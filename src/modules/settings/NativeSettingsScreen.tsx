@@ -172,6 +172,7 @@ export default function NativeSettingsScreen() {
       <Row icon="shield" label={user.isGuest?'Save my account':'Login and recovery'} href="/save-account"/>
       <Row icon="edit-2" label="Edit name" onPress={() => { setDraftName(user.name); setEditingName(true); }} />
       {user.roles.some(role => role !== 'adopter') && <Row icon="grid" label="Shelter workspace" href="/dashboard" />}
+      {!demoDataEnabled && <Row icon="user-plus" label="Join a shelter team" href="/join-shelter" />}
       {!isDemo && <Row icon="key" label="Reset password" href={{ pathname: '/auth', params: { mode: 'reset' } }} />}
     </Group>}
 
