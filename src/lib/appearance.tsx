@@ -14,8 +14,8 @@ import {
 const storageKey = 'pawlink.appearance';
 
 type Preferences = { mode: ModePreference; accent: AccentId };
-// Light first: an airy canvas, with the coral accent leading actions and selections.
-const defaults: Preferences = { mode: 'light', accent: 'coral' };
+// PawLink has one fixed look: white, with blue leading actions and yellow highlights.
+const defaults: Preferences = { mode: 'light', accent: 'blue' };
 
 export type Theme = {
   /** Current palette. Read colors from here at render time. */
@@ -83,17 +83,19 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   // Native controls (alerts, keyboards, switches) follow the chosen mode too.
   useEffect(() => {
     if (!preferences || Platform.OS === 'web') return;
-    Appearance.setColorScheme(preferences.mode === 'system' ? 'unspecified' : preferences.mode);
+    Appearance.setColorScheme('light');
   }, [preferences]);
 
-  const mode: ThemeMode = current.mode === 'system' ? (device === 'dark' ? 'dark' : 'light') : current.mode;
+  // The theme is fixed: saved or device preferences no longer change it.
+  const mode: ThemeMode = 'light';
+  void device;
   // Legacy modules read the shared token objects while rendering, so they are
   // updated here, before any child renders with the new palette.
   const c = useMemo(() => {
-    const palette = derivePalette(mode, current.accent);
+    const palette = derivePalette(mode, defaults.accent);
     applyPalette(palette);
     return palette;
-  }, [mode, current.accent]);
+  }, [mode]);
 
   const value = useMemo<Theme>(() => {
     const update = (patch: Partial<Preferences>) => setPreferences(previous => {
@@ -104,9 +106,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     return {
       c,
       mode,
-      dark: mode === 'dark',
+      dark: false,
       preference: current.mode,
-      accent: current.accent,
+      accent: defaults.accent,
       setPreference: next => update({ mode: next }),
       setAccent: next => update({ accent: next }),
     };

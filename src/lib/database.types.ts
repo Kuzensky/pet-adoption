@@ -755,6 +755,7 @@ export type Database = {
           p_page?: number;
           p_search?: string;
           p_sex?: string;
+          p_shelter?: string;
           p_size?: string;
           p_species?: string;
         };
@@ -774,6 +775,22 @@ export type Database = {
           species: string;
           temperament: string[];
           total_count: number;
+          shelter_id: string;
+          shelter_name: string;
+        }[];
+      };
+      get_shelters: {
+        Args: { p_id?: string };
+        Returns: {
+          id: string;
+          name: string;
+          city: string | null;
+          address: string | null;
+          phone: string | null;
+          email: string | null;
+          description: string | null;
+          in_care: number;
+          on_hold: number;
         }[];
       };
       update_my_name: { Args: { p_full_name: string }; Returns: undefined };

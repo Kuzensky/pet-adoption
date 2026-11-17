@@ -14,6 +14,7 @@ import type {
   Profile,
   Rescue,
   RoleRequest,
+  Shelter,
 } from './types';
 import type { ApplicationInput, RescueInput } from './schemas';
 import { quarantinePetMedia } from './mediaSafety';
@@ -63,7 +64,8 @@ export const api = {
           (!filters.age || p.age_group === filters.age) &&
           (!filters.size || p.size === filters.size) &&
           (!filters.sex || p.sex === filters.sex) &&
-          (!filters.availability || p.availability === filters.availability),
+          (!filters.availability || p.availability === filters.availability) &&
+          (!filters.shelter || p.shelter_id === filters.shelter),
       );
       return clone(
         pets
@@ -81,9 +83,23 @@ export const api = {
         p_availability: filters.availability || undefined,
         p_page: filters.page ?? 0,
         p_id: id ?? undefined,
+        // Sent only when filtering, so this works before the multi-shelter migration is applied.
+        ...(filters.shelter ? { p_shelter: filters.shelter } : {}),
       }),
     );
     return Promise.all(pets.map(signMedia));
+  },
+  /** Every shelter (or one, by id) with counts of its published animals in care and on hold. */
+  async shelters(id?: string): Promise<Shelter[]> {
+    if (useDemoData()) {
+      return clone(demo.shelters.filter((s) => !id || s.id === id).map((s) => {
+        const pets = demo.pets.filter((p) => p.shelter_id === s.id && p.status === 'published');
+        return { ...s, in_care: pets.filter((p) => p.availability === 'in_care').length,
+          on_hold: pets.filter((p) => p.availability === 'on_hold').length };
+      }));
+    }
+    const rows = await result<Shelter[]>(requireClient().rpc('get_shelters', id ? { p_id: id } : {}));
+    return rows.map((s) => ({ ...s, in_care: Number(s.in_care), on_hold: Number(s.on_hold) }));
   },
   async applications(): Promise<Application[]> {
     return useDemoData()

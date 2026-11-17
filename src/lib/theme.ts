@@ -46,6 +46,12 @@ export type Palette = {
   /** Glow colors for boxShadow and Skia blurs. */
   glow: string;
   glowSoft: string;
+  /** Yellow highlight: badges, featured cards and status chips. */
+  highlight: string;
+  /** Pale yellow for tinted cards. */
+  highlightSoft: string;
+  /** Text and icons on the yellow highlight. */
+  onHighlight: string;
   danger: string;
   dangerSoft: string;
   onDanger: string;
@@ -68,6 +74,9 @@ const neutrals: Record<ThemeMode, Neutrals> = {
     ink3: '#6B6B70', // 3.5:1 on surface
     inverse: '#F4F4F2',
     onInverse: '#09090A',
+    highlight: '#FFD447',
+    highlightSoft: '#2A2410',
+    onHighlight: '#111111',
     danger: '#FF6B5F',
     dangerSoft: '#2A1412',
     onDanger: '#09090A',
@@ -75,24 +84,27 @@ const neutrals: Record<ThemeMode, Neutrals> = {
     raised: '0px 12px 32px rgba(0,0,0,0.45)',
   },
   light: {
-    // A warm off-white canvas under white cards: airy, without a grey cast.
-    bg: '#F8F7F4',
+    // Clean white canvas with cool blue-grey wells, like the original PawLink.
+    bg: '#FFFFFF',
     surface: '#FFFFFF',
-    surface2: '#F3F2EE',
-    surface3: '#E9E7E1',
-    line: 'rgba(24,24,27,0.06)',
-    lineStrong: 'rgba(24,24,27,0.12)',
-    ink: '#18181B', // 17.7:1 on white, softer than pure black
+    surface2: '#F3F6FB',
+    surface3: '#E6ECF5',
+    line: 'rgba(23,37,84,0.08)',
+    lineStrong: 'rgba(23,37,84,0.14)',
+    ink: '#111111', // 18.9:1 on white
     ink2: '#5E5E66', // 6.0:1 on bg, 6.4:1 on white
     ink3: '#8A8A92', // 3.4:1 on white
     // Replaced by the accent in derivePalette, so light mode leads with color.
     inverse: '#18181B',
     onInverse: '#FFFFFF',
+    highlight: '#FFD447',
+    highlightSoft: '#FFF6D6',
+    onHighlight: '#111111',
     danger: '#B8322A', // 5.1:1 on dangerSoft, 6.1:1 on white; white on it 6.1:1
     dangerSoft: '#FBE9E7',
     onDanger: '#FFFFFF',
     scrim: 'rgba(24,24,27,0.4)',
-    raised: '0px 8px 24px rgba(24,24,27,0.06), 0px 1px 2px rgba(24,24,27,0.04)',
+    raised: '0px 8px 24px rgba(23,37,84,0.08), 0px 1px 2px rgba(23,37,84,0.06)',
   },
 };
 
@@ -178,7 +190,7 @@ function legacyNative(p: Palette) {
   };
 }
 
-const initialPalette = derivePalette('light', 'coral');
+const initialPalette = derivePalette('light', 'blue');
 export const colors = legacyColors(initialPalette);
 export const nativeColors = legacyNative(initialPalette);
 

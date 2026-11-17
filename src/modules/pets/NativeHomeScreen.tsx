@@ -13,6 +13,7 @@ import { useTheme } from '../../lib/appearance';
 import { HomeShortcuts } from './components/HomeShortcuts';
 import { ShelterToday } from './components/ShelterToday';
 import { SpeciesChips } from './components/SpeciesChips';
+import { ShelterCard } from '../shelters/ShelterCard';
 
 const GAP = 12;
 
@@ -20,6 +21,8 @@ export default function NativeHomeScreen() {
   const { c } = useTheme();
   const { width } = useWindowDimensions();
   const pets = useQuery({ queryKey: ['pets', 'featured'], queryFn: () => api.pets() });
+  // Hidden until shelters load (e.g. before the multi-shelter migration is applied).
+  const shelters = useQuery({ queryKey: ['shelters'], queryFn: () => api.shelters() });
   const { user, myNotifications } = useActivity();
   const [category, setCategory] = useState('');
   const firstName = user?.name.trim().split(/\s+/)[0];
@@ -56,6 +59,17 @@ export default function NativeHomeScreen() {
     <Animated.View entering={rise(2)}>
       <ShelterToday pets={all} total={total} loading={pets.isLoading} />
     </Animated.View>
+
+    {!!shelters.data?.length && <Animated.View entering={rise(3)} style={{ gap: 14 }}>
+      <NativeSectionTitle title="Shelters" href="/shelters" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }}
+        contentContainerStyle={{ gap: GAP, paddingHorizontal: 20, paddingVertical: 6 }}>
+        {shelters.data.map((shelter, index) => <Animated.View key={shelter.id}
+          entering={FadeInRight.duration(480).delay(140 + Math.min(index, 6) * 70).easing(easeOut)}>
+          <ShelterCard shelter={shelter} width={290} />
+        </Animated.View>)}
+      </ScrollView>
+    </Animated.View>}
 
     <Animated.View entering={rise(3)} style={{ gap: 14 }}>
       <NativeSectionTitle title="Pets" href="/pets" />

@@ -9,7 +9,8 @@ import { api } from './api';
 import { NativeEmpty, PetPhoto, PetPhotoPlaceholder, PillButton, StatusPill, Surface, TextAction } from '../../components/NativeUI';
 import { DisplayText, NativeText as Text, typeScale } from '../../components/NativeTypography';
 import { Shimmer } from '../../components/fx';
-import { rise } from '../../components/motion';
+import { PressScale, rise } from '../../components/motion';
+import Feather from '@expo/vector-icons/Feather';
 import { useTheme } from '../../lib/appearance';
 import { withAlpha } from '../../lib/theme';
 import { EdgeBlur, Glass } from '../../components/glass';
@@ -86,10 +87,19 @@ export default function NativePetDetailScreen() {
 
       <View style={{ paddingHorizontal: 20, marginTop: 20, gap: 20 }}>
         <Animated.View entering={rise(0)} style={{ gap: 6 }}>
-          {!available && <StatusPill label="On hold" tone="inverse" />}
+          {!available && <StatusPill label="On hold" tone="yellow" />}
           <DisplayText accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6}
             style={typeScale.largeTitle}>{pet.name}</DisplayText>
           <Text style={{ color: c.ink2, fontSize: 15 }}>{pet.breed}</Text>
+          {!!pet.shelter_id && <Link href={{ pathname: '/shelters/[id]', params: { id: pet.shelter_id } }} asChild>
+            <PressScale accessibilityRole="link" accessibilityLabel={`Cared for by ${pet.shelter_name}`} haptic="soft"
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6,
+                paddingVertical: 8, paddingLeft: 10, paddingRight: 12, borderRadius: 999, backgroundColor: c.highlightSoft }}>
+              <Feather name="home" size={14} color={c.onHighlight} />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: c.onHighlight }}>Cared for by {pet.shelter_name}</Text>
+              <Feather name="chevron-right" size={14} color={c.onHighlight} />
+            </PressScale>
+          </Link>}
         </Animated.View>
 
         <Animated.View entering={rise(1)}>

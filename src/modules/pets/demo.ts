@@ -8,6 +8,7 @@ import type {
   RoleRequest,
   Audit,
   Profile,
+  Shelter,
 } from './types';
 const cloudinaryImage = (id: string) => {
   // Olive's source is a tall portrait. Pad it into the square card instead of
@@ -231,8 +232,36 @@ export const demoPets: Pet[] = [
     total_count: 11,
   },
 ];
+/** Sample shelters (fictional), each caring for some of the sample pets. */
+export const demoShelters: Omit<Shelter, 'in_care' | 'on_hold'>[] = [
+  {
+    id: 'pawlink-shelter', name: 'PawLink Animal Shelter', city: 'Quezon City', address: 'Sample address, Quezon City',
+    phone: null, email: 'hello@example.org',
+    description: 'Our home shelter: dogs and cats waiting for families, with medical care and fostering.',
+  },
+  {
+    id: 'bayside-paws', name: 'Bayside Paws Haven', city: 'Pasay', address: 'Sample address, Pasay',
+    phone: null, email: 'bayside@example.org',
+    description: 'A small rescue near the bay that takes in strays and nurses them back to health.',
+  },
+  {
+    id: 'second-chance', name: 'Second Chance Sanctuary', city: 'Pasig', address: 'Sample address, Pasig',
+    phone: null, email: 'secondchance@example.org',
+    description: 'Gives older and special-needs animals the time they need before adoption.',
+  },
+];
+const shelterOf: Record<string, string> = {
+  milo: 'pawlink-shelter', luna: 'pawlink-shelter', buddy: 'pawlink-shelter', olive: 'pawlink-shelter',
+  archie: 'bayside-paws', cleo: 'bayside-paws', snowy: 'bayside-paws', ash: 'bayside-paws',
+  daisy: 'second-chance', bruno: 'second-chance', maple: 'second-chance',
+};
+
 export const demo = {
-  pets: clone(demoPets).map((p) => ({ ...p, status: 'published', version: 1 })),
+  pets: clone(demoPets).map((p) => {
+    const shelter = demoShelters.find((s) => s.id === (shelterOf[p.id] ?? demoShelters[0].id))!;
+    return { ...p, status: 'published', version: 1, shelter_id: shelter.id, shelter_name: shelter.name };
+  }),
+  shelters: demoShelters,
   applications: [] as Application[],
   histories: [] as History[],
   rescues: [] as Rescue[],

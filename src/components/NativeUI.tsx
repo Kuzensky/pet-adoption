@@ -4,14 +4,14 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleShe
 import { Link, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import type { Pet } from '../modules/pets/types';
 import { radius, space } from '../lib/theme';
 import { useTheme } from '../lib/appearance';
 import type { Palette } from '../lib/theme';
 import { DisplayText, NativeText as Text, typeScale } from './NativeTypography';
 import { DogMascot } from './DogMascot';
-import { PressScale, springs } from './motion';
+import { PressScale, easeOut, springs, usePulse } from './motion';
 import { EdgeBlur, Glass } from './glass';
 import { AppIcon } from './AppIcon';
 import { sharePet } from './share';
@@ -35,8 +35,10 @@ export type Tone =
 export function toneColors(c: Palette, tone: Tone): { bg: string; fg: string; sub: string } {
   switch (tone) {
     case 'inverse': case 'ink': return { bg: c.inverse, fg: c.onInverse, sub: c.onInverse };
-    case 'accent': case 'blue': case 'yellow': return { bg: c.accent, fg: c.accentInk, sub: c.accentInk };
-    case 'accentSoft': case 'softYellow': return { bg: c.accentSoft, fg: c.ink, sub: c.ink2 };
+    case 'accent': case 'blue': return { bg: c.accent, fg: c.accentInk, sub: c.accentInk };
+    case 'yellow': return { bg: c.highlight, fg: c.onHighlight, sub: c.onHighlight };
+    case 'softYellow': return { bg: c.highlightSoft, fg: c.ink, sub: c.ink2 };
+    case 'accentSoft': return { bg: c.accentSoft, fg: c.ink, sub: c.ink2 };
     case 'sunken': case 'softBlue': return { bg: c.surface2, fg: c.ink, sub: c.ink2 };
     case 'danger': case 'softRed': return { bg: c.dangerSoft, fg: c.danger, sub: c.danger };
     default: return { bg: c.surface, fg: c.ink, sub: c.ink2 };
@@ -198,7 +200,9 @@ function pillColors(c: Palette, tone: PillTone) {
     case 'primary': case 'ink': case 'inverse':
       return { bg: c.inverse, fg: c.onInverse, border: 'transparent',
         glow: c.mode === 'dark' ? `0px 0px 22px ${c.glowSoft}` : `0px 6px 16px ${c.glowSoft}` };
-    case 'accent': case 'yellow': case 'blue':
+    case 'yellow':
+      return { bg: c.highlight, fg: c.onHighlight, border: 'transparent', glow: `0px 6px 16px ${c.highlight}55` };
+    case 'accent': case 'blue':
       return { bg: c.accent, fg: c.accentInk, border: 'transparent', glow: `0px 0px 24px ${c.glow}` };
     case 'ghost':
       return { bg: 'transparent', fg: c.ink, border: c.lineStrong, glow: undefined };
@@ -390,7 +394,7 @@ export function NativePetRow({ pet }: { pet: Pet }) {
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text numberOfLines={1} style={typeScale.headline}>{pet.name}</Text>
         <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{pet.breed} · {pet.age_label}</Text>
-        {onHold(pet) && <StatusPill label="On hold" tone="danger" />}
+        {onHold(pet) && <StatusPill label="On hold" tone="yellow" />}
       </View>
       <AppIcon name="arrow-up-right" size={18} color={c.ink3} />
     </PressScale>
@@ -406,7 +410,7 @@ export function NativePetCard({ pet, wide = false, width }: { pet: Pet; wide?: b
         ...(c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
       <View>
         <PetPhoto pet={pet} style={{ width: '100%', height: wide ? 220 : 150, borderRadius: radius.lg + 2 }} />
-        {onHold(pet) && <StatusPill label="On hold" tone="inverse" style={{ position: 'absolute', top: 10, left: 10 }} />}
+        {onHold(pet) && <StatusPill label="On hold" tone="yellow" style={{ position: 'absolute', top: 10, left: 10 }} />}
       </View>
       <View style={{ gap: 2, paddingHorizontal: 8 }}>
         <Text numberOfLines={1} style={[typeScale.headline, { fontSize: 15, lineHeight: 20 }]}>{pet.name}</Text>
@@ -417,16 +421,28 @@ export function NativePetCard({ pet, wide = false, width }: { pet: Pet; wide?: b
 }
 
 /** Empty state: a short title, an optional line, and an optional action. */
+/** Icon badge for empty states: fades up, then a soft ring breathes around it. */
+function EmptyBadge({ icon }: { icon: FeatherName }) {
+  const c = usePalette();
+  const pulse = usePulse(true, 2400);
+  const ring = useAnimatedStyle(() => ({ opacity: 0.5 * (1 - pulse.value), transform: [{ scale: 1 + pulse.value * 0.35 }] }));
+  return <Animated.View entering={FadeInDown.duration(420).delay(120).easing(easeOut)}
+    style={{ width: 48, height: 48, marginBottom: 4, alignItems: 'center', justifyContent: 'center' }}>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 48, height: 48, borderRadius: 24,
+      backgroundColor: c.accentSoft }, ring]} />
+    <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <AppIcon name={icon} size={20} color={c.accentText} />
+    </View>
+  </Animated.View>;
+}
+
 /** Empty or error state; `icon` adds a friendly accent-tinted badge above the title. */
 export function NativeEmpty({ title, body, icon, children }: {
   title: string; body?: string; icon?: FeatherName; children?: ReactNode;
 }) {
   const c = usePalette();
   return <Surface style={{ alignItems: 'center', paddingVertical: 28, gap: 8 }}>
-    {!!icon && <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.accentSoft,
-      alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
-      <AppIcon name={icon} size={20} color={c.accentText} />
-    </View>}
+    {!!icon && <EmptyBadge icon={icon} />}
     <Text accessibilityRole="header" style={[typeScale.headline, { textAlign: 'center' }]}>{title}</Text>
     {!!body && <Text style={[typeScale.subhead, { color: c.ink2, textAlign: 'center' }]}>{body}</Text>}
     {children}

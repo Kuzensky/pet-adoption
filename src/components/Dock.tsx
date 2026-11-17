@@ -37,7 +37,9 @@ function DockItem({ item, active, onPress, expanded, activeColor, idleColor }: {
   return <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.slot}>
     <Pressable accessibilityRole="tab" accessibilityLabel={expanded || !active ? item.label : `${item.label}, open navigation`}
       accessibilityState={{ selected: active, expanded }} onPress={onPress} style={styles.press}>
-      <AppIcon name={item.icon} size={22} color={active ? activeColor : idleColor} active={active} />
+      <Animated.View key={active ? 'on' : 'off'} entering={FadeIn.duration(220)}>
+        <AppIcon name={item.icon} size={22} color={active ? activeColor : idleColor} active={active} />
+      </Animated.View>
     </Pressable>
   </Animated.View>;
 }

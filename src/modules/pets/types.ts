@@ -18,6 +18,21 @@ export type Pet = {
   status?: string;
   version?: number;
   rejection_reason?: string;
+  /** The shelter caring for this pet (missing before the multi-shelter migration). */
+  shelter_id?: string;
+  shelter_name?: string;
+};
+/** A shelter and how many of its published animals are in care or on hold. */
+export type Shelter = {
+  id: string;
+  name: string;
+  city: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  description: string | null;
+  in_care: number;
+  on_hold: number;
 };
 export type Filters = {
   search?: string;
@@ -26,6 +41,8 @@ export type Filters = {
   size?: string;
   sex?: string;
   availability?: string;
+  /** Only pets cared for by this shelter. */
+  shelter?: string;
   page?: number;
 };
 export type ApplicationStatus =

@@ -17,7 +17,6 @@ import { PressScale, rise } from '../../components/motion';
 import { useToast } from '../../components/ToastProvider';
 import { useOnboarding } from '../onboarding/state';
 import { contributors, normalizeDisplayName } from './account';
-import { AppearanceSection } from './AppearanceSection';
 import { SegmentedControl } from './SegmentedControl';
 import type { Role } from '../pets/types';
 
@@ -154,11 +153,6 @@ export default function NativeSettingsScreen() {
       </View>
     </Animated.View>}
     {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 13 }}>{error}</Text>}
-
-    <Animated.View entering={rise(next())} style={{ gap: 8 }}>
-      <SectionLabel>Appearance</SectionLabel>
-      <AppearanceSection />
-    </Animated.View>
 
     {user && <Group title="Account" index={next()}>
       <Row icon="edit-2" label="Edit name" onPress={() => { setDraftName(user.name); setEditingName(true); }} />

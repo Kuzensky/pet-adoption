@@ -12,5 +12,5 @@ export const accents: Record<AccentId, { label: string; dark: string; light: str
   amber: { label: 'Amber', dark: '#FFC94A', light: '#9E6500' },
   coral: { label: 'Coral', dark: '#FF7A66', light: '#D2412E' },
   violet: { label: 'Violet', dark: '#B39BFF', light: '#6A4EE0' },
-  blue: { label: 'Blue', dark: '#6E9BFF', light: '#2D5BE3' },
+  blue: { label: 'Blue', dark: '#6E9BFF', light: '#2E5FB6' },
 };

@@ -36,6 +36,8 @@ import {
 import { useTheme } from '../lib/appearance';
 import { errorMessage } from '../modules/pets/api';
 import { NativeText } from './NativeTypography';
+import Animated from 'react-native-reanimated';
+import { PressScale, rise } from './motion';
 
 const Text = Platform.OS === 'web' ? RNText : NativeText;
 
@@ -194,7 +196,7 @@ export function Button({
   const iconOnly = children === undefined;
   const { active, handlers } = useInteraction();
   const control = (
-    <Pressable
+    <PressScale haptic={false}
       accessibilityRole={href ? 'link' : 'button'}
       accessibilityLabel={accessibilityLabel}
       disabled={disabled || loading}
@@ -230,7 +232,7 @@ export function Button({
       {!iconOnly && (
         <Text style={{ fontSize: 14, fontWeight: '600', color: tone.fg }}>{children}</Text>
       )}
-    </Pressable>
+    </PressScale>
   );
   return href && !disabled ? (
     <Link href={href} asChild>
@@ -574,7 +576,7 @@ export function Check({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <Pressable
+    <PressScale haptic={false}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       aria-checked={checked}
@@ -609,7 +611,7 @@ export function Check({
       <Text style={[styles.body, { flex: 1, fontSize: 14, lineHeight: 22, color: colors.ink }]}>
         {label}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -624,7 +626,7 @@ function ChoiceOption({
 }) {
   const { hovered, handlers } = useInteraction();
   return (
-    <Pressable
+    <PressScale haptic={false}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
@@ -659,7 +661,7 @@ function ChoiceOption({
       >
         {option.label}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -1015,7 +1017,7 @@ export function MenuItem({
   const fg = tone === 'danger' ? colors.danger : colors.ink;
   const { active, handlers } = useInteraction();
   return (
-    <Pressable
+    <PressScale haptic={false}
       accessibilityRole="button"
       onPress={onPress}
       {...handlers}
@@ -1038,7 +1040,7 @@ export function MenuItem({
     >
       {!!icon && <Icon name={icon} size={17} color={fg} />}
       <Text style={{ fontSize: 14, fontWeight: '500', color: fg }}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -1078,7 +1080,8 @@ export function Page({
             gap: native ? space.xl : space.xxl,
           }}
         >
-          {children}
+          {/* Staff pages rise in like the rest of the app. */}
+          <Animated.View entering={rise(0)} style={{ gap: native ? space.xl : space.xxl }}>{children}</Animated.View>
         </View>
         {!native && <Footer />}
       </ScrollView>

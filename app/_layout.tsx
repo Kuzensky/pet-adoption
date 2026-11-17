@@ -86,6 +86,8 @@ function Chrome() {
           <Stack.Screen name="pets/[id]/index" options={{ title: 'Pet profile' }} />
           <Stack.Screen name="pets/[id]/apply" options={{ title: 'Apply to adopt' }} />
           <Stack.Screen name="about" options={{ title: 'How it works' }} />
+          <Stack.Screen name="shelters/index" options={{ title: 'Shelters' }} />
+          <Stack.Screen name="shelters/[id]" options={{ title: 'Shelter' }} />
           <Stack.Screen name="volunteer" options={{ title: 'Volunteer' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
           <Stack.Screen name="auth/index" options={{ title: 'Account', headerShown: false }} />

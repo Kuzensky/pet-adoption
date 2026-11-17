@@ -113,12 +113,12 @@ export function HomeShortcuts({ available }: { available: number | null }) {
 
   return <View style={{ gap: 12 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Shortcut square href="/pets" bg={c.accentSoft} glow={`0px 0px 34px ${c.glowSoft}`}
+      <Shortcut square href="/pets" bg={c.highlightSoft} glow={`0px 8px 28px ${c.highlight}40`}
         label={available === null ? 'Browse pets' : `Browse pets, ${available} available`}
         decor={<>
           <View style={{ position: 'absolute', right: -14, bottom: -10 }}><DogMascot size={100} /></View>
         </>}>
-        <Badge icon="search" bg={c.surface} color={c.accentText} />
+        <Badge icon="search" bg={c.highlight} color={c.onHighlight} />
         <View style={{ maxWidth: '64%' }}>
           {available === null ? <Text style={{ fontSize: 32, lineHeight: 38 }}> </Text> :
             <StatNumber value={available} size={32} glow accessibilityLabel={`${available}`} />}
@@ -157,7 +157,7 @@ export function HomeShortcuts({ available }: { available: number | null }) {
 
     <Shortcut href="/volunteer" label="Volunteer" bg={c.surface}
       decor={null}>
-      <Badge icon="heart" bg={c.accent} color={c.accentInk} />
+      <Badge icon="heart" bg={c.highlight} color={c.onHighlight} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 15, fontWeight: '700' }}>Volunteer</Text>
         <Text style={{ color: c.ink2, fontSize: 12 }}>Help care for our pets</Text>

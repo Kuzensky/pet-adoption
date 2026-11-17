@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
+import { TextInput, View, type TextInputProps } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../../lib/appearance';
 import { radius } from '../../lib/theme';
 import { fonts } from '../../components/NativeTypography';
-import { durations, haptics } from '../../components/motion';
+import { PressScale, durations } from '../../components/motion';
 import type { FeatherName } from '../../components/NativeUI';
 
 export type GlowFieldProps = TextInputProps & {
@@ -44,12 +44,12 @@ export function GlowField({ icon, secureTextEntry, onToggleSecure, onFocus, onBl
         placeholderTextColor={c.ink3} selectionColor={c.accentText} cursorColor={c.accentText}
         keyboardAppearance={dark ? 'dark' : 'light'}
         style={[{ flex: 1, minHeight: 52, color: c.ink, fontSize: 15, fontFamily: fonts.medium, paddingVertical: 0 }, style]} />
-      {!!onToggleSecure && <Pressable accessibilityRole="button"
+      {!!onToggleSecure && <PressScale accessibilityRole="button" haptic="tap" scaleTo={0.85}
         accessibilityLabel={secureTextEntry ? 'Show password' : 'Hide password'}
-        onPress={() => { haptics.tap(); onToggleSecure(); }}
+        onPress={onToggleSecure}
         style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
         <Feather name={secureTextEntry ? 'eye-off' : 'eye'} size={18} color={c.ink2} />
-      </Pressable>}
+      </PressScale>}
     </Animated.View>
   </View>;
 }

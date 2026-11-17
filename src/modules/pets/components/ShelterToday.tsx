@@ -28,7 +28,7 @@ export function ShelterToday({ pets, total, loading }: { pets: Pet[]; total: num
   return <Surface style={{ gap: 14, padding: 18 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '700' }}>Shelter today</Text>
-      <StatusPill tone="sunken" label={`${total} listed`} />
+      <StatusPill tone="softYellow" label={`${total} listed`} />
     </View>
 
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
