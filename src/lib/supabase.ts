@@ -57,7 +57,7 @@ export function requireClient() {
 let oauthSettings: Promise<Record<string, boolean>> | null = null;
 
 /** Check GoTrue's public provider settings before opening an OAuth browser. */
-export async function oauthProviderEnabled(provider: 'google' | 'apple') {
+export async function oauthProviderEnabled(provider: 'google') {
   if (!url || !key) return false;
   oauthSettings ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
     .then(async response => {

@@ -31,7 +31,9 @@ import {
   useEscape,
   useInteraction,
   useLayout,
+  themedStyles,
 } from '../lib/theme';
+import { useTheme } from '../lib/appearance';
 import { errorMessage } from '../modules/pets/api';
 import { NativeText } from './NativeTypography';
 
@@ -52,42 +54,38 @@ function spaceActivation(activate: () => void) {
     : {};
 }
 
-export const styles = StyleSheet.create({
+export const styles = themedStyles(() => StyleSheet.create({
   body: { fontSize: 15, lineHeight: 23, color: colors.muted },
   title: {
     fontFamily: display,
-    fontSize: 38,
-    lineHeight: 46,
+    fontSize: 28,
+    lineHeight: 34,
     color: colors.ink,
     letterSpacing: -0.5,
   },
-  h2: { fontFamily: display, fontSize: 25, lineHeight: 33, color: colors.ink },
+  h2: { fontFamily: display, fontSize: 20, lineHeight: 26, color: colors.ink },
   h3: { fontSize: 16, fontWeight: '600', lineHeight: 24, color: colors.ink },
   label: { fontSize: 13, fontWeight: '600', color: colors.ink, marginBottom: space.sm },
+  // Cards are filled surfaces with no outline or shadow.
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.xl,
     padding: space.xl,
-    borderColor: colors.line,
-    borderWidth: 1,
     gap: space.lg,
-    boxShadow: shadow.card,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
   input: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: space.md,
     minHeight: 46,
     fontSize: 15,
     fontFamily: Platform.OS === 'web' ? undefined : 'Inter_400Regular',
     color: colors.ink,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceAlt,
   },
   overline: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, lineHeight: 16 },
-});
+}));
 
 export function Icon({
   name,
@@ -120,8 +118,8 @@ export function Heading({ children, level = 1 }: { children: React.ReactNode; le
       aria-level={level}
       style={[
         level === 1 ? styles.title : level === 2 ? styles.h2 : styles.h3,
-        compact && level === 1 && { fontSize: 30, lineHeight: 38 },
-        compact && level === 2 && { fontSize: 22, lineHeight: 29 },
+        compact && level === 1 && { fontSize: 24, lineHeight: 30 },
+        compact && level === 2 && { fontSize: 18, lineHeight: 24 },
       ]}
     >
       {children}
@@ -135,21 +133,21 @@ export function Eyebrow({ children }: { children: React.ReactNode }) {
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 
-const buttonTones: Record<
+const buttonTones = themedStyles((): Record<
   ButtonVariant,
   { bg: string; hover: string; fg: string; border: string }
-> = {
+> => ({
   primary: {
     bg: colors.primary,
     hover: colors.primaryHover,
-    fg: '#FFFFFF',
+    fg: colors.onPrimary,
     border: 'transparent',
   },
   secondary: {
-    bg: colors.surface,
-    hover: colors.surfaceAlt,
+    bg: colors.surfaceAlt,
+    hover: colors.line,
     fg: colors.ink,
-    border: colors.line,
+    border: 'transparent',
   },
   ghost: {
     bg: 'transparent',
@@ -159,13 +157,13 @@ const buttonTones: Record<
   },
   danger: {
     bg: colors.dangerSoft,
-    hover: colors.highlight,
+    hover: colors.highlightSoft,
     fg: colors.danger,
-    border: colors.dangerBorder,
+    border: 'transparent',
   },
   // Approval actions use the same high-contrast blue as other primary actions.
-  success: { bg: colors.primary, hover: colors.primaryHover, fg: '#FFFFFF', border: 'transparent' },
-};
+  success: { bg: colors.primary, hover: colors.primaryHover, fg: colors.onPrimary, border: 'transparent' },
+}));
 
 export function Button({
   children,
@@ -245,7 +243,7 @@ export function Button({
 
 export type Tone = 'neutral' | 'info' | 'attention' | 'success' | 'danger';
 
-const tonePalette: Record<Tone, { bg: string; fg: string; border: string; dot: string }> = {
+const tonePalette = themedStyles((): Record<Tone, { bg: string; fg: string; border: string; dot: string }> => ({
   neutral: { bg: colors.surfaceAlt, fg: colors.ink, border: colors.line, dot: colors.ink },
   info: {
     bg: colors.primarySoft,
@@ -271,7 +269,7 @@ const tonePalette: Record<Tone, { bg: string; fg: string; border: string; dot: s
     border: colors.dangerBorder,
     dot: colors.danger,
   },
-};
+}));
 
 // Maps the statuses the system already uses onto badge tones. No status value is
 // renamed or invented here; unrecognized values fall back to neutral so audit
@@ -333,8 +331,6 @@ export function Badge({ value, tone }: { value: string; tone?: Tone }) {
         paddingVertical: 4,
         borderRadius: radius.pill,
         backgroundColor: palette.bg,
-        borderWidth: 1,
-        borderColor: palette.border,
         maxWidth: '100%',
       }}
     >
@@ -373,7 +369,7 @@ export function Card({
   const accent = tone ? tonePalette[tone] : null;
   return (
     <View
-      style={[styles.card, accent && { borderLeftWidth: 3, borderLeftColor: accent.dot }, style]}
+      style={[styles.card, accent && { backgroundColor: accent.bg }, style]}
     >
       {children}
     </View>
@@ -643,14 +639,12 @@ function ChoiceOption({
           paddingHorizontal: space.md + 2,
           paddingVertical: 10,
           minHeight: 44,
-          borderRadius: radius.sm,
-          borderWidth: 1,
-          borderColor: selected ? colors.primary : colors.line,
+          borderRadius: radius.pill,
           backgroundColor: selected
-            ? colors.primarySoft
+            ? colors.highlight
             : hovered
-              ? colors.surfaceAlt
-              : colors.surface,
+              ? colors.line
+              : colors.surfaceAlt,
         },
         transition('background-color, border-color', motion.fast),
       ]}
@@ -713,9 +707,7 @@ export function Notice({
       aria-live="polite"
       style={{
         backgroundColor: palette.bg,
-        borderWidth: 1,
-        borderColor: palette.border,
-        borderRadius: radius.md,
+        borderRadius: radius.lg,
         padding: space.lg,
         flexDirection: 'row',
         alignItems: 'flex-start',
@@ -1058,6 +1050,8 @@ export function Page({
   narrow?: boolean;
 }) {
   const { width } = useWindowDimensions();
+  // Subscribes to the theme so the page repaints when the palette changes.
+  useTheme();
   const path = usePathname();
   const compact = width < bp.sm;
   const native = Platform.OS !== 'web';
@@ -1068,7 +1062,7 @@ export function Page({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        style={{ flex: 1, backgroundColor: native ? '#F7F8F6' : colors.surfaceAlt }}
+        style={{ flex: 1, backgroundColor: native ? colors.background : colors.surfaceAlt }}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ flexGrow: 1, paddingBottom: floatingDock ? 88 : native ? 44 : 0 }}
         keyboardShouldPersistTaps="handled"
@@ -1107,7 +1101,7 @@ export function Footer() {
     >
       <View style={{ maxWidth: 1160, width: '100%', alignSelf: 'center', gap: space.lg }}>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
-          <Text style={{ fontFamily: display, fontSize: 20, color: colors.charcoal }}>
+          <Text style={{ fontFamily: display, fontSize: 18, color: colors.charcoal }}>
             Paw<Text style={{ color: colors.primary }}>Link</Text>
           </Text>
           <View style={[styles.row, { gap: space.xl }]}>

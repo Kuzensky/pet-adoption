@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
-import { BlurTargetView } from 'expo-blur';
 import { Stack, type NativeStackHeaderItem, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,16 +8,15 @@ import { useFonts } from 'expo-font';
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
-import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
+import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { AuthProvider } from '../src/modules/auth/provider';
 import { Header } from '../src/components/Header';
-import { Dock } from '../src/components/Dock';
-import { nativeColors } from '../src/components/NativeUI';
+import { Dock, dockPaths } from '../src/components/Dock';
+import { AppearanceProvider, useTheme } from '../src/lib/appearance';
+import { liquidGlass } from '../src/components/glass';
 import { OnboardingProvider, useOnboarding } from '../src/modules/onboarding/state';
 import { ToastProvider } from '../src/components/ToastProvider';
-import { dockPaths } from '../src/components/Dock';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 30000, retry: 1, refetchOnWindowFocus: true },
@@ -31,9 +29,9 @@ const noBackRoutes = new Set(['(tabs)', 'intro', 'onboarding', 'dashboard', 'sta
 function Chrome() {
   const path = usePathname();
   const router = useRouter();
-  const blurTarget = useRef<View>(null);
   const introShown = useRef(false);
   const { ready } = useOnboarding();
+  const { c, dark } = useTheme();
   const workspace = path === '/dashboard' || path.startsWith('/staff/');
   // Top-level screens use the floating pill navigation instead of a back header.
   const topLevel = dockPaths.includes(path);
@@ -45,7 +43,7 @@ function Chrome() {
   }, [ready, path, router]);
   return (
     <View style={{ flex: 1, opacity: path === '/' && !introShown.current ? 0 : 1 }}>
-      <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
         {!workspace && path !== '/intro' && path !== '/onboarding' && !topLevel && Platform.OS !== 'ios' && <Header />}
         <Stack
           screenOptions={({ route, navigation }) => ({
@@ -53,9 +51,17 @@ function Chrome() {
             headerBackButtonDisplayMode: 'minimal',
             headerBackVisible: false,
             headerShadowVisible: false,
-            headerStyle: { backgroundColor: nativeColors.canvas },
-            headerTintColor: '#111111',
-            contentStyle: { backgroundColor: nativeColors.canvas },
+            // Content scrolls under a see-through bar: iOS 26 draws its native soft
+            // scroll-edge blur there (bar buttons become Liquid Glass); older iOS
+            // gets the classic blurred bar instead.
+            headerTransparent: Platform.OS === 'ios',
+            headerStyle: { backgroundColor: 'transparent' },
+            ...(Platform.OS === 'ios' ? liquidGlass
+              ? { scrollEdgeEffects: { top: 'soft', bottom: 'hidden', left: 'hidden', right: 'hidden' } as const }
+              : { headerBlurEffect: dark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight' } as const : {}),
+            headerTintColor: c.ink,
+            headerTitleStyle: { color: c.ink, fontFamily: 'PlusJakartaSans_700Bold' },
+            contentStyle: { backgroundColor: c.bg },
             animation: Platform.OS === 'ios' ? 'default' : 'fade',
             ...(Platform.OS === 'ios' && !noBackRoutes.has(route.name) ? {
               // SDK 57's automatic back item is absent when a deep link makes
@@ -67,16 +73,16 @@ function Chrome() {
                 icon: { type: 'sfSymbol', name: 'chevron.left' },
                 identifier: 'pawlink.navigation.back',
                 sharesBackground: false,
-                tintColor: '#111111',
+                tintColor: c.ink,
                 onPress: () => navigation.canGoBack() ? navigation.goBack() : router.replace('/'),
               }],
             } : {}),
           })}
         >
-          <Stack.Screen name="(tabs)" options={{ title: 'PawLink', headerShown: Platform.OS === 'ios', headerBackVisible: false }} />
+          {/* Tab screens draw their own titles; the floating navigation replaces a header. */}
+          <Stack.Screen name="(tabs)" options={{ title: 'PawLink', headerShown: false }} />
           <Stack.Screen name="report" options={{ title: 'Report an animal' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-          <Stack.Screen name="profile" options={{ title: 'Account' }} />
           <Stack.Screen name="pets/[id]/index" options={{ title: 'Pet profile' }} />
           <Stack.Screen name="pets/[id]/apply" options={{ title: 'Apply to adopt' }} />
           <Stack.Screen name="about" options={{ title: 'How it works' }} />
@@ -88,30 +94,37 @@ function Chrome() {
           <Stack.Screen name="dashboard" options={{ headerShown: false }} />
           <Stack.Screen name="staff/listings/[id]" options={{ headerShown: false }} />
         </Stack>
-      </BlurTargetView>
-      {!workspace && <Dock blurTarget={blurTarget} />}
+      </View>
+      {!workspace && <Dock />}
     </View>
   );
 }
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
-    BricolageGrotesque_800ExtraBold,
+    // Inter for reading text and controls; Plus Jakarta Sans for headings and numbers.
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
   });
   if (!fontsLoaded && !fontError) return null;
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <OnboardingProvider>
-          <SafeAreaProvider>
-            <SafeAreaView edges={Platform.OS === 'ios' ? ['left', 'right'] : undefined}
-              style={{ flex: 1, backgroundColor: nativeColors.canvas }}>
-              <StatusBar style="dark" />
-              <ToastProvider><Chrome /></ToastProvider>
-            </SafeAreaView>
-          </SafeAreaProvider>
-        </OnboardingProvider>
-      </AuthProvider>
+      <AppearanceProvider>
+        <AuthProvider>
+          <OnboardingProvider>
+            <SafeAreaProvider>
+              <ThemedRoot />
+            </SafeAreaProvider>
+          </OnboardingProvider>
+        </AuthProvider>
+      </AppearanceProvider>
     </QueryClientProvider>
   );
+}
+
+function ThemedRoot() {
+  const { c, dark } = useTheme();
+  return <SafeAreaView edges={Platform.OS === 'ios' ? ['left', 'right'] : undefined}
+    style={{ flex: 1, backgroundColor: c.bg }}>
+    <StatusBar style={dark ? 'light' : 'dark'} />
+    <ToastProvider><Chrome /></ToastProvider>
+  </SafeAreaView>;
 }

@@ -1,8 +1,10 @@
 import { usePathname, useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
-import { colors, space } from '../lib/theme';
-import { Icon } from './ui';
-import { nativeColors } from './NativeUI';
+import { View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import { space } from '../lib/theme';
+import { useTheme } from '../lib/appearance';
+import { PressScale } from './motion';
+import { NativeText as Text } from './NativeTypography';
 
 const titles: Record<string, string> = {
   '/pets': 'Find pets', '/activity': 'Activity', '/report': 'Report an animal',
@@ -14,14 +16,15 @@ const titles: Record<string, string> = {
 export function Header() {
   const path = usePathname();
   const router = useRouter();
+  const { c } = useTheme();
   const title = titles[path] || (path.startsWith('/pets/') ? 'Pet profile' : 'PawLink');
-  return <View style={{ minHeight: 54, backgroundColor: nativeColors.canvas,
+  return <View style={{ minHeight: 56, backgroundColor: c.bg,
     paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Go back"
+    <PressScale accessibilityRole="button" accessibilityLabel="Go back" scaleTo={0.9}
       onPress={() => router.canGoBack() ? router.back() : router.replace('/')}
-      style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name="chevron-back" size={23} color={colors.ink} />
-    </Pressable>
-    <Text numberOfLines={1} style={{ flex: 1, color: colors.ink, fontFamily: 'Inter_800ExtraBold', fontSize: 17 }}>{title}</Text>
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface }}>
+      <Feather name="chevron-left" size={22} color={c.ink} />
+    </PressScale>
+    <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: '700' }}>{title}</Text>
   </View>;
 }

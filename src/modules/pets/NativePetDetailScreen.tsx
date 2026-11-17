@@ -1,85 +1,150 @@
-import { ActivityIndicator, Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Link, Stack, useLocalSearchParams } from 'expo-router';
+import type { NativeStackHeaderItem } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated from 'react-native-reanimated';
 import { api } from './api';
-import { NativeEmpty, PetPhotoPlaceholder, nativeColors } from '../../components/NativeUI';
-import { DisplayText, NativeText as Text } from '../../components/NativeTypography';
-import { Icon } from '../../components/ui';
-import { colors } from '../../lib/theme';
+import { NativeEmpty, PetPhoto, PetPhotoPlaceholder, PillButton, StatusPill, Surface, TextAction } from '../../components/NativeUI';
+import { DisplayText, NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { Shimmer } from '../../components/fx';
+import { rise } from '../../components/motion';
+import { useTheme } from '../../lib/appearance';
+import { withAlpha } from '../../lib/theme';
+import { EdgeBlur, Glass } from '../../components/glass';
+import { sharePet } from '../../components/share';
+import { TraitMeter } from './components/TraitMeter';
+
+const lifeStages = ['baby', 'young', 'adult', 'senior'];
+const sizes = ['small', 'medium', 'large'];
+const capitalize = (value: string) => value ? value[0].toUpperCase() + value.slice(1) : value;
+// iOS draws the photo under a transparent native header; the back button floats on it.
+const transparentHeader = { headerTransparent: true, title: '', headerShadowVisible: false };
+
+function Centered({ children }: { children: React.ReactNode }) {
+  const { c } = useTheme();
+  return <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: 'center', padding: 20 }}>{children}</View>;
+}
 
 export default function NativePetDetailScreen() {
+  const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const query = useQuery({ queryKey: ['pets', id], queryFn: () => api.pets({}, id) });
   const pet = query.data?.[0];
-  if (query.isLoading) return <View style={{ flex: 1, backgroundColor: nativeColors.canvas, justifyContent: 'center' }}>
-    <ActivityIndicator color={colors.primary} />
-  </View>;
-  if (query.error) return <View style={{ flex: 1, backgroundColor: nativeColors.canvas, justifyContent: 'center' }}>
-    <NativeEmpty icon="cloud-offline-outline" title="Couldn’t load this pet" body="Check your connection and try again.">
-      <Pressable accessibilityRole="button" onPress={() => void query.refetch()}><Text style={{ color: colors.primaryHover, fontWeight: '800' }}>Try again</Text></Pressable>
-    </NativeEmpty>
-  </View>;
-  if (!pet) return <View style={{ flex: 1, backgroundColor: nativeColors.canvas, justifyContent: 'center' }}>
-    <NativeEmpty title="This profile isn’t available" body="The pet may have found a home or the shelter may be updating their profile.">
-      <Link href="/pets" style={{ color: colors.primaryHover, fontWeight: '800' }}>Browse other pets</Link>
-    </NativeEmpty>
-  </View>;
+  const heroHeight = Math.min(Math.round(width * 1.04), 470);
+  const ios = Platform.OS === 'ios';
 
-  return <ScrollView style={{ flex: 1, backgroundColor: nativeColors.canvas }} contentInsetAdjustmentBehavior="automatic"
-    contentContainerStyle={{ paddingBottom: 84 }}>
-    <View style={{ width, height: Math.min(width * 0.8, 350), backgroundColor: nativeColors.softBlue }}>
-      {pet.media[0]?.url ? <Image source={{ uri: pet.media[0].url }} accessibilityLabel={pet.media[0].alt_text}
-        style={{ width: '100%', height: '100%' }} resizeMode="cover" /> :
-        <PetPhotoPlaceholder large />}
+  if (query.isLoading) return <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <Stack.Screen options={transparentHeader} />
+    <Shimmer style={{ height: heroHeight, borderRadius: 0, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 }} />
+    <View style={{ padding: 20, gap: 12 }}>
+      <Shimmer style={{ height: 56, width: '55%', borderRadius: 16 }} />
+      <Shimmer style={{ height: 18, width: '40%', borderRadius: 9 }} />
+      <Shimmer style={{ height: 120, borderRadius: 28, marginTop: 10 }} />
     </View>
-    <View style={{ paddingHorizontal: 20, paddingTop: 24, gap: 24 }}>
-      <View style={{ gap: 8 }}>
-        <Text style={{ color: pet.availability === 'in_care' ? colors.primaryHover : nativeColors.secondary,
-          fontSize: 12, fontWeight: '900', letterSpacing: 1.1 }}>
-          {pet.availability === 'in_care' ? 'READY TO MEET' : 'CURRENTLY ON HOLD'}
-        </Text>
-        <DisplayText accessibilityRole="header" style={{ color: colors.ink, fontSize: 38, lineHeight: 42, letterSpacing: -1 }}>{pet.name}</DisplayText>
-        <Text style={{ color: nativeColors.secondary, fontSize: 15 }}>{pet.breed} · {pet.age_label}</Text>
+  </View>;
+  if (query.error) return <Centered>
+    <NativeEmpty title="Couldn’t load this pet" body="Check your connection.">
+      <TextAction label="Try again" onPress={() => void query.refetch()} />
+    </NativeEmpty>
+  </Centered>;
+  if (!pet) return <Centered>
+    <NativeEmpty title="This pet isn’t listed anymore">
+      <TextAction label="Browse pets" href="/pets" />
+    </NativeEmpty>
+  </Centered>;
+  const available = pet.availability === 'in_care';
+  const hasPhoto = !!pet.media[0]?.url;
+  const stats = [['Age', pet.age_label], ['Size', capitalize(pet.size)], ['Sex', capitalize(pet.sex)]];
+  // A native bar button: iOS 26 renders it as Liquid Glass beside the back button.
+  const shareItem = (): NativeStackHeaderItem[] => [{
+    type: 'button',
+    label: '',
+    accessibilityLabel: `Share ${pet.name}`,
+    icon: { type: 'sfSymbol', name: 'square.and.arrow.up' },
+    identifier: 'pawlink.pet.share',
+    tintColor: c.ink,
+    onPress: () => void sharePet(pet),
+  }];
+
+  return <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <Stack.Screen options={{ ...transparentHeader, ...(ios ? { unstable_headerRightItems: shareItem } : {}) }} />
+    <ScrollView style={{ flex: 1 }} contentInsetAdjustmentBehavior="never" indicatorStyle={c.mode === 'dark' ? 'white' : 'black'}
+      contentContainerStyle={{ paddingBottom: 132 + insets.bottom }}>
+      {/* Hero: full-bleed photo, and where a tapped pet card zooms to (Apple's zoom transition). */}
+      <Link.AppleZoomTarget>
+        <View style={{ height: heroHeight, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden',
+          backgroundColor: c.surface2 }}>
+          {hasPhoto ? <PetPhoto pet={pet} style={{ width: '100%', height: '100%' }} /> : <PetPhotoPlaceholder large />}
+          {ios && <LinearGradient pointerEvents="none" colors={[withAlpha(c.bg, 0.72), withAlpha(c.bg, 0)]}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 76 }} />}
+        </View>
+      </Link.AppleZoomTarget>
+
+      <View style={{ paddingHorizontal: 20, marginTop: 20, gap: 20 }}>
+        <Animated.View entering={rise(0)} style={{ gap: 6 }}>
+          {!available && <StatusPill label="On hold" tone="inverse" />}
+          <DisplayText accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6}
+            style={typeScale.largeTitle}>{pet.name}</DisplayText>
+          <Text style={{ color: c.ink2, fontSize: 15 }}>{pet.breed}</Text>
+        </Animated.View>
+
+        <Animated.View entering={rise(1)}>
+          <Surface style={{ flexDirection: 'row', paddingVertical: 16, paddingHorizontal: 6, gap: 0 }}>
+            {stats.map(([label, value], index) => <View key={label} accessible accessibilityLabel={`${label}: ${value}`}
+              style={{ flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 6,
+                borderLeftWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: c.lineStrong }}>
+              <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 15, fontWeight: '700' }}>{value}</Text>
+            </View>)}
+          </Surface>
+        </Animated.View>
+
+        <Animated.View entering={rise(2)}>
+          <Surface style={{ gap: 20 }}>
+            <TraitMeter label="Life stage" steps={lifeStages.map(capitalize)} index={lifeStages.indexOf(pet.age_group)} delay={250} />
+            <TraitMeter label="Size" steps={sizes.map(capitalize)} index={sizes.indexOf(pet.size)} delay={380} />
+          </Surface>
+        </Animated.View>
+
+        <Animated.View entering={rise(3)}>
+          <Surface style={{ gap: 12 }}>
+            <Text accessibilityRole="header" style={typeScale.headline}>About {pet.name}</Text>
+            <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>{pet.description}</Text>
+            {!!pet.temperament.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+              {pet.temperament.map(trait => <View key={trait} style={{ borderRadius: 999, backgroundColor: c.surface2,
+                paddingHorizontal: 14, paddingVertical: 8 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700' }}>{trait}</Text>
+              </View>)}
+            </View>}
+          </Surface>
+        </Animated.View>
+
+        <Animated.View entering={rise(4)}>
+          <Surface style={{ gap: 12 }}>
+            <Text accessibilityRole="header" style={typeScale.headline}>Care</Text>
+            <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>{pet.care_requirements}</Text>
+          </Surface>
+        </Animated.View>
       </View>
-      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: nativeColors.separator,
-        paddingVertical: 15 }}>
-        {[
-          ['Age', pet.age_label], ['Size', pet.size], ['Sex', pet.sex],
-        ].map(([label, value], index) => <View key={label} style={{ flex: 1, gap: 5,
-          paddingLeft: index ? 14 : 0, borderLeftWidth: index ? 1 : 0, borderLeftColor: nativeColors.separator }}>
-          <Text style={{ color: nativeColors.secondary, fontSize: 11, fontWeight: '700' }}>{label}</Text>
-          <Text numberOfLines={1} style={{ color: colors.ink, fontSize: 14, fontWeight: '800', textTransform: 'capitalize' }}>{value}</Text>
-        </View>)}
-      </View>
-      <View style={{ gap: 10 }}>
-        <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 21, fontWeight: '800' }}>About {pet.name}</Text>
-        <Text style={{ color: nativeColors.secondary, fontSize: 15, lineHeight: 23 }}>{pet.description}</Text>
-        {!!pet.temperament.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {pet.temperament.map(trait => <View key={trait} style={{ borderRadius: 16, backgroundColor: '#FFFFFF',
-            paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: nativeColors.separator }}>
-            <Text style={{ color: colors.ink, fontSize: 12, fontWeight: '700' }}>{trait}</Text>
-          </View>)}
-        </View>}
-      </View>
-      <View style={{ gap: 10 }}>
-        <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 21, fontWeight: '800' }}>Care and home</Text>
-        <Text style={{ color: nativeColors.secondary, fontSize: 15, lineHeight: 23 }}>{pet.care_requirements}</Text>
-      </View>
-      <View style={{ gap: 10 }}>
-        <Link href={{ pathname: '/pets/[id]/apply', params: { id } }} asChild>
-          <Pressable accessibilityRole="link" disabled={pet.availability !== 'in_care'}
-            style={{ minHeight: 54, borderRadius: 17, backgroundColor: colors.primary,
-              opacity: pet.availability === 'in_care' ? 1 : 0.5, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>
-              {pet.availability === 'in_care' ? `Apply to adopt ${pet.name}` : 'Currently on hold'}
-            </Text>
-          </Pressable>
-        </Link>
-        <Text style={{ color: nativeColors.secondary, fontSize: 12, lineHeight: 18 }}>
-          Applying starts a conversation. A shelter team member reviews every application personally.
-        </Text>
-      </View>
+    </ScrollView>
+
+    {/* Floating glass toolbar over a progressive blur, clear of the home indicator. */}
+    <EdgeBlur edge="bottom" height={insets.bottom + 120} />
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16,
+      bottom: Math.max(insets.bottom - 6, 14) }}>
+      <Glass delay={450} style={{ borderRadius: 36, padding: 6, flexDirection: 'row', gap: 6 }}>
+        <View style={{ flex: 1 }}>
+          <PillButton tone="clear" label={`Ask about ${pet.name}`} href="/chat" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <PillButton tone="primary" label={available ? 'Apply to adopt' : 'On hold'} disabled={!available}
+            href={{ pathname: '/pets/[id]/apply', params: { id } }} />
+        </View>
+      </Glass>
     </View>
-  </ScrollView>;
+  </View>;
 }

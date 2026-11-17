@@ -3,14 +3,15 @@ import * as SecureStore from 'expo-secure-store';
 import type { Role } from '../modules/pets/types';
 
 const storageKey = 'pawlink.project-demo';
-let demoDataActive = false;
+// Sample pets (with photos) are on by default; Settings can switch to live data.
+let demoDataActive = true;
 
 export type ProjectDemoPreferences = {
   role: Role;
   dataEnabled: boolean;
 };
 
-const defaults: ProjectDemoPreferences = { role: 'adopter', dataEnabled: false };
+const defaults: ProjectDemoPreferences = { role: 'adopter', dataEnabled: true };
 
 export function isProjectDemoDataEnabled() {
   return demoDataActive;
@@ -30,7 +31,7 @@ export async function loadProjectDemoPreferences(): Promise<ProjectDemoPreferenc
     const role = ['adopter', 'volunteer', 'staff', 'admin'].includes(value.role || '')
       ? value.role as Role
       : defaults.role;
-    return { role, dataEnabled: value.dataEnabled === true };
+    return { role, dataEnabled: value.dataEnabled !== false };
   } catch {
     return defaults;
   }

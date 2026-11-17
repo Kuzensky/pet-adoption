@@ -4,6 +4,6 @@
 do $$ begin
   if exists(select 1 from pg_available_extensions where name='pg_cron') then
     create extension if not exists pg_cron;
-    perform cron.schedule('kindred-daily-retention','15 3 * * *','select public.run_retention();');
+    perform cron.schedule('pawlink-daily-retention','15 3 * * *','select public.run_retention();');
   end if;
 end; $$;

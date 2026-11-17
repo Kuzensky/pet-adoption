@@ -1,132 +1,475 @@
-import type { ReactNode } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View,
-  type StyleProp, type ViewStyle } from 'react-native';
-import { Link, type Href } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View,
+  type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { Link, useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import type { Pet } from '../modules/pets/types';
-import { colors, space } from '../lib/theme';
-import { Icon } from './ui';
-import { DisplayText, NativeText as Text } from './NativeTypography';
-import { useAuth } from '../modules/auth/provider';
-import { PawLinkMark } from './PawLinkMark';
+import { radius, space } from '../lib/theme';
+import { useTheme } from '../lib/appearance';
+import type { Palette } from '../lib/theme';
+import { DisplayText, NativeText as Text, typeScale } from './NativeTypography';
+import { DogMascot } from './DogMascot';
+import { PressScale, springs } from './motion';
+import { EdgeBlur, Glass } from './glass';
+import { AppIcon } from './AppIcon';
+import { sharePet } from './share';
 
-export const nativeColors = {
-  canvas: '#FFFFFF',
-  blue: '#2E5FB6',
-  red: '#B83232',
-  yellow: '#FFD447',
-  softBlue: '#EAF1FF',
-  softYellow: '#FFF2BC',
-  secondary: '#48505D',
-  separator: '#E5E8EC',
-};
+/**
+ * Legacy palette names. Prefer `useTheme().c` in new code: this object is
+ * updated in place on theme changes but does not re-render anything itself.
+ */
+export { nativeColors } from '../lib/theme';
 
-export function NativePage({ children, contentContainerStyle }: {
+export type FeatherName = React.ComponentProps<typeof Feather>['name'];
+
+/**
+ * Surface tones. The first group is the monochrome set; the second keeps the
+ * old color names working (they map onto the monochrome set).
+ */
+export type Tone =
+  | 'card' | 'sunken' | 'raised' | 'inverse' | 'accent' | 'accentSoft' | 'danger'
+  | 'fill' | 'blue' | 'yellow' | 'ink' | 'softBlue' | 'softYellow' | 'softRed';
+
+export function toneColors(c: Palette, tone: Tone): { bg: string; fg: string; sub: string } {
+  switch (tone) {
+    case 'inverse': case 'ink': return { bg: c.inverse, fg: c.onInverse, sub: c.onInverse };
+    case 'accent': case 'blue': case 'yellow': return { bg: c.accent, fg: c.accentInk, sub: c.accentInk };
+    case 'accentSoft': case 'softYellow': return { bg: c.accentSoft, fg: c.ink, sub: c.ink2 };
+    case 'sunken': case 'softBlue': return { bg: c.surface2, fg: c.ink, sub: c.ink2 };
+    case 'danger': case 'softRed': return { bg: c.dangerSoft, fg: c.danger, sub: c.danger };
+    default: return { bg: c.surface, fg: c.ink, sub: c.ink2 };
+  }
+}
+
+/** Shorthand for the theme palette inside primitives. */
+function usePalette() {
+  return useTheme().c;
+}
+
+/**
+ * Scrolling page.
+ * - `safeTop`: top-level screens with no navigation bar. On iOS the content
+ *   clears the status bar and scrolls under a progressive blur there.
+ * - `header`: screens under the transparent native bar. Content starts below
+ *   the bar and scrolls beneath its native blur.
+ * Every page blurs its bottom edge, where the dock or home indicator floats.
+ * `backdrop` renders behind the content and scrolls with it (hero glows).
+ */
+export function NativePage({ children, contentContainerStyle, safeTop = false, header = false, backdrop }: {
   children: ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  safeTop?: boolean;
+  header?: boolean;
+  backdrop?: ReactNode;
 }) {
-  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView style={{ flex: 1, backgroundColor: nativeColors.canvas }}
-      contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: 116, gap: 28 }, contentContainerStyle]}>
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
+  const ios = Platform.OS === 'ios';
+  const top = safeTop && ios ? insets.top + 12 : 16;
+  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={ios ? 'padding' : undefined}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} indicatorStyle={c.mode === 'dark' ? 'white' : 'black'}
+      contentInsetAdjustmentBehavior={ios ? header ? 'automatic' : 'never' : 'automatic'} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[{ paddingHorizontal: 20, paddingTop: top, paddingBottom: 132, gap: 24 }, contentContainerStyle]}>
+      {!!backdrop && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 420 }}>{backdrop}</View>}
       {children}
     </ScrollView>
+    {safeTop && ios && <EdgeBlur edge="top" height={insets.top + 22} />}
+    <EdgeBlur edge="bottom" height={insets.bottom + (safeTop ? 82 : 40)} />
   </KeyboardAvoidingView>;
 }
 
-export function NativeTitle({ title, subtitle, eyebrow }: { title: string; subtitle?: string; eyebrow?: string }) {
-  return <View style={{ gap: 7 }}>
-    {!!eyebrow && <Text style={{ color: nativeColors.blue, fontSize: 11, fontWeight: '700', letterSpacing: 1.7 }}>{eyebrow.toUpperCase()}</Text>}
-    <DisplayText accessibilityRole="header" style={{ color: colors.ink, fontSize: 34, lineHeight: 39, letterSpacing: -0.8 }}>{title}</DisplayText>
-    {!!subtitle && <Text style={{ color: nativeColors.secondary, fontSize: 15, lineHeight: 22 }}>{subtitle}</Text>}
+/** Large condensed screen title, an optional eyebrow above it and a control on the right. */
+export function NativeTitle({ title, eyebrow, action }: { title: string; eyebrow?: string; action?: ReactNode }) {
+  const c = usePalette();
+  return <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md }}>
+    <View style={{ flexShrink: 1, gap: 2 }}>
+      {!!eyebrow && <Text style={{ color: c.ink2, fontSize: 13, fontWeight: '600' }}>{eyebrow}</Text>}
+      <DisplayText accessibilityRole="header" style={typeScale.largeTitle}>{title}</DisplayText>
+    </View>
+    {action}
   </View>;
 }
 
 export function NativeSectionTitle({ title, href, action = 'See all' }: { title: string; href?: Href; action?: string }) {
+  const c = usePalette();
   return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
-    <DisplayText accessibilityRole="header" style={{ color: colors.ink, fontSize: 21, lineHeight: 26, letterSpacing: -0.4, flex: 1 }}>{title}</DisplayText>
-    {href && <Link href={href} style={{ color: colors.primaryHover, fontSize: 14, fontWeight: '700' }}>{action}</Link>}
+    <Text accessibilityRole="header" style={[typeScale.headline, { flex: 1 }]}>{title}</Text>
+    {href && <Link href={href} asChild>
+      <PressScale accessibilityRole="link" hitSlop={10} style={{ minHeight: 32, justifyContent: 'center' }}>
+        <Text style={[typeScale.callout, { color: c.ink2 }]}>{action}</Text>
+      </PressScale>
+    </Link>}
   </View>;
 }
 
-export function NativeTopBar() {
-  const { user } = useAuth();
-  const initials = user?.name?.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  // On iOS the system navigation bar owns these actions and its glass material.
-  if (Platform.OS === 'ios') return null;
-  return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-    <Link href="/" asChild><Pressable accessibilityRole="link" accessibilityLabel="PawLink home"
-      style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}>
-      <PawLinkMark size={45} />
-    </Pressable></Link>
-    <Link href="/profile" asChild><Pressable accessibilityRole="link" accessibilityLabel="Account"
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: nativeColors.blue,
-        alignItems: 'center', justifyContent: 'center' }}>
-      {initials ? <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>{initials}</Text> :
-        <Icon name="person-outline" size={21} color="#FFFFFF" />}
-    </Pressable></Link>
+/** Small tilted tag, like a sticker on packaging. Decorative accent, used sparingly. */
+export function Sticker({ label, tone = 'accent', rotate = -4, style }: {
+  label: string; tone?: Tone; rotate?: number; style?: StyleProp<ViewStyle>;
+}) {
+  const { bg, fg } = toneColors(usePalette(), tone);
+  return <View style={[{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 6, transform: [{ rotate: `${rotate}deg` }] }, style]}>
+    <Text style={[typeScale.footnote, { color: fg, fontWeight: '700' }]}>{label}</Text>
   </View>;
 }
 
+/** Small capsule label, e.g. "On hold" or "New". */
+export function StatusPill({ label, tone = 'inverse', style }: { label: string; tone?: Tone; style?: StyleProp<ViewStyle> }) {
+  const { bg, fg } = toneColors(usePalette(), tone);
+  return <View style={[{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: radius.pill, paddingHorizontal: 10,
+    paddingVertical: 4 }, style]}>
+    <Text style={[typeScale.caption, { color: fg, fontWeight: '700' }]}>{label}</Text>
+  </View>;
+}
+
+/**
+ * Borderless rounded container: the card style everywhere. `glow` adds a soft
+ * accent halo for the one card on a screen that matters most.
+ */
+export function Surface({ tone = 'card', glow = false, style, children }: {
+  tone?: Tone; glow?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode;
+}) {
+  const c = usePalette();
+  const { bg } = toneColors(c, tone);
+  const lifted = tone === 'card' || tone === 'raised' || tone === 'fill';
+  return <View style={[{ backgroundColor: bg, borderRadius: radius.xxl, padding: 18, gap: 10,
+    boxShadow: glow ? `0px 0px 36px ${c.glowSoft}` : lifted && c.mode === 'light' ? c.raised : undefined,
+    borderWidth: c.mode === 'dark' && lifted ? StyleSheet.hairlineWidth : 0, borderColor: c.line }, style]}>
+    {children}
+  </View>;
+}
+
+/**
+ * Square or rectangle tile used for settings and shortcuts. A square shows its
+ * value above the title; a rectangle puts them on one line.
+ */
+export function Tile({ title, value, tone = 'card', square = false, href, onPress, selected, accessibilityLabel }: {
+  title: string;
+  value?: string;
+  tone?: Tone;
+  square?: boolean;
+  href?: Href;
+  onPress?: () => void;
+  selected?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const c = usePalette();
+  const { bg, fg, sub } = toneColors(c, tone);
+  const style = StyleSheet.flatten([
+    { backgroundColor: bg, borderRadius: radius.xxl, padding: 18 },
+    c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised },
+    square ? { width: '47.8%', aspectRatio: 1, justifyContent: 'space-between' } :
+      { width: '100%', minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  ]) as ViewStyle;
+  const interactive = !!href || !!onPress;
+  const content = <>
+    {square && <Text numberOfLines={1} style={{ color: sub, fontSize: 13, fontWeight: '600' }}>{value ?? ' '}</Text>}
+    <Text numberOfLines={2} style={{ color: fg, fontSize: square ? 16 : 15, fontWeight: square ? '700' : '500', flexShrink: 1 }}>{title}</Text>
+    {!square && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+      {!!value && <Text numberOfLines={1} style={{ color: sub, fontSize: 14, fontWeight: '600', flexShrink: 1 }}>{value}</Text>}
+      {interactive && <Feather name="chevron-right" size={18} color={c.ink3} />}
+    </View>}
+  </>;
+  // Display-only tiles are plain views, so screen readers don't announce a button.
+  if (!interactive) return <View accessible accessibilityLabel={accessibilityLabel} style={style}>{content}</View>;
+  const role = href ? 'link' : 'button';
+  const state = selected === undefined ? undefined : { selected };
+  if (href) return <Link href={href} asChild>
+    <PressScale accessibilityRole={role} accessibilityLabel={accessibilityLabel} accessibilityState={state} style={style}>{content}</PressScale>
+  </Link>;
+  return <PressScale accessibilityRole={role} accessibilityLabel={accessibilityLabel} accessibilityState={state}
+    onPress={onPress} style={style}>{content}</PressScale>;
+}
+
+/** Wraps tiles into rows; squares pair up two per row. */
+export function TileGrid({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>{children}</View>;
+}
+
+/** `glass` floats as Liquid Glass (for bars over content); `clear` has no fill at all. */
+export type PillTone = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'glass' | 'clear' | Tone;
+
+function pillColors(c: Palette, tone: PillTone) {
+  switch (tone) {
+    case 'glass': case 'clear':
+      return { bg: 'transparent', fg: c.ink, border: 'transparent', glow: undefined };
+    case 'primary': case 'ink': case 'inverse':
+      return { bg: c.inverse, fg: c.onInverse, border: 'transparent',
+        glow: c.mode === 'dark' ? `0px 0px 22px ${c.glowSoft}` : `0px 6px 16px ${c.glowSoft}` };
+    case 'accent': case 'yellow': case 'blue':
+      return { bg: c.accent, fg: c.accentInk, border: 'transparent', glow: `0px 0px 24px ${c.glow}` };
+    case 'ghost':
+      return { bg: 'transparent', fg: c.ink, border: c.lineStrong, glow: undefined };
+    case 'danger': case 'softRed':
+      return { bg: c.dangerSoft, fg: c.danger, border: 'transparent', glow: undefined };
+    default:
+      return { bg: c.surface2, fg: c.ink, border: 'transparent', glow: undefined };
+  }
+}
+
+/**
+ * Full-width pill button with press spring and haptic. `loading` keeps the
+ * label (for screen readers and layout) but disables the button and shows a
+ * spinner in place of the icon.
+ */
+export function PillButton({ label, href, onPress, tone = 'primary', disabled = false, loading = false, icon, compact = false }: {
+  label: string; href?: Href; onPress?: () => void; tone?: PillTone; disabled?: boolean; loading?: boolean;
+  icon?: FeatherName; compact?: boolean;
+}) {
+  const c = usePalette();
+  const { bg, fg, border, glow } = pillColors(c, tone);
+  const inactive = disabled || loading;
+  const style: ViewStyle = { minHeight: compact ? 44 : 56, borderRadius: radius.pill, backgroundColor: bg,
+    borderWidth: border === 'transparent' ? 0 : 1, borderColor: border, flexDirection: 'row', gap: 8,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: compact ? 18 : 24,
+    opacity: disabled ? 0.45 : 1, boxShadow: inactive ? undefined : glow };
+  const content = <>
+    {tone === 'glass' && <Glass interactive style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />}
+    {loading ? <ActivityIndicator size="small" color={fg} /> : !!icon && <AppIcon name={icon} size={compact ? 16 : 18} color={fg} />}
+    <Text style={{ color: fg, fontSize: compact ? 13 : 15, fontWeight: '700' }}>{label}</Text>
+  </>;
+  const state = { disabled: inactive, busy: loading };
+  if (href) return <Link href={href} asChild>
+    <PressScale accessibilityRole="link" disabled={inactive} accessibilityState={state} haptic="soft" style={style}>{content}</PressScale>
+  </Link>;
+  return <PressScale accessibilityRole="button" disabled={inactive} accessibilityState={state} haptic="soft"
+    onPress={onPress} style={style}>{content}</PressScale>;
+}
+
+/**
+ * Round icon button for top bars (back, notifications, settings). The default
+ * tone floats as Liquid Glass; `glassDelay` lets the glass appear after a
+ * fade-in entrance (glass under a parent at opacity 0 never renders).
+ */
+export function IconButton({ icon, label, href, onPress, tone = 'card', size = 46, badge, glassDelay = 650 }: {
+  icon: FeatherName; label: string; href?: Href; onPress?: () => void; tone?: Tone; size?: number; badge?: number;
+  glassDelay?: number;
+}) {
+  const c = usePalette();
+  const { bg, fg } = toneColors(c, tone);
+  const glass = tone === 'card';
+  const style: ViewStyle = { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
+    ...(glass ? {} : { backgroundColor: bg }) };
+  const content = <>
+    {glass && <Glass interactive delay={glassDelay} style={[StyleSheet.absoluteFill, { borderRadius: size / 2 }]} />}
+    <AppIcon name={icon} size={Math.round(size * 0.42)} color={fg} />
+    {!!badge && <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10,
+      paddingHorizontal: 5, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center',
+      boxShadow: `0px 0px 12px ${c.glow}` }}>
+      <Text style={{ color: c.accentInk, fontSize: 10, fontWeight: '700' }}>{badge > 9 ? '9+' : badge}</Text>
+    </View>}
+  </>;
+  const a11y = badge ? `${label}, ${badge} new` : label;
+  if (href) return <Link href={href} asChild>
+    <PressScale accessibilityRole="link" accessibilityLabel={a11y} hitSlop={6} scaleTo={0.9} style={style}>{content}</PressScale>
+  </Link>;
+  return <PressScale accessibilityRole="button" accessibilityLabel={a11y} hitSlop={6} scaleTo={0.9} onPress={onPress} style={style}>
+    {content}
+  </PressScale>;
+}
+
+/**
+ * One chip. `icon` takes a Feather name; `renderIcon` draws any other glyph
+ * (e.g. MaterialCommunityIcons animals) in the given color and wins over `icon`.
+ */
+export type ChipOption<T extends string> = {
+  label: string;
+  value: T;
+  icon?: FeatherName;
+  renderIcon?: (color: string) => ReactNode;
+};
+
+/**
+ * Single-choice chips. The selected pill slides between options instead of
+ * jumping. Scrolls sideways and bleeds to the screen edges.
+ */
+export function ChipGroup<T extends string>({ options, value, onChange, accessibilityLabel }: {
+  options: ChipOption<T>[]; value: T; onChange: (value: T) => void; accessibilityLabel: string;
+}) {
+  const c = usePalette();
+  const [frames, setFrames] = useState<Record<string, { x: number; width: number }>>({});
+  const x = useSharedValue(0);
+  const width = useSharedValue(0);
+  const target = frames[value];
+  useEffect(() => {
+    if (!target) return;
+    if (width.value === 0) {
+      // First layout: place the pill without animating in from the left edge.
+      x.value = target.x;
+      width.value = target.width;
+      return;
+    }
+    x.value = withSpring(target.x, springs.settle);
+    width.value = withSpring(target.width, springs.settle);
+  }, [target, x, width]);
+  const indicator = useAnimatedStyle(() => ({ width: width.value, opacity: width.value ? 1 : 0, transform: [{ translateX: x.value }] }));
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }}
+    contentContainerStyle={{ paddingHorizontal: 20 }} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {/* Static backgrounds, then the sliding selection, then the labels on top. */}
+      {options.map(option => frames[option.value] && <View key={`bg-${option.value}`} pointerEvents="none"
+        style={{ position: 'absolute', top: 0, bottom: 0, left: frames[option.value].x, width: frames[option.value].width,
+          borderRadius: radius.pill, backgroundColor: c.surface,
+          ...(c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }} />)}
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radius.pill,
+        backgroundColor: c.inverse, boxShadow: `0px 0px 20px ${c.glowSoft}` }, indicator]} />
+      {options.map(option => {
+        const selected = option.value === value;
+        return <PressScale key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+          accessibilityLabel={option.label} onPress={() => onChange(option.value)}
+          onLayout={event => {
+            const { x: left, width: w } = event.nativeEvent.layout;
+            setFrames(previous => previous[option.value]?.x === left && previous[option.value]?.width === w
+              ? previous : { ...previous, [option.value]: { x: left, width: w } });
+          }}
+          style={{ minHeight: 44, paddingLeft: option.icon || option.renderIcon ? 6 : 18, paddingRight: 18, borderRadius: radius.pill,
+            flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {(!!option.icon || !!option.renderIcon) && <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center',
+            justifyContent: 'center', backgroundColor: selected ? c.onInverse : c.surface2 }}>
+            {option.renderIcon ? option.renderIcon(selected ? c.inverse : c.ink)
+              : <Feather name={option.icon!} size={15} color={selected ? c.inverse : c.ink} />}
+          </View>}
+          <Text style={{ color: selected ? c.onInverse : c.ink, fontSize: 13, fontWeight: '600' }}>{option.label}</Text>
+        </PressScale>;
+      })}
+    </View>
+  </ScrollView>;
+}
+
+/** Shown until a pet has an approved photo: the PawLink mascot on a soft fill. */
 export function PetPhotoPlaceholder({ large = false }: { large?: boolean }) {
-  return <View accessibilityLabel="Pet photo coming soon" style={{ flex: 1, width: '100%', height: '100%',
-    backgroundColor: nativeColors.softBlue, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-    <View style={{ position: 'absolute', width: large ? 116 : 67, height: large ? 116 : 67,
-      borderRadius: large ? 58 : 34, backgroundColor: nativeColors.yellow, right: large ? -24 : -15, top: large ? -32 : -12 }} />
-    <Icon name="paw-outline" size={large ? 58 : 32} color={nativeColors.blue} />
-    {large && <Text style={{ marginTop: 12, fontSize: 12, fontWeight: '700', letterSpacing: 0.8,
-      color: nativeColors.blue }}>PHOTO COMING SOON</Text>}
+  const c = usePalette();
+  return <View accessible accessibilityLabel="Photo coming soon" style={{ flex: 1, width: '100%', height: '100%',
+    backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <View style={{ position: 'absolute', width: large ? 150 : 74, height: large ? 150 : 74,
+      borderRadius: large ? 75 : 37, backgroundColor: c.accentSoft, right: large ? -30 : -18, top: large ? -36 : -16 }} />
+    <DogMascot size={large ? 190 : 86} />
   </View>;
+}
+
+/** Pet photo that fades in once loaded, over a quiet fill. */
+export function PetPhoto({ pet, style }: { pet: Pet; style: StyleProp<ViewStyle> }) {
+  const c = usePalette();
+  const photo = pet.media[0];
+  const opacity = useSharedValue(0);
+  const fadeIn = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <View style={[{ overflow: 'hidden', backgroundColor: c.surface2 }, style]}>
+    {photo?.url ? <Animated.Image source={{ uri: photo.url }} accessibilityLabel={photo.alt_text}
+      onLoad={() => { opacity.value = withTiming(1, { duration: 420 }); }}
+      style={[{ width: '100%', height: '100%' }, fadeIn]} resizeMode="cover" /> : <PetPhotoPlaceholder />}
+  </View>;
+}
+
+const onHold = (pet: Pet) => pet.availability !== 'in_care';
+
+/**
+ * Link to a pet profile with the iOS niceties: the card zooms into the
+ * profile's hero photo (Apple's zoom transition, iOS 18+) and a long press
+ * opens a native menu. Other platforms get a plain link.
+ */
+function PetLink({ pet, children }: { pet: Pet; children: React.ReactElement }) {
+  const router = useRouter();
+  return <Link href={{ pathname: '/pets/[id]', params: { id: pet.id } }} asChild>
+    <Link.Trigger withAppleZoom>{children}</Link.Trigger>
+    <Link.Menu>
+      <Link.MenuAction icon="bubble.left" onPress={() => router.push('/chat')}>{`Ask about ${pet.name}`}</Link.MenuAction>
+      <Link.MenuAction icon="square.and.arrow.up" onPress={() => void sharePet(pet)}>Share</Link.MenuAction>
+    </Link.Menu>
+  </Link>;
 }
 
 export function NativePetRow({ pet }: { pet: Pet }) {
-  const photo = pet.media[0];
-  return <Link href={{ pathname: '/pets/[id]', params: { id: pet.id } }} asChild>
-    <Pressable accessibilityRole="link" accessibilityLabel={`Meet ${pet.name}, ${pet.age_label}, ${pet.breed}`}
-      style={{ minHeight: 104, flexDirection: 'row', alignItems: 'center', gap: 14,
-        borderBottomWidth: 1, borderBottomColor: nativeColors.separator, paddingVertical: 12 }}>
-      <View style={{ width: 82, height: 82, borderRadius: 12, overflow: 'hidden' }}>
-        {photo?.url ? <Image source={{ uri: photo.url }} accessibilityLabel={photo.alt_text}
-          style={{ width: '100%', height: '100%' }} /> : <PetPhotoPlaceholder />}
+  const c = usePalette();
+  return <PetLink pet={pet}>
+    <PressScale accessibilityRole="link" accessibilityLabel={`Meet ${pet.name}, ${pet.age_label}, ${pet.breed}`} scaleTo={0.97}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, borderRadius: radius.xxl, backgroundColor: c.surface,
+        ...(c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
+      <PetPhoto pet={pet} style={{ width: 76, height: 76, borderRadius: radius.lg }} />
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text numberOfLines={1} style={typeScale.headline}>{pet.name}</Text>
+        <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{pet.breed} · {pet.age_label}</Text>
+        {onHold(pet) && <StatusPill label="On hold" tone="danger" />}
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text numberOfLines={1} style={{ color: colors.ink, fontSize: 18, fontWeight: '800' }}>{pet.name}</Text>
-        <Text numberOfLines={1} style={{ color: nativeColors.secondary, fontSize: 13 }}>{pet.breed} · {pet.age_label}</Text>
-        <Text style={{ color: pet.availability === 'in_care' ? colors.primaryHover : nativeColors.secondary,
-          fontSize: 12, fontWeight: '700' }}>{pet.availability === 'in_care' ? 'Ready to meet' : 'Currently on hold'}</Text>
-      </View>
-      <Icon name="chevron-forward" size={18} color={nativeColors.secondary} />
-    </Pressable>
-  </Link>;
+      <AppIcon name="arrow-up-right" size={18} color={c.ink3} />
+    </PressScale>
+  </PetLink>;
 }
 
-export function NativePetCard({ pet, wide = false }: { pet: Pet; wide?: boolean }) {
-  const photo = pet.media[0];
-  return <Link href={{ pathname: '/pets/[id]', params: { id: pet.id } }} asChild>
-    <Pressable accessibilityRole="link" accessibilityLabel={`Meet ${pet.name}, ${pet.age_label}, ${pet.breed}`}
-      style={{ width: wide ? '100%' : '48%', minWidth: 0, gap: 9 }}>
-      <View style={{ width: '100%', height: wide ? 210 : 148, borderRadius: 15, overflow: 'hidden' }}>
-        {photo?.url ? <Image source={{ uri: photo.url }} accessibilityLabel={photo.alt_text}
-          style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <PetPhotoPlaceholder large={wide} />}
+export function NativePetCard({ pet, wide = false, width }: { pet: Pet; wide?: boolean; width?: DimensionValue }) {
+  const c = usePalette();
+  return <PetLink pet={pet}>
+    <PressScale accessibilityRole="link" accessibilityLabel={`Meet ${pet.name}, ${pet.age_label}, ${pet.breed}`} scaleTo={0.97}
+      style={{ width: width ?? (wide ? '100%' : '48%'), minWidth: 0, gap: 10, padding: 8, paddingBottom: 14,
+        borderRadius: radius.xxl, backgroundColor: c.surface,
+        ...(c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
+      <View>
+        <PetPhoto pet={pet} style={{ width: '100%', height: wide ? 220 : 150, borderRadius: radius.lg + 2 }} />
+        {onHold(pet) && <StatusPill label="On hold" tone="inverse" style={{ position: 'absolute', top: 10, left: 10 }} />}
       </View>
-      <View style={{ gap: 3, paddingHorizontal: 2 }}>
-        <Text numberOfLines={1} style={{ color: colors.ink, fontSize: 17, fontWeight: '700' }}>{pet.name}</Text>
-        <Text numberOfLines={1} style={{ color: nativeColors.secondary, fontSize: 12 }}>{pet.breed} · {pet.age_label}</Text>
-        <Text style={{ color: nativeColors.blue, fontSize: 11, fontWeight: '700' }}>
-          {pet.availability === 'in_care' ? 'Ready to meet' : 'Currently on hold'}
-        </Text>
+      <View style={{ gap: 2, paddingHorizontal: 8 }}>
+        <Text numberOfLines={1} style={[typeScale.headline, { fontSize: 15, lineHeight: 20 }]}>{pet.name}</Text>
+        <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{pet.breed} · {pet.age_label}</Text>
       </View>
-    </Pressable>
-  </Link>;
+    </PressScale>
+  </PetLink>;
 }
 
-export function NativeEmpty({ icon = 'paw-outline', title, body, children }: {
-  icon?: React.ComponentProps<typeof Icon>['name']; title: string; body: string; children?: ReactNode;
+/** Empty state: a short title, an optional line, and an optional action. */
+/** Empty or error state; `icon` adds a friendly accent-tinted badge above the title. */
+export function NativeEmpty({ title, body, icon, children }: {
+  title: string; body?: string; icon?: FeatherName; children?: ReactNode;
 }) {
-  return <View style={{ alignItems: 'center', paddingVertical: 44, paddingHorizontal: 18, gap: 12 }}>
-    <View style={{ width: 66, height: 66, borderRadius: 22, backgroundColor: nativeColors.softBlue,
-      alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={30} color={colors.primaryHover} /></View>
-    <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 20, fontWeight: '800', textAlign: 'center' }}>{title}</Text>
-    <Text style={{ color: nativeColors.secondary, fontSize: 14, lineHeight: 21, textAlign: 'center' }}>{body}</Text>
+  const c = usePalette();
+  return <Surface style={{ alignItems: 'center', paddingVertical: 28, gap: 8 }}>
+    {!!icon && <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.accentSoft,
+      alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
+      <AppIcon name={icon} size={20} color={c.accentText} />
+    </View>}
+    <Text accessibilityRole="header" style={[typeScale.headline, { textAlign: 'center' }]}>{title}</Text>
+    {!!body && <Text style={[typeScale.subhead, { color: c.ink2, textAlign: 'center' }]}>{body}</Text>}
     {children}
-  </View>;
+  </Surface>;
+}
+
+const TRACK_W = 52;
+const TRACK_H = 32;
+const THUMB = 26;
+
+/**
+ * On/off toggle drawn in the theme instead of the platform switch, whose
+ * thumb ignores custom colors on recent iOS. The thumb springs across and the
+ * track lights up in the accent with a soft glow when on.
+ */
+export function Toggle({ value, onValueChange, accessibilityLabel, disabled = false }: {
+  value: boolean; onValueChange: (value: boolean) => void; accessibilityLabel: string; disabled?: boolean;
+}) {
+  const c = usePalette();
+  const progress = useSharedValue(value ? 1 : 0);
+  useEffect(() => {
+    progress.value = withSpring(value ? 1 : 0, springs.settle);
+  }, [value, progress]);
+  const thumb = useAnimatedStyle(() => ({
+    transform: [{ translateX: 3 + progress.value * (TRACK_W - THUMB - 6) }, { scale: 0.92 + Math.abs(progress.value - 0.5) * 0.16 }],
+  }));
+  const lit = useAnimatedStyle(() => ({ opacity: progress.value }));
+  return <PressScale accessibilityRole="switch" accessibilityLabel={accessibilityLabel}
+    accessibilityState={{ checked: value, disabled }} disabled={disabled} hitSlop={8} scaleTo={0.94}
+    onPress={() => onValueChange(!value)}
+    style={{ width: TRACK_W, height: TRACK_H, borderRadius: TRACK_H / 2, backgroundColor: c.surface3,
+      justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: TRACK_H / 2, backgroundColor: c.accent,
+      boxShadow: `0px 0px 14px ${c.glowSoft}` }, lit]} />
+    <Animated.View pointerEvents="none" style={[{ width: THUMB, height: THUMB, borderRadius: THUMB / 2,
+      backgroundColor: value ? c.accentInk : c.ink, boxShadow: '0px 1px 3px rgba(0,0,0,0.3)' }, thumb]} />
+  </PressScale>;
+}
+
+/** Text-only inline action, used inside empty states and lists. */
+export function TextAction({ label, href, onPress }: { label: string; href?: Href; onPress?: () => void }) {
+  const c = usePalette();
+  const text = <Text style={[typeScale.callout, { color: c.accentText, fontWeight: '600' }]}>{label}</Text>;
+  if (href) return <Link href={href} asChild><PressScale accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>{text}</PressScale></Link>;
+  return <PressScale accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, justifyContent: 'center' }}>{text}</PressScale>;
 }

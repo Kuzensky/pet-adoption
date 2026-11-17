@@ -1,14 +1,14 @@
 {
   "expo": {
     "name": "PawLink",
-    "slug": "kindred-pet-adoption",
+    "slug": "pawlink-pet-adoption",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.kindred.adoption"
+      "bundleIdentifier": "org.pawlink.adoption"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,7 +16,7 @@
         "foregroundImage": "./assets/icon.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "org.kindred.adoption"
+      "package": "org.pawlink.adoption"
     },
     "platforms": ["ios", "android"],
     "plugins": [
@@ -31,6 +31,6 @@
       ],
       "expo-web-browser"
     ],
-    "scheme": "kindred"
+    "scheme": "pawlink"
   }
 }

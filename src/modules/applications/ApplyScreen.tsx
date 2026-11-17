@@ -5,28 +5,39 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import Feather from '@expo/vector-icons/Feather';
+import Animated from 'react-native-reanimated';
 import { applicationSchema, type ApplicationInput } from '../pets/schemas';
 import { api, errorMessage } from '../pets/api';
 import { useAuth } from '../auth/provider';
-import {
-  Page,
-  TitleBlock,
-  Notice,
-  Card,
-  Eyebrow,
-  FormField,
-  Check,
-  Button,
-  Body,
-  Heading,
-  Empty,
-  Loading,
-  ErrorState,
-} from '../../components/ui';
-import { space } from '../../lib/theme';
 import { useToast } from '../../components/ToastProvider';
+import { NativeEmpty, NativePage, PillButton, Surface, TextAction } from '../../components/NativeUI';
+import { DisplayText, NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { DogMascot } from '../../components/DogMascot';
+import { Shimmer } from '../../components/fx';
+import { haptics, rise } from '../../components/motion';
+import { useTheme } from '../../lib/appearance';
+import { ApplyFormField, ApplyProgress, ConsentCheck, NoticeRow } from './components/ApplyControls';
+
+/** Eyebrow, heading and a check that lights up once the section's answers pass validation. */
+function SectionHead({ step, title, done }: { step: string; title: string; done: boolean }) {
+  const { c } = useTheme();
+  return <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+    <View style={{ flex: 1, gap: 4 }}>
+      <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>{step}</Text>
+      <Text accessibilityRole="header" style={typeScale.headline}>{title}</Text>
+    </View>
+    <View accessible accessibilityLabel={done ? 'Section ready' : 'Section not finished'}
+      style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: done ? c.accent : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: c.lineStrong,
+        boxShadow: done ? `0px 0px 12px ${c.glow}` : undefined }}>
+      {done && <Feather name="check" size={15} color={c.accentInk} />}
+    </View>
+  </View>;
+}
 
 export default function ApplyScreen() {
+  const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, loading } = useAuth();
   const { showToast } = useToast();
@@ -44,154 +55,134 @@ export default function ApplyScreen() {
       consent: false,
     },
   });
+  const values = form.watch();
+  // Each answer counts only once it would pass its own validation rule.
+  const ready = {
+    contact: applicationSchema.shape.contact.safeParse(values.contact).success,
+    home: applicationSchema.shape.home.safeParse(values.home).success,
+    experience: applicationSchema.shape.experience.safeParse(values.experience).success,
+    care_plan: applicationSchema.shape.care_plan.safeParse(values.care_plan).success,
+    consent: applicationSchema.shape.consent.safeParse(values.consent).success,
+  };
+  const readyCount = Object.values(ready).filter(Boolean).length;
   const mutation = useMutation({
     mutationFn: (data: ApplicationInput) => api.submitApplication(id, data, key.current, user!.id),
     onSuccess: (appId) => {
       setDone(appId);
       void queryClient.invalidateQueries();
-      if (Platform.OS !== 'web') showToast({ title: 'Application sent', message: 'Your shelter team will review it.', tone: 'success' });
+      if (Platform.OS !== 'web') {
+        haptics.success();
+        showToast({ title: 'Application sent', message: 'Your shelter team will review it.', tone: 'success' });
+      }
     },
     onError: (error) => {
       if (Platform.OS !== 'web') showToast({ title: 'Could not send application', message: errorMessage(error), tone: 'error' });
     },
   });
+
   if (loading || pet.isLoading)
-    return (
-      <Page>
-        <Loading />
-      </Page>
-    );
+    return <NativePage header>
+      <Shimmer style={{ height: 120, borderRadius: 24 }} />
+      <Shimmer style={{ height: 110, borderRadius: 28 }} />
+      <Shimmer style={{ height: 260, borderRadius: 28 }} />
+    </NativePage>;
   if (!user)
-    return (
-      <Page narrow>
-        <Empty
-          title="Let’s start with an introduction"
-          body="Sign in or create an adopter account to apply and follow your adoption journey."
-        >
-          <Button href={{ pathname: '/auth', params: { next: `/pets/${id}/apply` } }}>
-            Sign in to apply
-          </Button>
-        </Empty>
-      </Page>
-    );
-  if (done)
-    return (
-      <Page narrow>
-        <Empty
-          title="A new beginning starts here."
-          body="Your application is with our shelter team. Follow its progress and any next steps in your dashboard."
-        >
-          <Button href="/dashboard">View my applications</Button>
-        </Empty>
-      </Page>
-    );
-  if (pet.error)
-    return (
-      <Page>
-        <ErrorState error={pet.error} />
-      </Page>
-    );
-  if (!pet.data?.[0] || pet.data[0].availability !== 'in_care')
-    return (
-      <Page>
-        <Empty
-          title="Applications are currently closed"
-          body="This pet is no longer available for new applications."
-        >
-          <Button href="/pets">Browse pets</Button>
-        </Empty>
-      </Page>
-    );
-  return (
-    <Page narrow>
-      <TitleBlock
-        eyebrow="A CONVERSATION, NOT A COMPETITION"
-        title={`A home for ${pet.data[0].name}.`}
-        subtitle="Tell us about the life you’d share. There is no automated score; a person on our shelter team will review your application."
-      />
-      <Notice>
-        Your answers and contact details are visible only to you and authorized shelter staff.
-      </Notice>
-
-      <Card>
-        <Eyebrow>1 OF 3 · CONTACT</Eyebrow>
-        <Heading level={2}>How can we reach you?</Heading>
-        <FormField
-          control={form.control}
-          name="contact"
-          label="Contact email or phone"
-          autoCapitalize="none"
-          required
-        />
-      </Card>
-
-      <Card>
-        <Eyebrow>2 OF 3 · YOUR HOME</Eyebrow>
-        <Heading level={2}>About your home</Heading>
-        <FormField
-          control={form.control}
-          name="home"
-          label="Tell us about your home"
-          placeholder="Your living space, household members, and any other pets…"
-          multiline
-          required
-        />
-        <FormField
-          control={form.control}
-          name="experience"
-          label="What is your experience with pets?"
-          placeholder="First-time adopters are welcome. Tell us what you know and where you’d like support."
-          multiline
-          required
-        />
-        <FormField
-          control={form.control}
-          name="care_plan"
-          label="How would you care for your new companion?"
-          placeholder="Daily routine, time alone, exercise, and veterinary care…"
-          multiline
-          required
-        />
-      </Card>
-
-      <Card>
-        <Eyebrow>3 OF 3 · REVIEW AND CONSENT</Eyebrow>
-        <Heading level={2}>Your consent</Heading>
-        <Controller
-          control={form.control}
-          name="consent"
-          render={({ field }) => (
-            <Check
-              checked={field.value}
-              onChange={field.onChange}
-              label="I understand the shelter will review these answers and contact me about my application. I have read the privacy information."
-            />
-          )}
-        />
-        {!!form.formState.errors.consent && (
-          <Notice tone="error">{form.formState.errors.consent.message}</Notice>
-        )}
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button href="/privacy" variant="ghost" small icon="document-text-outline">
-            Read privacy information
-          </Button>
+    return <NativePage header>
+      <NativeEmpty title="Let’s start with an introduction"
+        body="Sign in or create an adopter account to apply and follow your adoption journey.">
+        <View style={{ marginTop: 8 }}>
+          <PillButton label="Sign in to apply" href={{ pathname: '/auth', params: { next: `/pets/${id}/apply` } }} />
         </View>
-      </Card>
+      </NativeEmpty>
+    </NativePage>;
+  if (done)
+    return <NativePage header contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+      <Animated.View entering={rise(0)} style={{ alignItems: 'center', gap: 16 }}>
+        <View style={{ width: 220, height: 200, alignItems: 'center', justifyContent: 'flex-end' }}>
+          <DogMascot size={170} />
+        </View>
+        <DisplayText accessibilityRole="header" style={[typeScale.title, { textAlign: 'center' }]}>
+          A new beginning starts here.
+        </DisplayText>
+        <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 22, textAlign: 'center' }}>
+          Your application is with our shelter team. Follow its progress and any next steps in your dashboard.
+        </Text>
+      </Animated.View>
+      <Animated.View entering={rise(1)} style={{ marginTop: 8 }}>
+        <PillButton label="View my applications" href="/dashboard" />
+      </Animated.View>
+    </NativePage>;
+  if (pet.error)
+    return <NativePage header>
+      <NativeEmpty title="Couldn’t load this pet" body={errorMessage(pet.error)}>
+        <TextAction label="Try again" onPress={() => void pet.refetch()} />
+      </NativeEmpty>
+    </NativePage>;
+  if (!pet.data?.[0] || pet.data[0].availability !== 'in_care')
+    return <NativePage header>
+      <NativeEmpty title="Applications are currently closed" body="This pet is no longer available for new applications.">
+        <View style={{ marginTop: 8 }}>
+          <PillButton label="Browse pets" href="/pets" />
+        </View>
+      </NativeEmpty>
+    </NativePage>;
 
-      <View style={{ gap: space.md }}>
-        {!!mutation.error && <Notice tone="error">{errorMessage(mutation.error)}</Notice>}
-        <Button
-          loading={mutation.isPending}
-          fullWidth
-          onPress={form.handleSubmit((data) => mutation.mutate(data))}
-        >
-          Submit application
-        </Button>
-        <Body style={{ fontSize: 12, lineHeight: 19 }}>
-          Submitting does not reserve a pet. A reservation begins after staff approval; adoption is
-          final only when handover is complete.
-        </Body>
-      </View>
-    </Page>
-  );
+  return <NativePage header contentContainerStyle={{ gap: 18 }}>
+    <Animated.View entering={rise(0)} style={{ gap: 8 }}>
+      <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 }}>A CONVERSATION, NOT A COMPETITION</Text>
+      <DisplayText accessibilityRole="header" style={typeScale.title}>{`A home for ${pet.data[0].name}.`}</DisplayText>
+      <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 22 }}>
+        Tell us about the life you’d share. There is no automated score; a person on our shelter team will review your application.
+      </Text>
+    </Animated.View>
+
+    <Animated.View entering={rise(1)}>
+      <ApplyProgress ready={readyCount} total={5} />
+    </Animated.View>
+
+    <Animated.View entering={rise(2)}>
+      <NoticeRow>Your answers and contact details are visible only to you and authorized shelter staff.</NoticeRow>
+    </Animated.View>
+
+    <Animated.View entering={rise(3)}>
+      <Surface style={{ gap: 16 }}>
+        <SectionHead step="1 OF 3 · CONTACT" title="How can we reach you?" done={ready.contact} />
+        <ApplyFormField control={form.control} name="contact" label="Contact email or phone" autoCapitalize="none" required />
+      </Surface>
+    </Animated.View>
+
+    <Animated.View entering={rise(4)}>
+      <Surface style={{ gap: 16 }}>
+        <SectionHead step="2 OF 3 · YOUR HOME" title="About your home" done={ready.home && ready.experience && ready.care_plan} />
+        <ApplyFormField control={form.control} name="home" label="Tell us about your home"
+          placeholder="Your living space, household members, and any other pets…" multiline required />
+        <ApplyFormField control={form.control} name="experience" label="What is your experience with pets?"
+          placeholder="First-time adopters are welcome. Tell us what you know and where you’d like support." multiline required />
+        <ApplyFormField control={form.control} name="care_plan" label="How would you care for your new companion?"
+          placeholder="Daily routine, time alone, exercise, and veterinary care…" multiline required />
+      </Surface>
+    </Animated.View>
+
+    <Animated.View entering={rise(5)}>
+      <Surface style={{ gap: 12 }}>
+        <SectionHead step="3 OF 3 · REVIEW AND CONSENT" title="Your consent" done={ready.consent} />
+        <Controller control={form.control} name="consent" render={({ field }) =>
+          <ConsentCheck checked={field.value} onChange={field.onChange}
+            label="I understand the shelter will review these answers and contact me about my application. I have read the privacy information." />} />
+        {!!form.formState.errors.consent && <NoticeRow tone="error">{form.formState.errors.consent.message}</NoticeRow>}
+        <View style={{ alignItems: 'flex-start' }}>
+          <PillButton compact tone="ghost" icon="file-text" label="Read privacy information" href="/privacy" />
+        </View>
+      </Surface>
+    </Animated.View>
+
+    <Animated.View entering={rise(6)} style={{ gap: 12 }}>
+      {!!mutation.error && <NoticeRow tone="error">{errorMessage(mutation.error)}</NoticeRow>}
+      <PillButton label={mutation.isPending ? 'Sending…' : 'Submit application'} disabled={mutation.isPending}
+        onPress={form.handleSubmit((data) => mutation.mutate(data), () => haptics.warn())} />
+      <Text style={{ color: c.ink2, fontSize: 12, lineHeight: 19 }}>
+        Submitting does not reserve a pet. A reservation begins after staff approval; adoption is final only when handover is complete.
+      </Text>
+    </Animated.View>
+  </NativePage>;
 }

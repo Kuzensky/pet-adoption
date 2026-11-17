@@ -28,6 +28,7 @@ import {
 import { Workspace } from '../../components/Workspace';
 import { dashboardGroups, workspaceLinks } from '../administration/navigation';
 import { colors, radius, space } from '../../lib/theme';
+import { useTheme } from '../../lib/appearance';
 
 const defaults: ListingInput = {
   name: '',
@@ -45,6 +46,7 @@ const defaults: ListingInput = {
 };
 
 export default function ListingEditorScreen() {
+  useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
   const { user, loading, signOut } = useAuth();

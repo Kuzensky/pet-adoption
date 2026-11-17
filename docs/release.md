@@ -16,7 +16,7 @@
 - Register and verify the initial shelter owner; grant administrator access with `npm run admin:bootstrap -- email`.
 - Set a real shelter contact address and name; verify public shelter identity and handover arrangements.
 - Configure Auth SMTP and a verified sender for notification email; run the notification setup script.
-- Add the final web origin to Auth redirect URLs. Native deep links use the `kindred` scheme in a development or release build.
+- Add the final web origin to Auth redirect URLs. Native deep links use the `pawlink` scheme in a development or release build.
 - Select backup/restore settings appropriate to the Supabase plan; include Storage backups.
 - Run signed iOS/Android builds on actual devices, including email callbacks, SecureStore, photo permissions, virtual keyboard and screen readers.
 

@@ -1,52 +1,223 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, useWindowDimensions, type ViewStyle } from 'react-native';
+import { accents, type AccentId } from './accents';
+import { mix, readableInk, withAlpha } from './color';
 
-// Contrast is a build constraint here: the e2e suite runs an axe scan that must
-// report zero violations. Ratios against their intended background are noted so
-// a token is never reused on a surface it was not checked against.
-export const colors = {
-  primary: Platform.OS === 'web' ? '#2563EB' : '#2E5FB6',
-  primaryHover: Platform.OS === 'web' ? '#1D4ED8' : '#204B98',
-  primarySoft: '#FFFFFF',
-  primaryBorder: '#2563EB',
-  highlight: Platform.OS === 'web' ? '#FFD60A' : '#FFD447',
-  highlightSoft: Platform.OS === 'web' ? '#FFD60A' : '#FFF2BC',
-  highlightBorder: '#111111',
-  highlightInk: '#111111',
-  success: '#2563EB',
-  successSoft: '#FFFFFF',
-  successBorder: '#2563EB',
-  successInk: '#1D4ED8',
-  danger: Platform.OS === 'web' ? '#111111' : '#B83232',
-  dangerSoft: '#FFFFFF',
-  dangerBorder: '#111111',
-  background: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceAlt: '#FFFFFF',
-  ink: '#111111',
-  muted: '#555555',
-  line: '#D4D4D4',
-  lineStrong: '#777777',
-  overlay: 'rgba(17,17,17,0.65)',
-  // Brand accents. Decorative and wordmark use only — the interactive system
-  // (buttons, links, focus) stays on `primary`.
-  accentPurple: '#1D4ED8',
-  accentPurpleSoft: '#FFFFFF',
-  accentPink: '#FFD60A',
-  accentPinkSoft: '#FFFFFF',
-  cream: '#FFFFFF',
-  creamDeep: '#FFFFFF',
-  charcoal: '#111111',
+// ─── Monochrome theme ──────────────────────────────────────────────────────
+// Neutrals carry the whole interface (black and white, like the references);
+// one customizable accent is reserved for glow, graphs and the active state.
+// Contrast ratios (WCAG 2.1) are noted so a token is never reused on a surface
+// it was not checked against.
+
+export type ThemeMode = 'dark' | 'light';
+export type ModePreference = ThemeMode | 'system';
+// Accent presets live in ./accents, where tests check their text contrast.
+export { accents, type AccentId } from './accents';
+export const accentOrder = Object.keys(accents) as AccentId[];
+
+export type Palette = {
+  mode: ThemeMode;
+  /** Screen canvas. */
+  bg: string;
+  /** Cards on the canvas. */
+  surface: string;
+  /** Chips, fields and wells inside cards. */
+  surface2: string;
+  /** Pressed or raised fill; dock and sheet backgrounds. */
+  surface3: string;
+  line: string;
+  lineStrong: string;
+  /** Primary text: 17:1 on bg in both modes. */
+  ink: string;
+  /** Secondary text: at least 5.7:1 on bg and surface. */
+  ink2: string;
+  /** Tertiary text, placeholders and decoration: at least 3:1. */
+  ink3: string;
+  /** Primary buttons are an inverted pill: white on dark, black on light. */
+  inverse: string;
+  onInverse: string;
+  accent: string;
+  /** Text and icons drawn on an accent fill. */
+  accentInk: string;
+  /** Accent tint mixed into the canvas, for selected wells. */
+  accentSoft: string;
+  /** Accent used as text on the canvas. */
+  accentText: string;
+  /** Glow colors for boxShadow and Skia blurs. */
+  glow: string;
+  glowSoft: string;
+  danger: string;
+  dangerSoft: string;
+  onDanger: string;
+  scrim: string;
+  /** boxShadow for raised cards: soft depth in light mode, a dark drop in dark mode. */
+  raised: string;
 };
 
+type Neutrals = Omit<Palette, 'mode' | 'accent' | 'accentInk' | 'accentSoft' | 'accentText' | 'glow' | 'glowSoft'>;
+const neutrals: Record<ThemeMode, Neutrals> = {
+  dark: {
+    bg: '#09090A',
+    surface: '#131315',
+    surface2: '#1B1B1E',
+    surface3: '#252529',
+    line: 'rgba(255,255,255,0.07)',
+    lineStrong: 'rgba(255,255,255,0.16)',
+    ink: '#F4F4F2',
+    ink2: '#A3A3A8', // 7.4:1 on surface
+    ink3: '#6B6B70', // 3.5:1 on surface
+    inverse: '#F4F4F2',
+    onInverse: '#09090A',
+    danger: '#FF6B5F',
+    dangerSoft: '#2A1412',
+    onDanger: '#09090A',
+    scrim: 'rgba(0,0,0,0.6)',
+    raised: '0px 12px 32px rgba(0,0,0,0.45)',
+  },
+  light: {
+    // A warm off-white canvas under white cards: airy, without a grey cast.
+    bg: '#F8F7F4',
+    surface: '#FFFFFF',
+    surface2: '#F3F2EE',
+    surface3: '#E9E7E1',
+    line: 'rgba(24,24,27,0.06)',
+    lineStrong: 'rgba(24,24,27,0.12)',
+    ink: '#18181B', // 17.7:1 on white, softer than pure black
+    ink2: '#5E5E66', // 6.0:1 on bg, 6.4:1 on white
+    ink3: '#8A8A92', // 3.4:1 on white
+    // Replaced by the accent in derivePalette, so light mode leads with color.
+    inverse: '#18181B',
+    onInverse: '#FFFFFF',
+    danger: '#B8322A', // 5.1:1 on dangerSoft, 6.1:1 on white; white on it 6.1:1
+    dangerSoft: '#FBE9E7',
+    onDanger: '#FFFFFF',
+    scrim: 'rgba(24,24,27,0.4)',
+    raised: '0px 8px 24px rgba(24,24,27,0.06), 0px 1px 2px rgba(24,24,27,0.04)',
+  },
+};
+
+// Color math (alpha, mixing, WCAG contrast, ink on an accent) lives in ./color.
+export { contrast, luminance, mix, readableInk, withAlpha } from './color';
+
+/** The full palette for a mode and accent. */
+export function derivePalette(mode: ThemeMode, accentId: AccentId): Palette {
+  const base = neutrals[mode];
+  const accent = accents[accentId][mode];
+  const dark = mode === 'dark';
+  return {
+    ...base,
+    mode,
+    accent,
+    accentInk: readableInk(accent),
+    accentSoft: mix(accent, base.bg, dark ? 0.16 : 0.14),
+    accentText: accentId === 'mono' ? base.ink : accent,
+    glow: withAlpha(accent, dark ? 0.55 : 0.32),
+    glowSoft: withAlpha(accent, dark ? 0.22 : 0.14),
+    // Light mode leads with the accent: primary buttons, selections and your own
+    // chat bubbles take its color. Dark mode keeps the bright inverted pill.
+    ...(dark ? {} : { inverse: accent, onInverse: readableInk(accent) }),
+  };
+}
+
+/**
+ * Legacy token names, kept for the shared web-era components (ui.tsx and the
+ * staff workspace). The object is updated in place whenever the theme changes,
+ * so read it at render time, never copy it into module-level constants.
+ */
+function legacyColors(p: Palette) {
+  return {
+    primary: p.inverse,
+    primaryHover: p.ink,
+    primarySoft: p.surface2,
+    primaryBorder: p.lineStrong,
+    onPrimary: p.onInverse,
+    highlight: p.accent,
+    highlightSoft: p.accentSoft,
+    highlightBorder: p.ink,
+    highlightInk: p.accentInk,
+    success: p.accent,
+    successSoft: p.accentSoft,
+    successBorder: p.accent,
+    successInk: p.accentText,
+    danger: p.danger,
+    dangerSoft: p.dangerSoft,
+    dangerBorder: p.danger,
+    background: p.bg,
+    surface: p.surface,
+    surfaceAlt: p.surface2,
+    ink: p.ink,
+    muted: p.ink2,
+    line: p.line,
+    lineStrong: p.ink3,
+    overlay: p.scrim,
+    accentPurple: p.accentText,
+    accentPurpleSoft: p.accentSoft,
+    accentPink: p.accent,
+    accentPinkSoft: p.accentSoft,
+    cream: p.surface,
+    creamDeep: p.accentSoft,
+    charcoal: p.inverse,
+  };
+}
+
+/** Legacy native names (NativeUI's old `nativeColors`), also updated in place. */
+function legacyNative(p: Palette) {
+  return {
+    canvas: p.bg,
+    fill: p.surface,
+    ink: p.ink,
+    blue: p.accent,
+    blueDeep: p.accentText,
+    yellow: p.accent,
+    red: p.danger,
+    softBlue: p.surface2,
+    softYellow: p.accentSoft,
+    softRed: p.dangerSoft,
+    secondary: p.ink2,
+    separator: p.line,
+  };
+}
+
+const initialPalette = derivePalette('light', 'coral');
+export const colors = legacyColors(initialPalette);
+export const nativeColors = legacyNative(initialPalette);
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
-export const radius = { sm: 10, md: 12, lg: 14, xl: 16, pill: 999 };
+export const radius = { sm: 12, md: 16, lg: 20, xl: 24, xxl: 28, pill: 999 };
 export const shadow = {
-  card: '0px 1px 2px rgba(15,23,42,0.06)',
-  raised: '0px 8px 24px rgba(15,23,42,0.10)',
+  card: '0px 1px 2px rgba(0,0,0,0.06)',
+  raised: initialPalette.raised,
 };
 export const bp = { sm: 600, md: 768, lg: 1024, xl: 1440 };
 export const motion = { fast: 150, base: 200 };
+
+let paletteVersion = 0;
+
+/** Points the legacy token objects at a new palette. Called by the appearance provider. */
+export function applyPalette(p: Palette) {
+  Object.assign(colors, legacyColors(p));
+  Object.assign(nativeColors, legacyNative(p));
+  shadow.raised = p.raised;
+  paletteVersion += 1;
+}
+
+/**
+ * Module-level styles that follow the theme: the factory reruns after each
+ * palette change, the first time a key is read.
+ */
+export function themedStyles<T extends object>(factory: () => T): T {
+  let version = -1;
+  let cache = factory();
+  return new Proxy({} as T, {
+    get(_target, key) {
+      if (version !== paletteVersion) {
+        cache = factory();
+        version = paletteVersion;
+      }
+      return cache[key as keyof T];
+    },
+  });
+}
 
 export type Layout = {
   width: number;
@@ -142,6 +313,6 @@ export function transition(properties: string, duration: number = motion.fast): 
 export const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia' });
 
 /** Display face for headings; must match the family registered in the root layout. */
-export const display = 'BricolageGrotesque_800ExtraBold';
+export const display = 'PlusJakartaSans_800ExtraBold';
 export const shelterName = process.env.EXPO_PUBLIC_SHELTER_NAME || 'PawLink Animal Shelter';
 export const contactEmail = process.env.EXPO_PUBLIC_CONTACT_EMAIL || 'hello@example.org';

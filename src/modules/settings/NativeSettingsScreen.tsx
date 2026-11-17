@@ -1,193 +1,205 @@
-import { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 import { Link, useRouter, type Href } from 'expo-router';
 import Constants from 'expo-constants';
+import Feather from '@expo/vector-icons/Feather';
+import Animated from 'react-native-reanimated';
 import { useAuth } from '../auth/provider';
+import { GlowField } from '../auth/AuthField';
 import { errorMessage } from '../pets/api';
 import { isDemo } from '../../lib/supabase';
-import { contactEmail, colors, shelterName, useLayout } from '../../lib/theme';
-import { NativePage, NativeSectionTitle, NativeTitle, nativeColors } from '../../components/NativeUI';
-import { Icon } from '../../components/ui';
-import { NativeText as Text } from '../../components/NativeTypography';
+import { contactEmail, radius } from '../../lib/theme';
+import { useTheme } from '../../lib/appearance';
+import { NativePage, PillButton, Toggle, type FeatherName } from '../../components/NativeUI';
+import { NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { DogMascot } from '../../components/DogMascot';
+import { PressScale, rise } from '../../components/motion';
 import { useToast } from '../../components/ToastProvider';
 import { useOnboarding } from '../onboarding/state';
 import { contributors, normalizeDisplayName } from './account';
+import { AppearanceSection } from './AppearanceSection';
+import { SegmentedControl } from './SegmentedControl';
 import type { Role } from '../pets/types';
 
-function SettingsRow({ href, icon, title, subtitle }: { href: Href; icon: React.ComponentProps<typeof Icon>['name']; title: string; subtitle?: string }) {
-  return <Link href={href} asChild><Pressable accessibilityRole="link" style={{ minHeight: 62, flexDirection: 'row',
-    alignItems: 'center', gap: 13, borderBottomWidth: 1, borderBottomColor: nativeColors.separator, paddingVertical: 10 }}>
-    <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-      backgroundColor: nativeColors.softBlue }}><Icon name={icon} size={20} color={colors.primaryHover} /></View>
-    <View style={{ flex: 1, gap: 3 }}>
-      <Text style={{ color: colors.ink, fontSize: 15, fontWeight: '700' }}>{title}</Text>
-      {!!subtitle && <Text style={{ color: nativeColors.secondary, fontSize: 12 }}>{subtitle}</Text>}
+const roles: Role[] = ['adopter', 'volunteer', 'staff', 'admin'];
+const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
+
+/** One settings row: icon in a round well, label, and a chevron or a trailing control. */
+function Row({ icon, label, href, onPress, trailing, danger }: {
+  icon: FeatherName; label: string; href?: Href; onPress?: () => void; trailing?: ReactNode; danger?: boolean;
+}) {
+  const { c } = useTheme();
+  const color = danger ? c.danger : c.ink;
+  const content = <>
+    <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: danger ? c.dangerSoft : c.surface2 }}>
+      <Feather name={icon} size={16} color={color} />
     </View>
-    <Icon name="chevron-forward" size={17} color={nativeColors.secondary} />
-  </Pressable></Link>;
+    <Text style={{ flex: 1, color, fontSize: 15, fontWeight: '500' }}>{label}</Text>
+    {trailing ?? <Feather name="chevron-right" size={18} color={c.ink3} />}
+  </>;
+  const style = { minHeight: 58, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, paddingHorizontal: 16 };
+  if (href) return <Link href={href} asChild><PressScale accessibilityRole="link" scaleTo={0.98} style={style}>{content}</PressScale></Link>;
+  if (onPress) return <PressScale accessibilityRole="button" scaleTo={0.98} onPress={onPress} style={style}>{content}</PressScale>;
+  return <View style={style}>{content}</View>;
+}
+
+function SectionLabel({ children }: { children: string }) {
+  const { c } = useTheme();
+  return <Text accessibilityRole="header" style={{ color: c.ink2, fontSize: 13, fontWeight: '700', paddingHorizontal: 4 }}>{children}</Text>;
+}
+
+/** A titled group of rows on one rounded surface, separated by hairlines. */
+function Group({ title, index, children }: { title: string; index: number; children: ReactNode }) {
+  const { c } = useTheme();
+  const rows = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return <Animated.View entering={rise(index)} style={{ gap: 8 }}>
+    <SectionLabel>{title}</SectionLabel>
+    <View style={{ backgroundColor: c.surface, borderRadius: radius.xxl, paddingVertical: 4,
+      ...(c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
+      {rows.map((row, i) => <Fragment key={i}>
+        {i > 0 && <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.lineStrong, marginLeft: 64, opacity: 0.6 }} />}
+        {row}
+      </Fragment>)}
+    </View>
+  </Animated.View>;
 }
 
 export default function NativeSettingsScreen() {
   const { user, signOut, updateName, projectRole, demoDataEnabled, setProjectRole, setDemoDataEnabled } = useAuth();
+  const { c, dark } = useTheme();
   const { reset } = useOnboarding();
-  const { reduceMotion } = useLayout();
   const router = useRouter();
+  const { showToast } = useToast();
   const [error, setError] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(user?.name || '');
-  const { showToast } = useToast();
-  const confirmSignOut = () => Alert.alert('Sign out of PawLink?', 'You can sign back in whenever you need to.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Sign out', style: 'destructive', onPress: () => void signOut()
-      .then(() => { showToast({ title: 'Signed out' }); router.replace({ pathname: '/auth', params: { next: '/' } }); })
-      .catch(e => setError(errorMessage(e))) },
-  ]);
+
+  const fail = (title: string, e: unknown) => {
+    const message = errorMessage(e);
+    setError(message);
+    showToast({ title, message, tone: 'error' });
+  };
   const saveName = async () => {
     try {
       const name = normalizeDisplayName(draftName);
       await updateName(name);
       setEditingName(false);
       setError('');
-      showToast({ title: 'Name updated', message: `Your name is now ${name}.` });
+      showToast({ title: 'Name updated' });
     } catch (e) {
-      const message = errorMessage(e);
-      setError(message);
-      showToast({ title: 'Could not update name', message, tone: 'error' });
+      fail('Couldn’t update name', e);
     }
   };
+  const confirmLogOut = () => Alert.alert('Log out of PawLink?', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Log out', style: 'destructive', onPress: () => void signOut()
+      .then(() => { showToast({ title: 'Logged out' }); router.replace({ pathname: '/auth', params: { next: '/' } }); })
+      .catch(e => fail('Couldn’t log out', e)) },
+  ]);
   const eraseDeviceData = () => Alert.alert(
-    'Erase all PawLink data on this device?',
-    'This resets onboarding and removes your saved session from this device. Applications and reports already sent to the shelter stay in its records.',
+    'Erase PawLink data on this device?',
+    'This logs you out and resets onboarding here. Applications and reports you already sent stay with the shelter.',
     [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Erase all data', style: 'destructive', onPress: () => void (async () => {
+      { text: 'Erase data', style: 'destructive', onPress: () => void (async () => {
         try {
           await signOut();
           await reset();
-          showToast({ title: 'Device data erased', message: 'PawLink has been reset on this device.' });
+          showToast({ title: 'Device data erased' });
           router.replace('/intro');
         } catch (e) {
-          const message = errorMessage(e);
-          setError(message);
-          showToast({ title: 'Could not erase data', message, tone: 'error' });
+          fail('Couldn’t erase data', e);
         }
       })() },
     ],
   );
-  return <NativePage>
-    <NativeTitle title="Settings" subtitle="Your account, updates, and help." />
-    <View style={{ gap: 8 }}>
-      <NativeSectionTitle title="Account" />
-      <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: nativeColors.separator }}>
-      {user ? <>
-        <View style={{ paddingVertical: 12, gap: 5 }}>
-          <Text style={{ color: colors.ink, fontSize: 17, fontWeight: '800' }}>{user.name}</Text>
-          <Text style={{ color: nativeColors.secondary, fontSize: 13 }}>{user.email}</Text>
-          <Text style={{ color: colors.primaryHover, fontSize: 12, fontWeight: '700', textTransform: 'capitalize' }}>
-            {user.roles.join(' · ')}
-          </Text>
-        </View>
-        {editingName ? <View style={{ gap: 10, paddingBottom: 12 }}>
-          <TextInput accessibilityLabel="Name" autoCapitalize="words" autoCorrect maxLength={100}
-            onChangeText={setDraftName} value={draftName}
-            style={{ minHeight: 50, borderWidth: 1, borderColor: nativeColors.separator, borderRadius: 12,
-              paddingHorizontal: 14, color: colors.ink, fontSize: 16 }} />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable accessibilityRole="button" onPress={() => setEditingName(false)}
-              style={{ flex: 1, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-                borderWidth: 1, borderColor: nativeColors.separator }}>
-              <Text style={{ color: colors.ink, fontWeight: '700' }}>Cancel</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => void saveName()}
-              style={{ flex: 1, minHeight: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-                backgroundColor: nativeColors.blue }}>
-              <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Save</Text>
-            </Pressable>
+  const contact = () => void Linking.openURL(`mailto:${contactEmail}`).catch(() =>
+    Alert.alert('Mail is unavailable', `Email us at ${contactEmail}.`));
+  const deviceSettings = () => void Linking.openSettings().catch(() =>
+    Alert.alert('Couldn’t open Settings', 'Open Settings on your phone to manage PawLink.'));
+  const toggleDemo = (enabled: boolean) => void setDemoDataEnabled(enabled).then(() =>
+    showToast({ title: enabled ? 'Sample data on' : 'Live data' }));
+
+  let order = 0;
+  const next = () => order++;
+
+  return <NativePage header contentContainerStyle={{ gap: 22 }}>
+    <Animated.View entering={rise(next())}>
+      <Link href={user ? '/profile' : '/auth'} asChild><PressScale accessibilityRole="link" scaleTo={0.98}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.xxl,
+          backgroundColor: c.surface, overflow: 'hidden',
+          ...(dark ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
+        <View style={{ borderRadius: 29, boxShadow: `0px 0px 22px ${c.glowSoft}` }}>
+          <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: c.accent,
+            alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+            <DogMascot size={54} />
           </View>
-        </View> : <Pressable accessibilityRole="button" onPress={() => { setDraftName(user.name); setEditingName(true); }}
-          style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12,
-            borderBottomWidth: 1, borderBottomColor: nativeColors.separator }}>
-          <Icon name="pencil-outline" size={20} color={nativeColors.blue} />
-          <Text style={{ color: colors.ink, fontSize: 15, fontWeight: '700' }}>Change name</Text>
-        </Pressable>}
-        <SettingsRow href="/dashboard" icon="grid-outline" title="Shelter workspace" subtitle="Applications, reports, and approved tools" />
-        {!isDemo && <SettingsRow href={{ pathname: '/auth', params: { mode: 'reset' } }} icon="key-outline" title="Reset password" />}
-        {!!error && <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text>}
-      </> : <SettingsRow href="/auth" icon="person-circle-outline" title="Sign in" subtitle="Follow applications and private updates" />}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text numberOfLines={1} style={typeScale.headline}>{user?.name || 'Sign in'}</Text>
+          <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{user?.email || 'Track applications and updates'}</Text>
+        </View>
+        <Feather name="chevron-right" size={18} color={c.ink3} />
+      </PressScale></Link>
+    </Animated.View>
+
+    {editingName && <Animated.View entering={rise(0)} style={{ gap: 12, padding: 16, borderRadius: radius.xxl, backgroundColor: c.surface,
+      ...(dark ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
+      <GlowField icon="user" accessibilityLabel="Name" autoCapitalize="words" autoCorrect maxLength={100} autoFocus
+        onChangeText={setDraftName} value={draftName} onSubmitEditing={() => void saveName()} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}><PillButton tone="secondary" label="Cancel" onPress={() => setEditingName(false)} /></View>
+        <View style={{ flex: 1 }}><PillButton tone="primary" label="Save" onPress={() => void saveName()} /></View>
       </View>
-    </View>
-    {user && <View style={{ gap: 10 }}>
-      <NativeSectionTitle title="Project demo" />
-      <Text style={{ color: nativeColors.secondary, fontSize: 13, lineHeight: 19 }}>
-        Preview each workspace without changing your real Supabase permissions. Demo data stays only on this device.
+    </Animated.View>}
+    {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 13 }}>{error}</Text>}
+
+    <Animated.View entering={rise(next())} style={{ gap: 8 }}>
+      <SectionLabel>Appearance</SectionLabel>
+      <AppearanceSection />
+    </Animated.View>
+
+    {user && <Group title="Account" index={next()}>
+      <Row icon="edit-2" label="Edit name" onPress={() => { setDraftName(user.name); setEditingName(true); }} />
+      <Row icon="grid" label="Shelter workspace" href="/dashboard" />
+      {!isDemo && <Row icon="key" label="Reset password" href={{ pathname: '/auth', params: { mode: 'reset' } }} />}
+    </Group>}
+
+    <Group title="General" index={next()}>
+      <Row icon="bell" label="Notifications" href="/activity" />
+      <Row icon="database" label="Sample data" trailing={<Toggle accessibilityLabel="Sample data"
+        value={demoDataEnabled} onValueChange={toggleDemo} />} />
+      <Row icon="smartphone" label={Platform.OS === 'ios' ? 'iPhone settings' : 'Phone settings'} onPress={deviceSettings} />
+    </Group>
+
+    {user && <Animated.View entering={rise(next())} style={{ gap: 8 }}>
+      <SectionLabel>View as</SectionLabel>
+      <SegmentedControl accessibilityLabel="Demo role" value={projectRole}
+        options={roles.map(role => ({ value: role, label: capitalize(role) }))}
+        onChange={role => void setProjectRole(role).then(() => showToast({ title: `${capitalize(role)} view` }))} />
+    </Animated.View>}
+
+    <Group title="Help" index={next()}>
+      <Row icon="help-circle" label="How it works" href="/about" />
+      <Row icon="heart" label="Volunteer" href="/volunteer" />
+      <Row icon="lock" label="Privacy" href="/privacy" />
+      <Row icon="mail" label="Contact the shelter" onPress={contact} />
+    </Group>
+
+    <Group title="Data" index={next()}>
+      <Row icon="trash-2" label="Erase data on this device" onPress={eraseDeviceData} danger />
+    </Group>
+
+    <Animated.View entering={rise(next())}>
+      <Text style={{ color: c.ink3, fontSize: 12, textAlign: 'center', lineHeight: 18 }}>
+        PawLink {Constants.expoConfig?.version || '1.0.0'}
+        {' · '}{contributors.join(' · ')}
       </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-        {(['adopter', 'volunteer', 'staff', 'admin'] as Role[]).map(role => <Pressable key={role}
-          accessibilityRole="button" accessibilityState={{ selected: projectRole === role }}
-          onPress={() => void setProjectRole(role).then(() => showToast({ title: `${role[0].toUpperCase()}${role.slice(1)} view active` }))}
-          style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center',
-            backgroundColor: projectRole === role ? nativeColors.blue : '#FFFFFF', borderWidth: 1,
-            borderColor: projectRole === role ? nativeColors.blue : nativeColors.separator }}>
-          <Text style={{ color: projectRole === role ? '#FFFFFF' : colors.ink, fontSize: 13,
-            fontWeight: '800', textTransform: 'capitalize' }}>{role}</Text>
-        </Pressable>)}
-      </View>
-      <Pressable accessibilityRole="button" onPress={() => void setDemoDataEnabled(!demoDataEnabled).then(() =>
-        showToast({ title: demoDataEnabled ? 'Live data restored' : 'Demo data loaded' }))}
-        style={{ minHeight: 52, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
-          backgroundColor: demoDataEnabled ? nativeColors.softYellow : nativeColors.softBlue }}>
-        <Text style={{ color: demoDataEnabled ? '#5E531A' : nativeColors.blue, fontWeight: '800' }}>
-          {demoDataEnabled ? 'Use live data' : 'Load demo data'}
-        </Text>
-      </Pressable>
-      <Text style={{ color: nativeColors.secondary, fontSize: 12, lineHeight: 18 }}>
-        {demoDataEnabled ? 'The 11 sample pet profiles and local demo actions are active.' : 'Live Supabase records are active.'}
-      </Text>
-    </View>}
-    <View style={{ gap: 8 }}>
-      <NativeSectionTitle title="Help and information" />
-      <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: nativeColors.separator }}>
-      <SettingsRow href="/activity" icon="notifications-outline" title="Activity" subtitle="Applications, reports, and updates" />
-      <SettingsRow href="/about" icon="help-circle-outline" title="How it works" />
-      <SettingsRow href="/volunteer" icon="hand-left-outline" title="Volunteering" />
-      <SettingsRow href="/privacy" icon="lock-closed-outline" title="Privacy" />
-      <SettingsRow href={`mailto:${contactEmail}`} icon="mail-outline" title="Contact the shelter" />
-      </View>
-    </View>
-    {Platform.OS === 'ios' && <View style={{ gap: 8 }}>
-      <NativeSectionTitle title="Device" />
-      <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings().catch(() =>
-        Alert.alert('Could not open Settings', 'Open Settings on your iPhone to manage PawLink permissions.'))}
-        style={{ minHeight: 58, borderTopWidth: 1, borderBottomWidth: 1, borderColor: nativeColors.separator,
-          flexDirection: 'row', alignItems: 'center', gap: 13 }}>
-        <Icon name="options-outline" size={21} color={nativeColors.blue} />
-        <Text style={{ flex: 1, color: colors.ink, fontSize: 15, fontWeight: '700' }}>Open iPhone settings</Text>
-        <Icon name="chevron-forward" size={17} color={nativeColors.secondary} />
-      </Pressable>
-    </View>}
-    <View style={{ gap: 7, paddingTop: 4 }}>
-      <NativeSectionTitle title="About PawLink" />
-      <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '700' }}>{shelterName} · Version {Constants.expoConfig?.version || '1.0.0'}</Text>
-      <Text style={{ color: nativeColors.secondary, fontSize: 12, fontWeight: '700' }}>Contributors</Text>
-      {contributors.map(name => <Text key={name} style={{ color: nativeColors.secondary, fontSize: 13 }}>{name}</Text>)}
-      <Text style={{ color: nativeColors.secondary, fontSize: 12 }}>Text size and screen reader settings follow your device.</Text>
-      <Text style={{ color: nativeColors.secondary, fontSize: 12 }}>Reduced motion: {reduceMotion ? 'on' : 'device setting'}</Text>
-    </View>
-    <View style={{ gap: 10 }}>
-      <NativeSectionTitle title="Data and session" />
-      {user && <Pressable accessibilityRole="button" onPress={confirmSignOut}
-        style={{ minHeight: 52, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
-          backgroundColor: nativeColors.softBlue }}>
-        <Text style={{ color: nativeColors.blue, fontWeight: '800' }}>Log out</Text>
-      </Pressable>}
-      <Pressable accessibilityRole="button" onPress={eraseDeviceData}
-        style={{ minHeight: 52, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
-          backgroundColor: '#FCECEC' }}>
-        <Text style={{ color: colors.danger, fontWeight: '800' }}>Erase all data</Text>
-      </Pressable>
-      <Text style={{ color: nativeColors.secondary, fontSize: 12, lineHeight: 18 }}>
-        Erasing device data resets PawLink here. Shelter records you already submitted remain with the shelter.
-      </Text>
-    </View>
+    </Animated.View>
+
+    {user && <Animated.View entering={rise(next())}>
+      <PillButton tone="primary" icon="log-out" label="Log out" onPress={confirmLogOut} />
+    </Animated.View>}
   </NativePage>;
 }

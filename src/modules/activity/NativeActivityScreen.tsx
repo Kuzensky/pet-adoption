@@ -1,33 +1,148 @@
-import { ActivityIndicator, Pressable, View } from 'react-native';
-import { Link, type Href } from 'expo-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Link, type Href } from 'expo-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Feather from '@expo/vector-icons/Feather';
+import Animated, { FadeOut, useAnimatedStyle } from 'react-native-reanimated';
 import { useActivity } from './useActivity';
 import { api, errorMessage } from '../pets/api';
-import { NativeEmpty, NativePage, NativeSectionTitle, NativeTitle, NativeTopBar, nativeColors } from '../../components/NativeUI';
-import { NativeText as Text } from '../../components/NativeTypography';
-import { Icon } from '../../components/ui';
-import { colors } from '../../lib/theme';
+import type { Application, ApplicationStatus, History, Notification, Rescue } from '../pets/types';
+import { NativeEmpty, NativePage, NativeSectionTitle, NativeTitle, PillButton, StatusPill, Surface, TextAction, Tile,
+  type Tone } from '../../components/NativeUI';
+import { NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { PressScale, reflow, rise, usePulse } from '../../components/motion';
+import { SegmentedBar, Shimmer, StatNumber, StepTrack } from '../../components/fx';
 import { useToast } from '../../components/ToastProvider';
+import { useTheme } from '../../lib/appearance';
+import type { Palette } from '../../lib/theme';
 
-function ActivityRow({ icon, title, detail, status, href }: {
-  icon: React.ComponentProps<typeof Icon>['name']; title: string; detail: string; status?: string; href: Href;
+/** Card edge: a hairline on dark canvases, a soft drop on light ones. */
+const chrome = (c: Palette): ViewStyle => c.mode === 'dark'
+  ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line }
+  : { boxShadow: c.raised };
+
+const statusLabel = (status: string) => {
+  const text = status.replaceAll('_', ' ');
+  return text[0].toUpperCase() + text.slice(1);
+};
+
+// ─── Application pipeline ────────────────────────────────────────────────
+const applicationSteps = ['Sent', 'Review', 'Interview', 'Approved', 'Home'];
+const applicationStep: Partial<Record<ApplicationStatus, number>> = {
+  submitted: 0,
+  under_review: 1,
+  interview: 2,
+  approved: 3,
+  placement_completed: applicationSteps.length,
+};
+const endedStatuses: ApplicationStatus[] = ['rejected', 'withdrawn', 'placement_failed'];
+
+/**
+ * Where an ended application stopped. The status history says which state it
+ * left; without it, the interview date is the best evidence of how far it got.
+ */
+function stepReached(app: Application, history?: History[]) {
+  let previous: string | null | undefined;
+  for (const entry of history ?? []) if (entry.new_state === app.status) previous = entry.previous_state;
+  const fromHistory = previous ? applicationStep[previous as ApplicationStatus] : undefined;
+  if (fromHistory !== undefined) return Math.min(fromHistory, applicationSteps.length - 1);
+  if (app.status === 'placement_failed') return applicationSteps.length - 1;
+  if (app.interview_at) return 2;
+  return app.status === 'rejected' ? 1 : 0;
+}
+
+// ─── Report pipeline ─────────────────────────────────────────────────────
+const reportStep: Record<string, number> = { submitted: 0, triaged: 1, assigned: 2, in_progress: 3, resolved: 5, closed: 5 };
+const reportSteps = (status: string) => ['Sent', 'Triaged', 'Assigned', 'Helping', status === 'closed' ? 'Closed' : 'Resolved'];
+
+const progressLabel = (label: string, current: number, total: number) =>
+  current >= total ? `${label}, complete` : `${label}, step ${current + 1} of ${total}`;
+
+/** A tracked item (application or report) that opens its dashboard view. */
+function PipelineCard({ title, detail, status, tone, steps, current, danger, href, index }: {
+  title: string; detail: string; status: string; tone: Tone; steps: string[]; current: number; danger: boolean;
+  href: Href; index: number;
 }) {
-  return <Link href={href} asChild><Pressable accessibilityRole="link"
-    style={{ minHeight: 72, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: nativeColors.separator,
-      flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-    <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: nativeColors.softBlue,
-      alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color={colors.primaryHover} /></View>
-    <View style={{ flex: 1, gap: 3 }}>
-      <Text numberOfLines={1} style={{ color: colors.ink, fontSize: 15, fontWeight: '800' }}>{title}</Text>
-      <Text numberOfLines={1} style={{ color: nativeColors.secondary, fontSize: 12 }}>{detail}</Text>
+  const { c } = useTheme();
+  const label = statusLabel(status);
+  return <Animated.View entering={rise(index, { delay: 120 })} layout={reflow}>
+    <Link href={href} asChild>
+      <PressScale accessibilityRole="link" accessibilityLabel={`${title}, ${progressLabel(label, current, steps.length)}`}
+        scaleTo={0.98} style={[{ padding: 16, paddingBottom: 18, gap: 16, borderRadius: 28, backgroundColor: c.surface }, chrome(c)]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
+            <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{detail}</Text>
+          </View>
+          <StatusPill label={label} tone={tone} />
+        </View>
+        <StepTrack steps={steps} current={current} tone={danger ? 'danger' : 'accent'}
+          accessibilityLabel={progressLabel(label, current, steps.length)} />
+      </PressScale>
+    </Link>
+  </Animated.View>;
+}
+
+function ApplicationCard({ item, index }: { item: Application; index: number }) {
+  const ended = endedStatuses.includes(item.status);
+  // Only ended applications need their history, to show where they stopped.
+  const history = useQuery({
+    queryKey: ['history', 'application', item.id],
+    queryFn: () => api.history('application', item.id),
+    enabled: ended,
+  });
+  const current = ended ? stepReached(item, history.data) : applicationStep[item.status] ?? 0;
+  const done = item.status === 'placement_completed';
+  return <PipelineCard index={index} title={item.pet_name || 'Application'} detail={new Date(item.created_at).toLocaleDateString()}
+    status={item.status} tone={ended ? 'danger' : done ? 'accent' : 'accentSoft'} steps={applicationSteps} current={current}
+    danger={ended} href={{ pathname: '/dashboard', params: { view: 'applications' } }} />;
+}
+
+function ReportCard({ item, index }: { item: Rescue; index: number }) {
+  const current = reportStep[item.status] ?? 0;
+  const steps = reportSteps(item.status);
+  return <PipelineCard index={index} title="Animal report" detail={new Date(item.created_at).toLocaleDateString()}
+    status={item.status} tone={current >= steps.length ? 'accent' : 'accentSoft'} steps={steps} current={current} danger={false}
+    href={{ pathname: '/dashboard', params: { view: 'reports' } }} />;
+}
+
+/** Accent dot with a breathing halo; marks an unread update. */
+function UnreadDot() {
+  const { c } = useTheme();
+  const pulse = usePulse(true, 1500);
+  const halo = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - pulse.value), transform: [{ scale: 1 + pulse.value * 1.4 }] }));
+  return <View accessible accessibilityLabel="Unread" style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
+    <Animated.View style={[{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: c.accent }, halo]} />
+    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.accent, boxShadow: `0px 0px 10px ${c.glow}` }} />
+  </View>;
+}
+
+function UpdateCard({ item, index, onRead }: { item: Notification; index: number; onRead: (id: string) => void }) {
+  const { c } = useTheme();
+  const unread = !item.read_at;
+  return <Animated.View entering={rise(index, { delay: 160 })} layout={reflow}
+    style={[{ padding: 18, gap: 6, borderRadius: 28, backgroundColor: unread ? c.surface : c.surface2 }, unread ? chrome(c) : null]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {unread && <UnreadDot />}
+      <Text style={{ flex: 1, fontWeight: '700', fontSize: 15 }}>{item.title}</Text>
     </View>
-    {!!status && <Text style={{ color: colors.primaryHover, fontSize: 11, fontWeight: '800', textTransform: 'capitalize' }}>{status.replaceAll('_', ' ')}</Text>}
-    <Icon name="chevron-forward" size={16} color={nativeColors.secondary} />
-  </Pressable></Link>;
+    <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20 }}>{item.body}</Text>
+    {unread && <Animated.View exiting={FadeOut.duration(180)}>
+      <TextAction label="Mark as read" onPress={() => onRead(item.id)} />
+    </Animated.View>}
+  </Animated.View>;
+}
+
+/** Placeholder blocks in the shape of the loaded screen. */
+function LoadingBlocks() {
+  return <View style={{ gap: 12 }}>
+    <Shimmer style={{ height: 168, borderRadius: 28 }} />
+    {[0, 1, 2].map(i => <Shimmer key={i} style={{ height: 112, borderRadius: 28 }} />)}
+  </View>;
 }
 
 export default function NativeActivityScreen() {
+  const { c } = useTheme();
   const activity = useActivity();
   const cache = useQueryClient();
   const [error, setError] = useState('');
@@ -36,80 +151,80 @@ export default function NativeActivityScreen() {
   const loading = applications.isLoading || rescues.isLoading || notifications.isLoading;
   const failure = applications.error || rescues.error || notifications.error;
   const unread = myNotifications.filter(item => !item.read_at);
+  const read = myNotifications.length - unread.length;
+  const markRead = (id: string) => void api.command('mark_notification_read', { p_id: id })
+    .then(() => cache.invalidateQueries({ queryKey: ['notifications'] }))
+    .then(() => showToast({ title: 'Marked as read', tone: 'success' }))
+    .catch(e => { setError(errorMessage(e)); showToast({ title: 'Couldn’t update', message: errorMessage(e), tone: 'error' }); });
+  const stats = [
+    { value: myApplications.length, label: 'Applications' },
+    { value: myReports.length, label: 'Reports' },
+    { value: unread.length, label: 'Unread' },
+  ];
+  const total = myNotifications.length;
 
-  return <NativePage>
-    <NativeTopBar />
-    <NativeTitle eyebrow="YOUR PAWLINK" title="Activity" subtitle="Follow your adoption journey and shelter updates." />
-    {!user ? <NativeEmpty icon="heart-outline" title="Your journey starts here"
-      body="Sign in to see your applications, private reports, and messages from the shelter.">
-      <Link href={{ pathname: '/auth', params: { next: '/activity' } }} asChild><Pressable accessibilityRole="link"
-        style={{ marginTop: 8, minHeight: 48, borderRadius: 15, backgroundColor: colors.primary,
-          paddingHorizontal: 22, justifyContent: 'center' }}>
-        <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Sign in</Text>
-      </Pressable></Link>
-    </NativeEmpty> : failure ? <NativeEmpty icon="cloud-offline-outline" title="Activity is unavailable"
-      body={errorMessage(failure)}>
-      <Pressable accessibilityRole="button" onPress={() => {
+  return <NativePage safeTop>
+    <Animated.View entering={rise(0)}><NativeTitle title="Activity" /></Animated.View>
+    {!user ? <Animated.View entering={rise(1)}>
+      <Surface style={{ alignItems: 'center', paddingVertical: 36, gap: 12, overflow: 'hidden' }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentSoft, alignItems: 'center',
+          justifyContent: 'center' }}>
+          <Feather name="activity" size={26} color={c.accentText} />
+        </View>
+        <Text accessibilityRole="header" style={[typeScale.headline, { textAlign: 'center' }]}>
+          Sign in to see your activity
+        </Text>
+        <View style={{ alignSelf: 'stretch', marginTop: 4 }}>
+          <PillButton tone="primary" label="Sign in" href={{ pathname: '/auth', params: { next: '/activity' } }} />
+        </View>
+      </Surface>
+    </Animated.View> : failure ? <NativeEmpty title="Couldn’t load activity" body={errorMessage(failure)}>
+      <TextAction label="Try again" onPress={() => {
         void applications.refetch(); void rescues.refetch(); void notifications.refetch();
-      }}><Text style={{ color: colors.primaryHover, fontWeight: '800' }}>Try again</Text></Pressable>
-    </NativeEmpty> : loading ? <ActivityIndicator color={colors.primary} style={{ marginTop: 44 }} /> : <>
-      <View style={{ flexDirection: 'row', borderRadius: 20, backgroundColor: '#FFFFFF',
-        paddingVertical: 18, borderWidth: 1, borderColor: nativeColors.separator }}>
-        {[
-          { value: myApplications.length, label: 'Applications' },
-          { value: myReports.length, label: 'Reports' },
-          { value: unread.length, label: 'Unread' },
-        ].map((item, index) => <View key={item.label} style={{ flex: 1, alignItems: 'center', gap: 3,
-          borderLeftWidth: index ? 1 : 0, borderLeftColor: nativeColors.separator }}>
-          <Text style={{ color: colors.ink, fontSize: 23, fontWeight: '900' }}>{item.value}</Text>
-          <Text style={{ color: nativeColors.secondary, fontSize: 11, fontWeight: '600' }}>{item.label}</Text>
-        </View>)}
-      </View>
-      {!!error && <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text>}
-      <View style={{ gap: 5 }}>
-        <NativeSectionTitle title="Applications" />
-        {myApplications.length ? myApplications.map(item => <ActivityRow key={item.id} icon="document-text-outline"
-          title={item.pet_name || 'Adoption application'} detail={new Date(item.created_at).toLocaleDateString()}
-          status={item.status} href={{ pathname: '/dashboard', params: { view: 'applications' } }} />) :
-          <NativeEmpty icon="paw-outline" title="No applications yet"
-            body="When you find a pet that feels right, you can start a conversation with our team.">
-            <Link href="/pets" style={{ color: colors.primaryHover, fontWeight: '800' }}>Find a pet</Link>
-          </NativeEmpty>}
-      </View>
-      <View style={{ gap: 5 }}>
-        <NativeSectionTitle title="Private reports" />
-        {myReports.length ? myReports.map(item => <ActivityRow key={item.id} icon="alert-circle-outline"
-          title="Animal report" detail={new Date(item.created_at).toLocaleDateString()}
-          status={item.status} href={{ pathname: '/dashboard', params: { view: 'reports' } }} />) :
-          <NativeEmpty icon="alert-circle-outline" title="No reports yet" body="Reports you send to the shelter will appear here.">
-            <Link href="/report" style={{ color: colors.primaryHover, fontWeight: '800' }}>Report an animal</Link>
-          </NativeEmpty>}
-      </View>
-      <View style={{ gap: 5 }}>
-        <NativeSectionTitle title="Updates" />
-        {myNotifications.length ? myNotifications.map(item => <View key={item.id}
-          style={{ paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: nativeColors.separator, gap: 5 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {!item.read_at && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary }} />}
-            <Text style={{ color: colors.ink, fontWeight: '800', fontSize: 15, flex: 1 }}>{item.title}</Text>
+      }} />
+    </NativeEmpty> : loading ? <LoadingBlocks /> : <>
+      <Animated.View entering={rise(1)}>
+        <Surface style={{ gap: 18, overflow: 'hidden', paddingVertical: 20 }}>
+          <Text style={{ color: c.ink2, fontSize: 13, fontWeight: '600' }}>Overview</Text>
+          <View style={{ flexDirection: 'row' }}>
+            {stats.map((stat, i) => <View key={stat.label} accessible accessibilityLabel={`${stat.value} ${stat.label}`}
+              style={{ flex: 1, gap: 2, paddingLeft: i ? 14 : 0, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: c.line }}>
+              <StatNumber value={stat.value} size={26} glow={stat.label === 'Unread' && stat.value > 0} delay={120 + i * 90} />
+              <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '600' }}>{stat.label}</Text>
+            </View>)}
           </View>
-          <Text style={{ color: nativeColors.secondary, fontSize: 13, lineHeight: 19 }}>{item.body}</Text>
-          {!item.read_at && <Pressable accessibilityRole="button" onPress={() => void api.command('mark_notification_read', { p_id: item.id })
-            .then(() => cache.invalidateQueries({ queryKey: ['notifications'] }))
-            .then(() => showToast({ title: 'Marked as read', tone: 'success' }))
-            .catch(e => { setError(errorMessage(e)); showToast({ title: 'Could not update', message: errorMessage(e), tone: 'error' }); })}
-            style={{ alignSelf: 'flex-start', minHeight: 38, justifyContent: 'center' }}>
-            <Text style={{ color: colors.primaryHover, fontWeight: '800', fontSize: 12 }}>Mark as read</Text>
-          </Pressable>}
-        </View>) : <NativeEmpty icon="notifications-outline" title="All caught up" body="New shelter updates will appear here." />}
+          {total > 0 && <View style={{ gap: 8 }}>
+            <View accessible accessibilityLabel={`${read} of ${total} updates read`}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '600' }}>Updates read</Text>
+              <StatNumber value={read} suffix={`/${total}`} size={14} delay={300} />
+            </View>
+            <SegmentedBar value={read / total} segments={total <= 12 ? total : 24} height={16} delay={300}
+              accessibilityLabel={`${read} of ${total} updates read`} />
+          </View>}
+        </Surface>
+      </Animated.View>
+      {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 13 }}>{error}</Text>}
+
+      <View style={{ gap: 10 }}>
+        <NativeSectionTitle title="Applications" />
+        {myApplications.length ? myApplications.map((item, i) => <ApplicationCard key={item.id} item={item} index={i} />) :
+          <NativeEmpty title="No applications yet" icon="file-text"><TextAction label="Browse pets" href="/pets" /></NativeEmpty>}
       </View>
-      {user.roles.some(role => role !== 'adopter') && <Link href="/dashboard" asChild><Pressable accessibilityRole="link"
-        style={{ borderRadius: 18, backgroundColor: nativeColors.softBlue, padding: 17,
-          flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Icon name="grid-outline" size={22} color={colors.primaryHover} />
-        <Text style={{ color: colors.ink, fontWeight: '800', flex: 1 }}>Open your shelter workspace</Text>
-        <Icon name="chevron-forward" size={17} color={nativeColors.secondary} />
-      </Pressable></Link>}
+
+      <View style={{ gap: 10 }}>
+        <NativeSectionTitle title="Reports" />
+        {myReports.length ? myReports.map((item, i) => <ReportCard key={item.id} item={item} index={i} />) :
+          <NativeEmpty title="No reports yet" icon="alert-triangle"><TextAction label="Report an animal" href="/report" /></NativeEmpty>}
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <NativeSectionTitle title="Updates" />
+        {myNotifications.length ? myNotifications.map((item, i) => <UpdateCard key={item.id} item={item} index={i}
+          onRead={markRead} />) : <NativeEmpty title="All caught up" icon="check-circle" />}
+      </View>
+
+      {user.roles.some(role => role !== 'adopter') && <Tile tone="sunken" title="Shelter workspace" href="/dashboard" />}
     </>}
   </NativePage>;
 }

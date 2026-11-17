@@ -1,4 +1,4 @@
-# Kindred
+# PawLink
 
 A single-shelter adoption app built with **Expo / React Native / TypeScript and Supabase**. The same application supports Android, iOS, and responsive web.
 
@@ -21,7 +21,7 @@ The supplied Supabase project is configured in the ignored `.env.local` file. Ex
 
 Sign in normally, then open **Settings → Project demo** to switch the local workspace between adopter, volunteer, staff, and administrator views. The **Load demo data** button uses the fictional Cloudinary-hosted pet profiles and in-memory actions without changing Supabase roles or production records. These project controls are intentionally available to every signed-in account and are not suitable for a production release.
 
-The mobile sign-in screen also supports Google and Apple through Supabase OAuth. Enable those providers in the Supabase Auth dashboard and allow `kindred://auth/callback` as a redirect URL before device testing.
+The mobile sign-in screen also supports Google and Apple through Supabase OAuth. Enable those providers in the Supabase Auth dashboard and allow `pawlink://auth/callback` (and `exp://**` for Expo Go) as redirect URLs before device testing.
 
 Cloudinary URL generation is available through `@cloudinary/url-gen`. Set `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME` to build public delivery URLs with `src/lib/cloudinary.ts`. Cloudinary API keys and secrets must remain on a trusted server. Existing pet-photo uploads continue to use the private, sanitized Supabase Storage path until a server-signed Cloudinary upload flow is configured.
 
@@ -77,7 +77,7 @@ npm run setup:notifications
 
 The setup script writes the provider credentials to Edge Function secrets, stores a randomly generated worker secret in Supabase Vault, and schedules delivery every five minutes. It removes its temporary secret files. Never put provider or service-role credentials in `EXPO_PUBLIC_*` variables. For local testing only, `EMAIL_PROVIDER=console` logs notification IDs and titles without recipient addresses.
 
-Supabase Auth’s verification/recovery email delivery is separate. Configure production SMTP in the Supabase Auth dashboard; the default sender has provider restrictions. Native callback scheme is `kindred://auth/callback`; web development callback is `http://localhost:8081/auth/callback`. Add the final deployed web origin before release. Use a development build with the `kindred` scheme to validate email links on a device.
+Supabase Auth’s verification/recovery email delivery is separate. Configure production SMTP in the Supabase Auth dashboard; the default sender has provider restrictions. Native callback scheme is `pawlink://auth/callback`; web development callback is `http://localhost:8081/auth/callback`. Add the final deployed web origin before release. Use a development build with the `pawlink` scheme to validate email links on a device.
 
 ### Sessions
 

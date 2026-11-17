@@ -8,7 +8,7 @@ if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
   process.exit(1);
 }
 const literal = email.replaceAll("'", "''");
-const dir = mkdtempSync(join(tmpdir(), 'kindred-admin-'));
+const dir = mkdtempSync(join(tmpdir(), 'pawlink-admin-'));
 try {
   const file = join(dir, 'bootstrap.sql');
   writeFileSync(

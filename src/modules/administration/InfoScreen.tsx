@@ -1,26 +1,12 @@
-import { useState } from 'react';
-import { View, Pressable, Text } from 'react-native';
-import {
-  Page,
-  TitleBlock,
-  Card,
-  Heading,
-  Body,
-  Button,
-  Notice,
-  Icon,
-  styles,
-} from '../../components/ui';
-import {
-  colors,
-  contactEmail,
-  motion,
-  radius,
-  shelterName,
-  space,
-  transition,
-  useInteraction,
-} from '../../lib/theme';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import Animated, { FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { contactEmail, radius, shelterName } from '../../lib/theme';
+import { useTheme } from '../../lib/appearance';
+import { NativePage, PillButton, type FeatherName } from '../../components/NativeUI';
+import { DisplayText, NativeText as Text, NumberText, typeScale } from '../../components/NativeTypography';
+import { PressScale, reflow, rise, springs } from '../../components/motion';
 
 const faqs: [string, string][] = [
   [
@@ -61,136 +47,123 @@ const journey: [string, string][] = [
   ],
 ];
 
-function FaqRow({
-  question,
-  answer,
-  first,
-  open,
-  onToggle,
-}: {
-  question: string;
-  answer: string;
-  first: boolean;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const { hovered, handlers } = useInteraction();
-  return (
-    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        aria-expanded={open}
-        onPress={onToggle}
-        {...handlers}
-        style={[
-          {
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            gap: space.md,
-            minHeight: 56,
-            alignItems: 'center',
-            paddingHorizontal: space.lg,
-            paddingVertical: space.md,
-            backgroundColor: hovered ? colors.surfaceAlt : 'transparent',
-          },
-          transition('background-color', motion.fast),
-        ]}
-      >
-        <Text style={{ fontSize: 15, fontWeight: '600', color: colors.ink, flex: 1 }}>
-          {question}
-        </Text>
-        <Icon
-          name={open ? 'remove' : 'add'}
-          size={20}
-          color={open ? colors.primary : colors.muted}
-        />
-      </Pressable>
-      {open && (
-        <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}>
-          <Body style={{ fontSize: 14 }}>{answer}</Body>
-        </View>
-      )}
+/** Rounded card in the theme's lifted style. */
+function Card({ children, padded = true }: { children: React.ReactNode; padded?: boolean }) {
+  const { c } = useTheme();
+  return <View style={{ backgroundColor: c.surface, borderRadius: radius.xxl, padding: padded ? 18 : 0, gap: 14,
+    overflow: 'hidden', ...(c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
+    {children}
+  </View>;
+}
+
+/** Eyebrow, condensed headline and lead paragraph at the top of an info page. */
+function Hero({ eyebrow, title, subtitle, icon }: { eyebrow: string; title: string; subtitle: string; icon: FeatherName }) {
+  const { c } = useTheme();
+  return <Animated.View entering={rise(0)} style={{ gap: 10 }}>
+    {/* A dithered tile with a glowing glyph, the page's one piece of texture. */}
+    <View style={{ width: 64, height: 64, borderRadius: 20, overflow: 'hidden', backgroundColor: c.surface,
+      alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.accent, alignItems: 'center',
+        justifyContent: 'center', boxShadow: `0px 0px 18px ${c.glow}` }}>
+        <Feather name={icon} size={17} color={c.accentInk} />
+      </View>
     </View>
-  );
+    <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 1.6 }}>{eyebrow}</Text>
+    <DisplayText accessibilityRole="header" style={typeScale.title}>{title}</DisplayText>
+    <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>{subtitle}</Text>
+  </Animated.View>;
+}
+
+/** One step of the adoption journey on a vertical, segmented timeline. */
+function JourneyStep({ index, title, body, last }: { index: number; title: string; body: string; last: boolean }) {
+  const { c } = useTheme();
+  // Titles carry their own "01 · " prefix; the node shows the number instead.
+  const name = title.includes(' · ') ? title.split(' · ')[1] : title;
+  return <View style={{ flexDirection: 'row', gap: 14 }}>
+    <View style={{ alignItems: 'center', width: 40 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: index === 0 ? c.accent : c.surface2,
+        alignItems: 'center', justifyContent: 'center', boxShadow: index === 0 ? `0px 0px 18px ${c.glow}` : undefined }}>
+        <NumberText style={{ color: index === 0 ? c.accentInk : c.ink, fontSize: 13 }}>{`0${index + 1}`}</NumberText>
+      </View>
+      {!last && <View style={{ flex: 1, gap: 4, paddingVertical: 6, alignItems: 'center' }}>
+        {[0, 1, 2, 3].map(i => <View key={i} style={{ width: 3, flex: 1, minHeight: 4, borderRadius: 2, backgroundColor: c.lineStrong }} />)}
+      </View>}
+    </View>
+    <View style={{ flex: 1, gap: 4, paddingTop: 8, paddingBottom: last ? 0 : 18 }}>
+      <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '700' }}>{name}</Text>
+      <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 21 }}>{body}</Text>
+    </View>
+  </View>;
+}
+
+function FaqRow({ question, answer, first, open, onToggle }: {
+  question: string; answer: string; first: boolean; open: boolean; onToggle: () => void;
+}) {
+  const { c } = useTheme();
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(() => { turn.value = withSpring(open ? 1 : 0, springs.settle); }, [open, turn]);
+  // The plus turns into a cross as the answer opens.
+  const icon = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 45}deg` }] }));
+  return <Animated.View layout={reflow}
+    style={{ borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: c.lineStrong }}>
+    <PressScale accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} onPress={onToggle}
+      scaleTo={0.99} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 58,
+        alignItems: 'center', paddingHorizontal: 18, paddingVertical: 12 }}>
+      <Text style={{ fontSize: 15, fontWeight: '700', flex: 1 }}>{question}</Text>
+      <Animated.View style={[{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: open ? c.inverse : c.surface2 }, icon]}>
+        <Feather name="plus" size={16} color={open ? c.onInverse : c.ink} />
+      </Animated.View>
+    </PressScale>
+    {open && <Animated.View entering={FadeInDown.duration(240)} exiting={FadeOut.duration(120)}
+      style={{ paddingHorizontal: 18, paddingBottom: 18 }}>
+      <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 21 }}>{answer}</Text>
+    </Animated.View>}
+  </Animated.View>;
 }
 
 export function AboutScreen() {
+  const { c } = useTheme();
   const [open, setOpen] = useState<number | null>(0);
-  return (
-    <Page narrow>
-      <TitleBlock
-        eyebrow="GET TO KNOW PAWLINK"
-        title="Good homes begin with good conversations."
-        subtitle={`${shelterName} brings pet care, adoption, and private rescue triage together in one place.`}
-      />
+  return <NativePage header contentContainerStyle={{ gap: 22 }}>
+    <Hero icon="compass" eyebrow="GET TO KNOW PAWLINK" title="Good homes begin with good conversations."
+      subtitle={`${shelterName} brings pet care, adoption, and private rescue triage together in one place.`} />
+
+    <Animated.View entering={rise(1)}>
       <Card>
-        <Heading level={2}>How adoption works</Heading>
-        <View style={{ gap: space.lg }}>
-          {journey.map(([title, body], index) => (
-            <View key={title} style={{ flexDirection: 'row', gap: space.md }}>
-              <View
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: radius.pill,
-                  backgroundColor: colors.primarySoft,
-                  borderWidth: 1,
-                  borderColor: colors.primaryBorder,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginTop: 2,
-                }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primaryHover }}>
-                  {index + 1}
-                </Text>
-              </View>
-              <View style={{ gap: 4, flex: 1 }}>
-                <Heading level={3}>{title}</Heading>
-                <Body style={{ fontSize: 14 }}>{body}</Body>
-              </View>
-            </View>
-          ))}
+        <Text accessibilityRole="header" style={typeScale.headline}>How adoption works</Text>
+        <View>
+          {journey.map(([title, body], index) => <JourneyStep key={title} index={index} title={title} body={body}
+            last={index === journey.length - 1} />)}
         </View>
       </Card>
+    </Animated.View>
 
-      <Heading level={2}>A few things you might be wondering.</Heading>
-      <View
-        style={{
-          borderWidth: 1,
-          borderColor: colors.line,
-          borderRadius: radius.lg,
-          backgroundColor: colors.surface,
-          overflow: 'hidden',
-        }}
-      >
-        {faqs.map(([question, answer], i) => (
-          <FaqRow
-            key={question}
-            question={question}
-            answer={answer}
-            first={i === 0}
-            open={open === i}
-            onToggle={() => setOpen(open === i ? null : i)}
-          />
-        ))}
-      </View>
+    <Animated.View entering={rise(2)} style={{ gap: 12 }}>
+      <Text accessibilityRole="header" style={[typeScale.headline, { paddingHorizontal: 2 }]}>
+        A few things you might be wondering.
+      </Text>
+      <Card padded={false}>
+        <View>
+          {faqs.map(([question, answer], i) => <FaqRow key={question} question={question} answer={answer} first={i === 0}
+            open={open === i} onToggle={() => setOpen(open === i ? null : i)} />)}
+        </View>
+      </Card>
+    </Animated.View>
 
-      <Notice>
+    <Animated.View entering={rise(3)} layout={reflow}
+      style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: radius.xl, backgroundColor: c.accentSoft }}>
+      <Feather name="info" size={18} color={c.accentText} style={{ marginTop: 1 }} />
+      <Text style={{ flex: 1, fontSize: 14, lineHeight: 21 }}>
         Confirm the shelter’s identity, contact details, and adoption arrangements with its team
         before a visit or handover. Only administrator-approved listings appear publicly.
-      </Notice>
-      <View style={[styles.row, { gap: space.md }]}>
-        <Button href={`mailto:${contactEmail}`} icon="mail-outline">
-          Contact the shelter
-        </Button>
-        <Button href="/pets" variant="secondary" icon="paw-outline">
-          Meet the pets
-        </Button>
-      </View>
-    </Page>
-  );
+      </Text>
+    </Animated.View>
+    <Animated.View entering={rise(4)} layout={reflow} style={{ gap: 10 }}>
+      <PillButton tone="primary" icon="mail" label="Contact the shelter" href={`mailto:${contactEmail}`} />
+      <PillButton tone="secondary" icon="search" label="Meet the pets" href="/pets" />
+    </Animated.View>
+  </NativePage>;
 }
 
 const privacySections: [string, string][] = [
@@ -220,25 +193,26 @@ const privacySections: [string, string][] = [
   ],
 ];
 
+const privacyIcons: FeatherName[] = ['globe', 'lock', 'user', 'image', 'archive', 'check-circle'];
+
 export function PrivacyScreen() {
-  return (
-    <Page narrow>
-      <TitleBlock
-        eyebrow="YOUR TRUST MATTERS"
-        title="Care includes your privacy."
-        subtitle="A plain-language guide to how this shelter application uses your information."
-      />
-      {privacySections.map(([title, body]) => (
-        <Card key={title}>
-          <Heading level={2}>{title}</Heading>
-          <Body style={{ fontSize: 14 }}>{body}</Body>
-        </Card>
-      ))}
-      <View style={{ alignItems: 'flex-start' }}>
-        <Button href={`mailto:${contactEmail}`} icon="mail-outline">
-          Contact the shelter about privacy
-        </Button>
-      </View>
-    </Page>
-  );
+  const { c } = useTheme();
+  return <NativePage header contentContainerStyle={{ gap: 16 }}>
+    <Hero icon="shield" eyebrow="YOUR TRUST MATTERS" title="Care includes your privacy."
+      subtitle="A plain-language guide to how this shelter application uses your information." />
+    {privacySections.map(([title, body], i) => <Animated.View key={title} entering={rise(i + 1)}>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name={privacyIcons[i] ?? 'lock'} size={16} color={c.ink} />
+          </View>
+          <Text accessibilityRole="header" style={[typeScale.headline, { flex: 1, fontSize: 15, lineHeight: 20 }]}>{title}</Text>
+        </View>
+        <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 21 }}>{body}</Text>
+      </Card>
+    </Animated.View>)}
+    <Animated.View entering={rise(privacySections.length + 1)} style={{ marginTop: 6 }}>
+      <PillButton tone="primary" icon="mail" label="Contact the shelter about privacy" href={`mailto:${contactEmail}`} />
+    </Animated.View>
+  </NativePage>;
 }

@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
@@ -21,13 +23,54 @@ import {
   Body,
 } from '../../components/ui';
 import { space } from '../../lib/theme';
-import { NativePage, NativeTitle, nativeColors } from '../../components/NativeUI';
-import { NativeText as Text } from '../../components/NativeTypography';
+import { NativePage, NativeTitle, PillButton, Surface } from '../../components/NativeUI';
+import { NativeText as Text, NumberText } from '../../components/NativeTypography';
 import { useToast } from '../../components/ToastProvider';
+import { useTheme } from '../../lib/appearance';
+import { haptics, rise } from '../../components/motion';
+import { Glow } from '../../components/fx';
+import { ConsentCheck, FormNotice, FormSection, LevelChoice, NativeFormField } from './fields';
+
+/** Confirmation after a report is sent: a glowing check and the reference to quote. */
+function ReportReceipt({ reference, signedIn }: { reference: string; signedIn: boolean }) {
+  const { c } = useTheme();
+  useEffect(() => { haptics.success(); }, []);
+  return <NativePage header contentContainerStyle={{ gap: 18 }}>
+    <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View entering={ZoomIn.springify(420).dampingRatio(1)}>
+        <Glow pulse radius={36} style={{ borderRadius: 48 }}>
+          <View accessible accessibilityLabel="Report sent" style={{ width: 96, height: 96, borderRadius: 48,
+            backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name="check" size={44} color={c.accentInk} />
+          </View>
+        </Glow>
+      </Animated.View>
+    </View>
+    <Animated.View entering={rise(1)} style={{ gap: 8 }}>
+      <NativeTitle title="Report sent" />
+      <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 22 }}>
+        It’s in the shelter’s review queue. A response or rescue isn’t guaranteed.
+      </Text>
+    </Animated.View>
+    <Animated.View entering={rise(2)}>
+      <Surface style={{ gap: 8 }}>
+        <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 1 }}>YOUR REFERENCE</Text>
+        <NumberText selectable style={{ fontSize: 24, lineHeight: 30, fontWeight: '800', letterSpacing: 1 }}>{reference}</NumberText>
+      </Surface>
+    </Animated.View>
+    <Animated.View entering={rise(3)}>
+      <FormNotice tone="attention">For immediate danger, contact local emergency or animal welfare services.</FormNotice>
+    </Animated.View>
+    <Animated.View entering={rise(4)}>
+      <PillButton tone="primary" label={signedIn ? 'View Activity' : 'Back to home'} href={signedIn ? '/activity' : '/'} />
+    </Animated.View>
+  </NativePage>;
+}
 
 export default function ReportScreen() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { c } = useTheme();
   const key = useRef(Crypto.randomUUID());
   const [receipt, setReceipt] = useState('');
   const query = useQueryClient();
@@ -54,56 +97,48 @@ export default function ReportScreen() {
     },
   });
   if (Platform.OS !== 'web') {
-    if (receipt) return <NativePage>
-      <NativeTitle eyebrow="REPORT SENT" title="Thank you for helping."
-        subtitle="Your private report is in the shelter’s review queue. A response or rescue is not guaranteed." />
-      <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, gap: 8 }}>
-        <Text style={{ color: nativeColors.secondary, fontSize: 12, fontWeight: '700' }}>YOUR REFERENCE</Text>
-        <Text selectable style={{ color: '#111111', fontSize: 22, fontWeight: '900' }}>{receipt.slice(0, 8).toUpperCase()}</Text>
-      </View>
-      <Notice tone="attention">For immediate danger, contact local emergency or animal welfare services.</Notice>
-      <Button href={user ? '/activity' : '/'} fullWidth>{user ? 'View Activity' : 'Back to home'}</Button>
-    </NativePage>;
-    return <NativePage>
-      <NativeTitle eyebrow="PRIVATE SHELTER REPORT" title="Report an animal"
-        subtitle="Tell our team what you saw. Your contact details and exact location stay private." />
-      <View style={{ backgroundColor: nativeColors.softYellow, borderRadius: 18, padding: 16, flexDirection: 'row', gap: 11 }}>
-        <Text style={{ color: '#111111', fontSize: 13, lineHeight: 20, flex: 1 }}>
+    if (receipt) return <ReportReceipt reference={receipt.slice(0, 8).toUpperCase()} signedIn={!!user} />;
+    return <NativePage header contentContainerStyle={{ gap: 18 }}>
+      <Animated.View entering={rise(0)}><NativeTitle eyebrow="Private report" title="Report an animal" /></Animated.View>
+      <Animated.View entering={rise(1)}>
+        <FormNotice tone="attention">
           Not an emergency service. Keep a safe distance from injured or aggressive animals and contact local emergency services if anyone is in immediate danger.
-        </Text>
-      </View>
-      <View style={{ gap: 15 }}>
-        <Text accessibilityRole="header" style={{ color: '#111111', fontSize: 20, fontWeight: '800' }}>Your details</Text>
-        <FormField control={form.control} name="reporter_name" label="Your name" autoComplete="name" required />
-        <FormField control={form.control} name="reporter_contact" label="Contact email or phone" autoCapitalize="none" required />
-      </View>
-      <View style={{ gap: 15 }}>
-        <Text accessibilityRole="header" style={{ color: '#111111', fontSize: 20, fontWeight: '800' }}>What did you see?</Text>
-        <FormField control={form.control} name="location_details" label="Where is the animal?"
-          hint="An address or nearby landmark helps our team. This will not be published."
-          placeholder="Street, barangay, and a nearby landmark" multiline required />
-        <FormField control={form.control} name="description" label="What’s happening?"
-          placeholder="Describe the animal, their condition, and when you saw them." multiline required />
-        <Controller control={form.control} name="urgency" render={({ field }) => <Choices
-          label="How urgent does it seem?" value={field.value} onChange={field.onChange}
-          options={[{ value: 'low', label: 'No immediate concern' },
-            { value: 'normal', label: 'Needs attention' }, { value: 'urgent', label: 'Urgent concern' }]} />} />
-      </View>
-      <View style={{ gap: 8 }}>
-        <Text accessibilityRole="header" style={{ color: '#111111', fontSize: 20, fontWeight: '800' }}>Consent</Text>
-        <Controller control={form.control} name="consent" render={({ field }) => <Check checked={field.value}
-          onChange={field.onChange} label="I agree to share this information privately with authorized shelter staff so they can review and respond to my report." />} />
-        {!!form.formState.errors.consent && <Notice tone="error">{form.formState.errors.consent.message}</Notice>}
-      </View>
-      <View style={{ gap: 12 }}>
-        {!!submit.error && <Notice tone="error">{errorMessage(submit.error)}</Notice>}
-        <Button loading={submit.isPending} fullWidth onPress={form.handleSubmit(data => submit.mutate(data))}>
-          Send private report
-        </Button>
-        <Text style={{ color: nativeColors.secondary, fontSize: 12, lineHeight: 18 }}>
+        </FormNotice>
+      </Animated.View>
+      <Animated.View entering={rise(2)}>
+        <FormSection index={1} title="Your details">
+          <NativeFormField control={form.control} name="reporter_name" label="Your name" autoComplete="name" required />
+          <NativeFormField control={form.control} name="reporter_contact" label="Contact email or phone" autoCapitalize="none" required />
+        </FormSection>
+      </Animated.View>
+      <Animated.View entering={rise(3)}>
+        <FormSection index={2} title="What did you see?">
+          <NativeFormField control={form.control} name="location_details" label="Where is the animal?"
+            hint="An address or nearby landmark helps our team. This will not be published."
+            placeholder="Street, barangay, and a nearby landmark" multiline required />
+          <NativeFormField control={form.control} name="description" label="What’s happening?"
+            placeholder="Describe the animal, their condition, and when you saw them." multiline required />
+          <Controller control={form.control} name="urgency" render={({ field }) => <LevelChoice
+            label="How urgent does it seem?" value={field.value} onChange={field.onChange}
+            options={[{ value: 'low', label: 'No immediate concern' },
+              { value: 'normal', label: 'Needs attention' }, { value: 'urgent', label: 'Urgent concern' }]} />} />
+        </FormSection>
+      </Animated.View>
+      <Animated.View entering={rise(4)}>
+        <FormSection index={3} title="Consent">
+          <Controller control={form.control} name="consent" render={({ field }) => <ConsentCheck checked={field.value}
+            onChange={field.onChange} label="I agree to share this information privately with authorized shelter staff so they can review and respond to my report." />} />
+          {!!form.formState.errors.consent && <FormNotice tone="error">{form.formState.errors.consent.message}</FormNotice>}
+        </FormSection>
+      </Animated.View>
+      <Animated.View entering={rise(5)} style={{ gap: 12 }}>
+        {!!submit.error && <FormNotice tone="error">{errorMessage(submit.error)}</FormNotice>}
+        <PillButton tone="primary" icon="send" label={submit.isPending ? 'Sending…' : 'Send private report'}
+          disabled={submit.isPending} onPress={form.handleSubmit(data => submit.mutate(data))} />
+        <Text style={{ color: c.ink2, fontSize: 12, lineHeight: 18 }}>
           Please report only what you observed. The shelter reviews reports manually based on its capacity.
         </Text>
-      </View>
+      </Animated.View>
     </NativePage>;
   }
   if (receipt)

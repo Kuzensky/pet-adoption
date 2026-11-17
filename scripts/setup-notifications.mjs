@@ -12,7 +12,7 @@ if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
 const project = readFileSync('supabase/.temp/project-ref', 'utf8').trim();
 if (!/^[a-z]{20}$/.test(project)) throw new Error('Link the intended Supabase project first.');
 const secret = randomBytes(32).toString('hex');
-const dir = mkdtempSync(join(tmpdir(), 'kindred-delivery-'));
+const dir = mkdtempSync(join(tmpdir(), 'pawlink-delivery-'));
 try {
   const envFile = join(dir, 'secrets.env');
   const values = {
@@ -38,13 +38,13 @@ try {
     file,
     `create extension if not exists pg_cron; create extension if not exists pg_net with schema extensions;
     do $setup$ declare existing uuid; begin
-      select id into existing from vault.secrets where name='kindred_notification_worker';
-      if existing is null then perform vault.create_secret('${secret}','kindred_notification_worker');
+      select id into existing from vault.secrets where name='pawlink_notification_worker';
+      if existing is null then perform vault.create_secret('${secret}','pawlink_notification_worker');
       else perform vault.update_secret(existing,'${secret}'); end if;
     end $setup$;
-    select cron.schedule('kindred-notification-delivery','*/5 * * * *',$job$
+    select cron.schedule('pawlink-notification-delivery','*/5 * * * *',$job$
       select net.http_post(url:='https://${project}.supabase.co/functions/v1/notification-worker',
-        headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='kindred_notification_worker')),
+        headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='pawlink_notification_worker')),
         body:='{}'::jsonb,timeout_milliseconds:=10000);
     $job$);`,
     { mode: 0o600 },

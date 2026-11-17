@@ -26,10 +26,13 @@ import { Workspace, WorkspaceBanner } from '../../components/Workspace';
 import { ActionDialog, type Action } from '../../components/ActionDialog';
 import { ApplicationCards, Timeline } from '../applications/ApplicationCards';
 import { colors, radius, space } from '../../lib/theme';
+import { useTheme } from '../../lib/appearance';
 import { dashboardGroups, defaultView, views, workspaceLinks } from './navigation';
 import type { Assignment, Audit, Pet, Profile, Rescue, Role } from '../pets/types';
 
 export default function DashboardScreen() {
+  // Repaint the workspace when the palette changes (its parts read the shared tokens).
+  useTheme();
   const { user, loading, signOut, demoDataEnabled } = useAuth();
   // `view` lets the listing editor's sidebar return to the section it came
   // from. Without it the dashboard opens on the role default, as before.
@@ -142,7 +145,7 @@ function WorkspaceTaskSummary({ admin, onNavigate }: { admin: boolean; onNavigat
     {loading ? <Loading /> : failed ? <Body>Queue counts are unavailable. Open a workspace section to try again.</Body> :
       <View style={{ flexDirection: 'row', gap: space.md, flexWrap: 'wrap' }}>
         {queues.map(queue => <Card key={queue.view} style={{ flexGrow: 1, flexBasis: 180, gap: space.sm }}>
-          <Text style={{ color: colors.ink, fontWeight: '700', fontSize: 24 }}>{queue.count}</Text>
+          <Text style={{ color: colors.ink, fontWeight: '700', fontSize: 20 }}>{queue.count}</Text>
           <Body style={{ fontSize: 13 }}>{queue.label}</Body>
           <Button variant="ghost" small onPress={() => onNavigate(queue.view)}>Open queue</Button>
         </Card>)}
@@ -906,7 +909,7 @@ function Stat({
       }}
     >
       <Text style={{ fontSize: 13, color: colors.muted }}>{label}</Text>
-      <Text style={{ fontSize: 24, fontWeight: '700', color: colors.ink }}>{value}</Text>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: colors.ink }}>{value}</Text>
     </View>
   );
 }

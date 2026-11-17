@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
-import { Pressable } from 'react-native';
 import { PawLinkMark } from './PawLinkMark';
+import { PressScale } from './motion';
 
 /** The product name, used for every visible wordmark and accessible label. */
 export const productName = 'PawLink';
@@ -17,12 +17,14 @@ export function Wordmark({
   if (!link) return mark;
   return (
     <Link href="/" asChild>
-      <Pressable
+      <PressScale
+        accessibilityRole="link"
         accessibilityLabel={`${productName} home`}
+        scaleTo={0.9}
         style={{ flexDirection: 'row', alignItems: 'center' }}
       >
         {mark}
-      </Pressable>
+      </PressScale>
     </Link>
   );
 }

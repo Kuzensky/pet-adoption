@@ -1,19 +1,24 @@
-import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Link, Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { z } from 'zod';
 import { isDemo, oauthProviderEnabled, requireClient } from '../../lib/supabase';
 import { authRedirect, useAuth } from './provider';
-import { Page, TitleBlock, Card, Field, Button, Notice, Body, Icon, styles } from '../../components/ui';
-import { colors, space } from '../../lib/theme';
+import { Page, TitleBlock, Card, Field, Button, Notice, Body, styles } from '../../components/ui';
+import { radius, space } from '../../lib/theme';
+import { useTheme } from '../../lib/appearance';
 import { errorMessage } from '../pets/api';
 import type { Role } from '../pets/types';
-import { NativePage, nativeColors } from '../../components/NativeUI';
-import { NativeText } from '../../components/NativeTypography';
-import { PawLinkMark } from '../../components/PawLinkMark';
+import { NativePage, PillButton } from '../../components/NativeUI';
+import { DisplayText, NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { PressScale, reflow, rise } from '../../components/motion';
+import { GlowingMark } from '../onboarding/GlowingMark';
+import { GlowField } from './AuthField';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -26,30 +31,13 @@ function GoogleLogo({ size = 20 }: { size?: number }) {
   </Svg>;
 }
 
-function NativeAuthField({
-  icon,
-  placeholder,
-  value,
-  onChangeText,
-  secureTextEntry,
-  onToggleSecure,
-  ...props
-}: React.ComponentProps<typeof TextInput> & {
-  icon: React.ComponentProps<typeof Icon>['name'];
-  onToggleSecure?: () => void;
-}) {
-  return <View style={{ minHeight: 54, borderWidth: 1, borderColor: nativeColors.separator, borderRadius: 27,
-    backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, gap: 11 }}>
-    <Icon name={icon} size={19} color={nativeColors.secondary} />
-    <TextInput {...props} value={value} onChangeText={onChangeText} placeholder={placeholder}
-      placeholderTextColor="#7A8490" secureTextEntry={secureTextEntry}
-      style={{ flex: 1, minHeight: 50, color: '#111111', fontSize: 15, paddingVertical: 0 }} />
-    {!!onToggleSecure && <Pressable accessibilityRole="button"
-      accessibilityLabel={secureTextEntry ? 'Show password' : 'Hide password'} onPress={onToggleSecure}
-      hitSlop={10} style={{ width: 32, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={secureTextEntry ? 'eye-off-outline' : 'eye-outline'} size={19} color={nativeColors.secondary} />
-    </Pressable>}
-  </View>;
+/**
+ * A form row that slides in when a mode adds it, fades out when a mode drops
+ * it, and glides when rows above it change.
+ */
+function Slot({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <Animated.View entering={FadeInDown.duration(280)} exiting={FadeOut.duration(160)}
+    layout={reflow} style={style}>{children}</Animated.View>;
 }
 
 export default function AuthScreen() {
@@ -57,6 +45,7 @@ export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { demoLogin } = useAuth();
+  const { c } = useTheme();
   const [mode, setMode] = useState(
     params.mode === 'password' || params.mode === 'reset' ? params.mode : 'signin',
   );
@@ -65,7 +54,7 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [socialBusy, setSocialBusy] = useState<'google' | 'apple' | null>(null);
+  const [socialBusy, setSocialBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const destination =
@@ -130,19 +119,18 @@ export default function AuthScreen() {
       setBusy(false);
     }
   }
-  async function socialSignIn(provider: 'google' | 'apple') {
+  async function signInWithGoogle() {
     setError('');
     setMessage('');
-    setSocialBusy(provider);
+    setSocialBusy(true);
     try {
-      if (!(await oauthProviderEnabled(provider))) {
-        const name = provider === 'google' ? 'Google' : 'Apple';
-        throw new Error(`${name} sign-in is not enabled for this project yet. Please use email and password.`);
+      if (!(await oauthProviderEnabled('google'))) {
+        throw new Error('Google sign-in is not enabled for this project yet. Please use email and password.');
       }
       const redirectTo = authRedirect();
       const client = requireClient();
       const { data, error } = await client.auth.signInWithOAuth({
-        provider,
+        provider: 'google',
         options: {
           redirectTo,
           skipBrowserRedirect: Platform.OS !== 'web',
@@ -164,7 +152,7 @@ export default function AuthScreen() {
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setSocialBusy(null);
+      setSocialBusy(false);
     }
   }
   const titles: Record<string, string> = {
@@ -179,116 +167,105 @@ export default function AuthScreen() {
     const heading = mode === 'signin' ? 'Login' : mode === 'register' ? 'Create your account' :
       mode === 'reset' ? 'Reset your password' : 'Choose a new password';
     const showSocial = !isDemo && (mode === 'signin' || mode === 'register');
+    const working = busy || socialBusy;
+    const switchMode = (next: string) => { setMode(next); setError(''); setMessage(''); };
     return <>
     <Stack.Screen options={{ headerShown: false }} />
-    <NativePage contentContainerStyle={{ paddingTop: Math.max(insets.top + 20, 54), paddingBottom: 42, gap: 0 }}>
-      <View style={{ width: '100%', maxWidth: 390, alignSelf: 'center', gap: 17 }}>
-        <View style={{ alignItems: 'center', gap: 8, marginBottom: 5 }}>
-          <PawLinkMark size={74} />
-          <NativeText style={{ color: nativeColors.blue, fontSize: 10, fontWeight: '800', letterSpacing: 2 }}>
-            PAWLINK
-          </NativeText>
-          <NativeText accessibilityRole="header" style={{ color: nativeColors.blue, fontSize: 29, lineHeight: 35,
-            fontWeight: '800', textAlign: 'center', letterSpacing: -0.5 }}>{heading}</NativeText>
-          {mode !== 'signin' && <NativeText style={{ color: nativeColors.secondary, fontSize: 13, lineHeight: 19,
-            textAlign: 'center', maxWidth: 310 }}>{titles[mode]}</NativeText>}
-        </View>
+    <NativePage contentContainerStyle={{ paddingTop: Math.max(insets.top + 8, 40), paddingBottom: 42, gap: 0 }}>
+      <View style={{ width: '100%', maxWidth: 390, alignSelf: 'center', gap: 16 }}>
+        {/* Hero: the glowing mark. */}
+        <Animated.View entering={rise(0)} style={{ height: 168, alignItems: 'center', justifyContent: 'center' }}>
+          <GlowingMark size={88} />
+        </Animated.View>
+        <Animated.View entering={rise(1)} style={{ alignItems: 'center', gap: 6, marginBottom: 6 }}>
+          <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 2 }}>PAWLINK</Text>
+          <DisplayText accessibilityRole="header" style={[typeScale.title, { textAlign: 'center' }]}>{heading}</DisplayText>
+          {mode !== 'signin' && <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20,
+            textAlign: 'center', maxWidth: 310 }}>{titles[mode]}</Text>}
+        </Animated.View>
 
-        {isDemo ? <View style={{ gap: 11 }}>
-          <View style={{ borderRadius: 18, backgroundColor: '#FFF7D4', paddingHorizontal: 16, paddingVertical: 13 }}>
-            <NativeText style={{ color: '#5E531A', fontSize: 13, lineHeight: 19, textAlign: 'center' }}>
+        {isDemo ? <Animated.View entering={rise(2)} style={{ gap: 10 }}>
+          <View style={{ borderRadius: 20, backgroundColor: c.accentSoft, paddingHorizontal: 16, paddingVertical: 14 }}>
+            <Text style={{ fontSize: 13, lineHeight: 19, textAlign: 'center' }}>
               Choose a sample role to explore the PawLink demo.
-            </NativeText>
+            </Text>
           </View>
-          {(['adopter', 'staff', 'admin', 'volunteer'] as Role[]).map(role => <Pressable key={role}
-            accessibilityRole="button" onPress={() => { demoLogin(role); router.replace(destination as Href); }}
-            style={{ minHeight: 54, borderWidth: 1, borderColor: nativeColors.separator, borderRadius: 27,
-              justifyContent: 'center', alignItems: 'center', backgroundColor: nativeColors.softBlue }}>
-            <NativeText style={{ color: nativeColors.blue, fontSize: 15, fontWeight: '700', textTransform: 'capitalize' }}>
-              Explore as {role}
-            </NativeText>
-          </Pressable>)}
-        </View> : <View style={{ gap: 13 }}>
-          {mode === 'register' && <NativeAuthField icon="person-outline" placeholder="Full name" value={name}
-            onChangeText={setName} autoComplete="name" maxLength={100} />}
-          {mode !== 'password' && <NativeAuthField icon="mail-outline" placeholder="Email" value={email}
+          {(['adopter', 'staff', 'admin', 'volunteer'] as Role[]).map(role => <PillButton key={role} tone="secondary" icon="user"
+            label={`Explore as ${role[0].toUpperCase()}${role.slice(1)}`}
+            onPress={() => { demoLogin(role); router.replace(destination as Href); }} />)}
+        </Animated.View> : <Animated.View entering={rise(2)} style={{ gap: 12 }}>
+          {mode === 'register' && <Slot><GlowField icon="user" placeholder="Full name" value={name}
+            onChangeText={setName} autoComplete="name" maxLength={100} /></Slot>}
+          {mode !== 'password' && <Slot><GlowField icon="mail" placeholder="Email" value={email}
             onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
-            autoComplete="email" maxLength={200} />}
-          {mode !== 'reset' && <NativeAuthField icon="lock-closed-outline"
+            autoComplete="email" maxLength={200} /></Slot>}
+          {mode !== 'reset' && <Slot><GlowField icon="lock"
             placeholder={mode === 'password' ? 'New password' : 'Password'} value={password}
             onChangeText={setPassword} secureTextEntry={!passwordVisible} autoCapitalize="none"
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            onToggleSecure={() => setPasswordVisible(current => !current)} onSubmitEditing={() => void submit()} />}
-          {mode !== 'signin' && mode !== 'reset' && <NativeText style={{ color: nativeColors.secondary,
-            fontSize: 12, marginLeft: 17 }}>Use at least 12 characters.</NativeText>}
-          {mode === 'signin' && <Pressable accessibilityRole="button"
-            onPress={() => { setMode('reset'); setError(''); setMessage(''); }}
-            style={{ alignSelf: 'center', minHeight: 34, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <NativeText style={{ color: nativeColors.blue, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' }}>
+            onToggleSecure={() => setPasswordVisible(current => !current)} onSubmitEditing={() => void submit()} /></Slot>}
+          {mode !== 'signin' && mode !== 'reset' && <Slot><Text style={{ color: c.ink2,
+            fontSize: 12, marginLeft: 18 }}>Use at least 12 characters.</Text></Slot>}
+          {mode === 'signin' && <Slot style={{ alignSelf: 'center' }}><PressScale accessibilityRole="button"
+            onPress={() => switchMode('reset')}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' }}>
               Forgot password?
-            </NativeText>
-          </Pressable>}
-          {!!error && <NativeText accessibilityRole="alert" style={{ color: nativeColors.red, fontSize: 13,
-            lineHeight: 19, textAlign: 'center' }}>{error}</NativeText>}
-          {!!message && <NativeText accessibilityRole="alert" style={{ color: '#2F7D5C', fontSize: 13,
-            lineHeight: 19, textAlign: 'center' }}>{message}</NativeText>}
-          <Pressable accessibilityRole="button" disabled={busy || !!socialBusy} onPress={() => void submit()}
-            style={{ minHeight: 54, borderRadius: 27, backgroundColor: nativeColors.blue, alignItems: 'center',
-              justifyContent: 'center', opacity: busy || socialBusy ? 0.6 : 1 }}>
-            {busy ? <ActivityIndicator color="#FFFFFF" /> :
-              <NativeText style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>{action}</NativeText>}
-          </Pressable>
-        </View>}
+            </Text>
+          </PressScale></Slot>}
+          {!!error && <Slot style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 20, backgroundColor: c.dangerSoft }}>
+            <Feather name="alert-circle" size={16} color={c.danger} style={{ marginTop: 1 }} />
+            <Text accessibilityRole="alert" style={{ flex: 1, color: c.danger, fontSize: 13, lineHeight: 19 }}>{error}</Text>
+          </Slot>}
+          {!!message && <Slot style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 20, backgroundColor: c.accentSoft }}>
+            <Feather name="check-circle" size={16} color={c.accentText} style={{ marginTop: 1 }} />
+            <Text accessibilityRole="alert" style={{ flex: 1, fontSize: 13, lineHeight: 19 }}>{message}</Text>
+          </Slot>}
+          <Slot><PillButton tone="primary" label={action} loading={busy} disabled={socialBusy}
+            onPress={() => void submit()} /></Slot>
+        </Animated.View>}
 
-        {showSocial && <>
+        {showSocial && <Animated.View entering={rise(3)} layout={reflow} style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ height: 1, flex: 1, backgroundColor: nativeColors.separator }} />
-            <NativeText style={{ color: nativeColors.secondary, fontSize: 13 }}>or</NativeText>
-            <View style={{ height: 1, flex: 1, backgroundColor: nativeColors.separator }} />
+            <View style={{ height: 1, flex: 1, backgroundColor: c.line }} />
+            <Text style={{ color: c.ink3, fontSize: 13 }}>or</Text>
+            <View style={{ height: 1, flex: 1, backgroundColor: c.line }} />
           </View>
-          <View style={{ gap: 11 }}>
-            <Pressable accessibilityRole="button" disabled={!!socialBusy || busy}
-              onPress={() => void socialSignIn('google')}
-              style={{ minHeight: 54, borderRadius: 27, backgroundColor: '#FFFFFF', borderWidth: 1,
-                borderColor: nativeColors.separator, flexDirection: 'row',
-                alignItems: 'center', justifyContent: 'center', gap: 10, opacity: socialBusy === 'google' ? 0.65 : 1 }}>
-              {socialBusy === 'google' ? <ActivityIndicator color={nativeColors.blue} /> : <GoogleLogo />}
-              <NativeText style={{ color: '#111111', fontSize: 14, fontWeight: '700' }}>Continue with Google</NativeText>
-            </Pressable>
-            <Pressable accessibilityRole="button" disabled={!!socialBusy || busy}
-              onPress={() => void socialSignIn('apple')}
-              style={{ minHeight: 54, borderRadius: 27, backgroundColor: '#000000', flexDirection: 'row',
-                alignItems: 'center', justifyContent: 'center', gap: 10, opacity: socialBusy === 'apple' ? 0.65 : 1 }}>
-              {socialBusy === 'apple' ? <ActivityIndicator color="#FFFFFF" /> : <Icon name="logo-apple" size={21} color="#FFFFFF" />}
-              <NativeText style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>Continue with Apple</NativeText>
-            </Pressable>
-          </View>
-        </>}
+          <PressScale accessibilityRole="button" disabled={working} haptic="soft"
+            onPress={() => void signInWithGoogle()}
+            style={{ minHeight: 56, borderRadius: radius.pill, backgroundColor: c.surface, borderWidth: 1,
+              borderColor: c.lineStrong, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+              opacity: socialBusy ? 0.65 : 1 }}>
+            {socialBusy ? <ActivityIndicator color={c.ink} /> : <GoogleLogo />}
+            <Text style={{ fontSize: 15, fontWeight: '700' }}>Continue with Google</Text>
+          </PressScale>
+        </Animated.View>}
 
-        {mode === 'signin' && <Pressable accessibilityRole="button" onPress={() => router.replace('/')}
-          style={{ minHeight: 54, borderRadius: 27, backgroundColor: nativeColors.softBlue, flexDirection: 'row',
-            alignItems: 'center', justifyContent: 'center', gap: 9 }}>
-          <Icon name="person-circle-outline" size={21} color={nativeColors.blue} />
-          <NativeText style={{ color: nativeColors.blue, fontSize: 14, fontWeight: '700' }}>Continue as guest</NativeText>
-        </Pressable>}
+        {mode === 'signin' && <Animated.View entering={rise(4)} layout={reflow}>
+          <PillButton tone="secondary" icon="user" label="Continue as guest" onPress={() => router.replace('/')} />
+        </Animated.View>}
 
-        {!isDemo && <>
-          {(mode === 'signin' || mode === 'register') && !!message && !!email && <Pressable accessibilityRole="button"
-            disabled={busy} onPress={() => void resend()} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
-            <NativeText style={{ color: nativeColors.blue, fontSize: 13, fontWeight: '700' }}>Resend verification email</NativeText>
-          </Pressable>}
-          <Pressable accessibilityRole="button"
-            onPress={() => { setMode(mode === 'signin' ? 'register' : 'signin'); setError(''); setMessage(''); }}
-            style={{ alignSelf: 'center', minHeight: 40, justifyContent: 'center' }}>
-            <NativeText style={{ color: nativeColors.secondary, fontSize: 13 }}>
-              {mode === 'signin' ? 'Need an account? ' : 'Already have an account? '}
-              <NativeText style={{ color: nativeColors.blue, fontWeight: '800' }}>{mode === 'signin' ? 'Sign up' : 'Log in'}</NativeText>
-            </NativeText>
-          </Pressable>
-        </>}
-        <Link href="/privacy" style={{ alignSelf: 'center', color: nativeColors.secondary, fontSize: 12 }}>
-          Privacy information
-        </Link>
+        <Animated.View entering={rise(5)} layout={reflow} style={{ alignItems: 'center' }}>
+          {!isDemo && <>
+            {(mode === 'signin' || mode === 'register') && !!message && !!email && <PressScale accessibilityRole="button"
+              disabled={busy} onPress={() => void resend()} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700' }}>Resend verification email</Text>
+            </PressScale>}
+            <PressScale accessibilityRole="button"
+              onPress={() => switchMode(mode === 'signin' ? 'register' : 'signin')}
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Text style={{ color: c.ink2, fontSize: 13 }}>
+                {mode === 'signin' ? 'Need an account? ' : 'Already have an account? '}
+                <Text style={{ fontWeight: '700' }}>{mode === 'signin' ? 'Sign up' : 'Log in'}</Text>
+              </Text>
+            </PressScale>
+          </>}
+          <Link href="/privacy" asChild>
+            <PressScale accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Text style={{ color: c.ink3, fontSize: 12 }}>Privacy information</Text>
+            </PressScale>
+          </Link>
+        </Animated.View>
       </View>
     </NativePage>
     </>;
@@ -423,7 +400,7 @@ export default function AuthScreen() {
             </Button>
           </View>
           {mode === 'register' && (
-            <Body style={{ fontSize: 12, lineHeight: 19, color: colors.muted }}>
+            <Body style={{ fontSize: 12, lineHeight: 19, color: c.ink2 }}>
               By registering, you agree to the shelter’s privacy practices. Volunteer, staff, and
               administrator access require separate approval.
             </Body>

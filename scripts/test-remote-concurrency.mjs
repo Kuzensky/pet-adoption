@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 const exec = promisify(execFile);
-const dir = await mkdtemp(join(tmpdir(), 'kindred-concurrency-'));
+const dir = await mkdtemp(join(tmpdir(), 'pawlink-concurrency-'));
 const id = Object.fromEntries(
   ['staff', 'a', 'b', 'animal', 'listing', 'appA', 'appB', 'dupA', 'dupB'].map((k) => [
     k,

@@ -29,17 +29,17 @@ const Context = createContext<AuthContext | null>(null);
 export const authRedirect = () =>
   Platform.OS === 'web' && typeof window !== 'undefined'
     ? `${window.location.origin}/auth/callback`
-    : Linking.createURL('auth/callback', { scheme: 'kindred' });
+    : Linking.createURL('auth/callback', { scheme: 'pawlink' });
 export function AuthProvider({ children }: React.PropsWithChildren) {
   const [user, setUser] = useState<Identity | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!isDemo);
   const [projectRole, setProjectRoleState] = useState<Role>('adopter');
-  const [demoDataEnabled, setDemoDataEnabledState] = useState(false);
+  const [demoDataEnabled, setDemoDataEnabledState] = useState(true);
   const query = useQueryClient();
   const authGeneration = useRef(0);
   const projectRoleRef = useRef<Role>('adopter');
-  const demoDataRef = useRef(false);
+  const demoDataRef = useRef(true);
   async function load(current: Session | null) {
     const generation = ++authGeneration.current;
     setSession(current);

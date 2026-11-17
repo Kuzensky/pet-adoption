@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
+import { ActivityIndicator, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import Animated from 'react-native-reanimated';
 import { requireClient } from '../../lib/supabase';
-import { View } from 'react-native';
-import { Page, Loading, Notice, Button, styles } from '../../components/ui';
-import { space } from '../../lib/theme';
+import { useTheme } from '../../lib/appearance';
+import { NativePage, PillButton } from '../../components/NativeUI';
+import { DisplayText, NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { rise } from '../../components/motion';
+import { GlowingMark } from '../onboarding/GlowingMark';
 import { callbackErrorMessage } from './callback-error';
+
 export default function CallbackScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
   const url = Linking.useURL();
   const router = useRouter();
+  const { c } = useTheme();
   const started = useRef(false);
   const [error, setError] = useState('');
   const [recovery, setRecovery] = useState(false);
@@ -63,21 +70,28 @@ export default function CallbackScreen() {
     }
     void finish();
   }, [params.code, params.sb_flow_id, params.next, params.error_description, url]);
-  return (
-    <Page narrow>
-      {error ? (
-        <>
-          <Notice tone="error">{error}</Notice>
-          <View style={[styles.row, { gap: space.md }]}>
-            {recovery && <Button href="/auth?mode=reset">Request a new reset link</Button>}
-            <Button href="/auth" variant={recovery ? 'secondary' : 'primary'} icon="arrow-back">
-              Back to sign in
-            </Button>
-          </View>
-        </>
-      ) : (
-        <Loading />
-      )}
-    </Page>
-  );
+
+  return <NativePage contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+    {error ? <Animated.View key="error" entering={rise(0)} style={{ gap: 14 }}>
+      <View style={{ alignItems: 'center', gap: 14, marginBottom: 8 }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.dangerSoft,
+          alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 24px ${c.dangerSoft}` }}>
+          <Feather name="alert-triangle" size={26} color={c.danger} />
+        </View>
+        <DisplayText accessibilityRole="header" style={[typeScale.title, { textAlign: 'center' }]}>
+          That link didn’t work
+        </DisplayText>
+        <Text accessibilityRole="alert" style={{ color: c.ink2, fontSize: 15, lineHeight: 22, textAlign: 'center' }}>{error}</Text>
+      </View>
+      {recovery && <PillButton tone="primary" label="Request a new reset link" href={{ pathname: '/auth', params: { mode: 'reset' } }} />}
+      <PillButton tone={recovery ? 'secondary' : 'primary'} icon="arrow-left" label="Back to sign in" href="/auth" />
+    </Animated.View> : <Animated.View key="loading" entering={rise(0)} accessible accessibilityRole="progressbar"
+      accessibilityLabel="Signing you in" style={{ alignItems: 'center', gap: 18 }}>
+      <View style={{ width: 240, height: 220, alignItems: 'center', justifyContent: 'center' }}>
+        <GlowingMark size={88} />
+      </View>
+      <ActivityIndicator color={c.ink} />
+      <Text style={{ color: c.ink2, fontSize: 14 }}>Signing you in…</Text>
+    </Animated.View>}
+  </NativePage>;
 }
