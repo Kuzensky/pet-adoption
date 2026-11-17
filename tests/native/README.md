@@ -33,3 +33,11 @@ maestro --udid "$PAWLINK_TEST_SIMULATOR" test \
 The second flow requires the saved preferences step, chooses senior/small preferences, skips optional home details, accepts privacy consent, and reaches Home. Confirm the uniquely named profile's UID remains the same, `completed_at` is set, and the choices persist in the hosted database. Do not use a broad anonymous-user deletion for cleanup; remove only the exact fixture UID after its remaining adoption/message tests are finished.
 
 These commands were exercised on a separate iPhone 17/iOS 26.4 simulator with Maestro 2.8.0 and Expo Go SDK 57. The native checks also opened My Journey's volunteer section and the public shelter visiting/adoption sections. They do not yet prove permanent-account email verification, OAuth consent, or a two-device adoption/messaging journey.
+
+## Project demo flow
+
+`project-demo.yaml` turns on the sample workspace, selects Bayside Paws Haven, opens the staff workspace, resets the sample data, checks the seeded adopter journey, and turns the demo off again, confirming live data returns. It only changes on-device sample data and the demo preference:
+
+```sh
+maestro --udid "$PAWLINK_TEST_SIMULATOR" test --test-output-dir /private/tmp/pawlink-project-demo tests/native/project-demo.yaml
+```

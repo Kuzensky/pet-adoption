@@ -9,6 +9,8 @@ let demoDataActive = false;
 export type ProjectDemoPreferences = {
   role: Role;
   dataEnabled: boolean;
+  /** Sample shelter shown in the demo workspace; separate from real memberships. */
+  shelterId?: string;
 };
 
 const defaults: ProjectDemoPreferences = { role: 'adopter', dataEnabled: false };
@@ -31,7 +33,8 @@ export async function loadProjectDemoPreferences(): Promise<ProjectDemoPreferenc
     const role = ['adopter', 'volunteer', 'staff', 'admin'].includes(value.role || '')
       ? value.role as Role
       : defaults.role;
-    return { role, dataEnabled: value.dataEnabled === true };
+    return { role, dataEnabled: value.dataEnabled === true,
+      shelterId: typeof value.shelterId === 'string' ? value.shelterId : undefined };
   } catch {
     return defaults;
   }

@@ -20,6 +20,7 @@ import { useOnboarding } from '../onboarding/state';
 import { contributors, normalizeDisplayName } from './account';
 import { SegmentedControl } from './SegmentedControl';
 import type { Role } from '../pets/types';
+import { demoShelters } from '../pets/demo';
 
 const roles: Role[] = ['adopter', 'volunteer', 'staff', 'admin'];
 const capitalize = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -67,7 +68,7 @@ function Group({ title, index, children }: { title: string; index: number; child
 
 export default function NativeSettingsScreen() {
   const { user, signOut, updateName, projectRole, demoDataEnabled, setProjectRole, setDemoDataEnabled,
-    activeShelterId, setActiveShelterId } = useAuth();
+    activeShelterId, setActiveShelterId, resetDemoData } = useAuth();
   const assignedShelters = [...new Set(user?.memberships.filter(m => m.role !== 'adopter').map(m => m.organization_id) ?? [])];
   const shelters = useQuery({ queryKey: ['shelters', 'membership-picker', user?.id, demoDataEnabled],
     queryFn: () => api.shelters(), enabled: !demoDataEnabled && assignedShelters.length > 0 });
@@ -125,7 +126,13 @@ export default function NativeSettingsScreen() {
   const deviceSettings = () => void Linking.openSettings().catch(() =>
     Alert.alert('Couldn’t open Settings', 'Open Settings on your phone to manage PawLink.'));
   const toggleDemo = (enabled: boolean) => void setDemoDataEnabled(enabled).then(() =>
-    showToast({ title: enabled ? 'Sample data on' : 'Live data' }));
+    showToast(enabled ? { title: 'Project demo on', message: 'Sample shelters and records. Live data is untouched.' }
+      : { title: 'Back to your account', message: 'Live data and your real shelter access are restored.' }));
+  const resetDemo = () => Alert.alert('Reset sample data?',
+    'Every sample application, conversation, rescue and change on this device returns to its starting state. Your real account is not affected.',
+    [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', style: 'destructive', onPress: () => void resetDemoData()
+      .then(() => showToast({ title: 'Sample data reset' }))
+      .catch(error => showToast({ title: 'Couldn’t reset sample data', message: errorMessage(error), tone: 'error' })) }]);
 
   let order = 0;
   const next = () => order++;
@@ -176,16 +183,26 @@ export default function NativeSettingsScreen() {
 
     <Group title="General" index={next()}>
       <Row icon="bell" label="Notifications" href="/activity" />
-      <Row icon="database" label="Sample data" trailing={<Toggle accessibilityLabel="Sample data"
-        value={demoDataEnabled} onValueChange={toggleDemo} />} />
       <Row icon="smartphone" label={Platform.OS === 'ios' ? 'iPhone settings' : 'Phone settings'} onPress={deviceSettings} />
     </Group>
+
+    {user && <Group title="Project demo" index={next()}>
+      <Row icon="database" label="Use sample workspace" trailing={<Toggle accessibilityLabel="Project demo"
+        value={demoDataEnabled} onValueChange={toggleDemo} />} />
+      {demoDataEnabled && demoShelters.map(shelter => <Row key={shelter.id} icon="home" label={shelter.name}
+        onPress={() => { setActiveShelterId(shelter.id); showToast({ title: `Viewing ${shelter.name}` }); }}
+        trailing={<Text>{activeShelterId === shelter.id ? '✓' : ''}</Text>} />)}
+      {demoDataEnabled && <Row icon="rotate-ccw" label="Reset sample data" onPress={resetDemo} />}
+    </Group>}
 
     {user && demoDataEnabled && <Animated.View entering={rise(next())} style={{ gap: 8 }}>
       <SectionLabel>Project demo · View as</SectionLabel>
       <SegmentedControl accessibilityLabel="Demo role" value={projectRole}
         options={roles.map(role => ({ value: role, label: capitalize(role) }))}
         onChange={role => void setProjectRole(role).then(() => showToast({ title: `${capitalize(role)} view` }))} />
+      <Text style={{ color: c.ink2, fontSize: 12, lineHeight: 17, paddingHorizontal: 4 }}>
+        Sample roles and shelters only change this demo. Turning it off restores your real account and access.
+      </Text>
     </Animated.View>}
 
     <Group title="Help" index={next()}>

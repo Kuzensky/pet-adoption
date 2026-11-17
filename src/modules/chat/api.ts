@@ -9,6 +9,10 @@ import type { ChatAttachment, ChatScope, Conversation, ConversationReport, SendM
 
 const stores = new Map<string, Promise<DemoChatData>>();
 const writes = new Map<string, Promise<unknown>>();
+/** Drops cached sample conversations so a reset or new sample dataset is read fresh. */
+export function forgetDemoChatCache() {
+  stores.clear();
+}
 const keyFor = (scope: ChatScope) => `pawlink.chat-demo.${scope.userId.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 async function sample(scope: ChatScope) {
   const key = keyFor(scope);

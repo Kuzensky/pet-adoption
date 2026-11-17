@@ -113,6 +113,16 @@ Local checks: 98 tests pass and TypeScript passes. Current iOS and Android expor
 - Public shelter message/volunteer entry points and the visiting/adoption sections also passed native interaction checks. The clearly labelled native guest is retained in its isolated simulator for the remaining cross-device adoption/messaging checks. Its exact fixture identity is recorded locally under `/private/tmp/pawlink-native-fixture.json`; cleanup must target that identity only. The original simulator and development server on port 8081 remain intact.
 - Native administrator profile editing, positive-match preference editing, permanent-account verification, the complete persisted demo dataset, and two-device adoption/messaging remain unverified or unfinished. The full objective remains active.
 
+## Project demo workspace section
+
+- The sample workspace is now one persistent, resettable dataset per signed-in person, stored only on the device. `src/modules/pets/demo-fixtures.ts` builds it (pure, unit-tested) and `demo-dataset.ts` stores, hydrates and resets it. It never reads or writes live records, and leaving the demo restores the real account, memberships and active shelter immediately.
+- Seeded together so every view agrees: Happy Tails Rescue, Bayside Paws Haven and Second Chance Sanctuary with the eleven existing pet photos; the person's applications under review (Luna), at interview with a proposed appointment (Archie), approved with a reserved pet and confirmed handover (Bruno), and completed with handover acknowledgments and 7/30-day follow-ups (Maple); other sample customers' submitted, under-review and rejected applications for the staff queues; three shelter conversations plus another customer's thread; a triaged rescue report from the person, a new report for triage and an offered volunteer assignment; an approved volunteer request and a pending one for administrator review; linked notifications; two saved pets and a completed sample profile.
+- Sample API changes (pets, rescue, volunteer and journey APIs) persist automatically after each call, so actions survive restarts. Without a shelter, sample lists show only the viewer's records, matching live policies; staff queues always filter the selected sample shelter.
+- Settings has a clearly labelled Project demo section: Use sample workspace, a sample-shelter selector, Reset sample data (with confirmation), and the View as role switcher with a note that sample roles never change real access. No environment variable is needed.
+- The shelter workspace now names the active shelter and role (live and demo) with a Switch link. Fixed a My Journey crash when tracked items exist (a style array passed through a Link with asChild).
+- Verified natively on the dedicated simulator with `tests/native/project-demo.yaml`: enable, choose Bayside, staff workspace scoped to Bayside (2 applications under review), reset, adopter My Journey and Messages showing the seeded journey, persistence after terminating Expo Go, and live data restored after leaving. All 133 tests and TypeScript pass; iOS and Android bundles export.
+- Limitations: the shelter inbox keeps its own shelter tabs rather than following the selected sample shelter; sample staff are fictional names, not separate accounts. Separate real staff accounts for two-device checks remain part of the messaging section.
+
 ## Remaining required work
 
 1. Staff invitation flow, active-shelter identification throughout the workspace, remaining scoped queue/cache/role-management integration, and native administrator operations.
@@ -120,7 +130,7 @@ Local checks: 98 tests pass and TypeScript passes. Current iOS and Android expor
 3. Chat attachment runtime/native photo selection, actual reconnect/lost-response retry, and two-device message delivery/read/persistence. Hosted text messaging, contextual routing, authorization, and Realtime are already verified; device coverage remains required.
 4. Explicit public health information without exposing private care notes; native saved pets, draft submission, appointments, reservation, handover, follow-ups, and exact notification navigation. Positive-match preference editing and administrator shelter editing still need native interaction checks.
 5. Native rescue report/photo/intake and volunteer request/approval/accepted-assignment workflows. Their hosted API and protected Storage paths are verified; complete user interaction still needs testing.
-6. Persisted, separated Project demo dataset with a shelter selector, three shelters, eleven existing photos, representative workflow stages, and separate real test staff accounts for device verification. Five-tab navigation and the distinct shelter identities are implemented.
+6. Project demo dataset: done (see above). Separate real test staff accounts for device verification remain with the two-device messaging checks.
 7. Final requirement-by-requirement audit, email-worker verification, current database/isolation/concurrency checks, both native bundles, and all remaining cross-account/two-device acceptance scenarios from the original plan.
 
 ## Verification boundary

@@ -10,6 +10,8 @@ import {
   setProjectDemoDataActive,
 } from '../../lib/project-demo';
 import type { Role } from '../pets/types';
+import { demoShelters } from '../pets/demo';
+import { activateDemoDataset, deactivateDemoDataset, resetDemoDataset } from '../pets/demo-dataset';
 import { projectIdentity, type Identity, type ShelterMembership } from './identity';
 
 type AuthContext = {
@@ -27,6 +29,8 @@ type AuthContext = {
   activeShelterId: string | null;
   setActiveShelterId: (id: string) => void;
   continueAsGuest: () => Promise<void>;
+  /** Clears and reseeds the Project demo sample workspace for this person. */
+  resetDemoData: () => Promise<void>;
 };
 const Context = createContext<AuthContext | null>(null);
 export const authRedirect = () =>
@@ -38,8 +42,12 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!isDemo);
   const [projectRole, setProjectRoleState] = useState<Role>('adopter');
+  // Requested = the saved choice; enabled = the sample dataset has loaded and is in use.
+  const [demoRequested, setDemoRequested] = useState(false);
   const [demoDataEnabled, setDemoDataEnabledState] = useState(false);
   const [activeShelterId, setShelterId] = useState<string | null>(null);
+  const [demoShelterId, setDemoShelterId] = useState(demoShelters[0].id);
+  const demoShelterRef = useRef(demoShelters[0].id);
   const query = useQueryClient();
   const authGeneration = useRef(0);
   const projectRoleRef = useRef<Role>('adopter');
@@ -81,13 +89,35 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       projectRoleRef.current = preferences.role;
       demoDataRef.current = preferences.dataEnabled;
       setProjectRoleState(preferences.role);
-      setDemoDataEnabledState(preferences.dataEnabled);
-      setProjectDemoDataActive(preferences.dataEnabled);
-      // Only refetch when the saved data source differs from the default (live data).
-      if (preferences.dataEnabled) void query.resetQueries();
+      if (preferences.shelterId && demoShelters.some(s => s.id === preferences.shelterId)) {
+        demoShelterRef.current = preferences.shelterId;
+        setDemoShelterId(preferences.shelterId);
+      }
+      // The sample dataset loads below once the person is known.
+      setDemoRequested(preferences.dataEnabled);
     });
     return () => { disposed = true; };
   }, []);
+  // Loads this person's persisted sample workspace before any screen reads it,
+  // and stops using it (live data again) when the demo is turned off.
+  useEffect(() => {
+    if (!(demoRequested || isDemo) || !user) {
+      deactivateDemoDataset();
+      setProjectDemoDataActive(false);
+      setDemoDataEnabledState(false);
+      return;
+    }
+    let cancelled = false;
+    void activateDemoDataset(user.id, user.name).then(() => {
+      if (cancelled) return;
+      setProjectDemoDataActive(demoRequested);
+      setDemoDataEnabledState(demoRequested);
+      query.clear();
+    }).catch(() => {
+      if (!cancelled) setDemoRequested(false);
+    });
+    return () => { cancelled = true; };
+  }, [demoRequested, user?.id]);
   useEffect(() => {
     if (!supabase) return;
     let disposed = false;
@@ -160,14 +190,23 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     projectRoleRef.current = role;
     setProjectRoleState(role);
     query.clear();
-    await saveProjectDemoPreferences({ role, dataEnabled: demoDataRef.current });
+    await saveProjectDemoPreferences({ role, dataEnabled: demoDataRef.current, shelterId: demoShelterRef.current });
   }
   async function setDemoDataEnabled(enabled: boolean) {
     demoDataRef.current = enabled;
-    setProjectDemoDataActive(enabled);
-    setDemoDataEnabledState(enabled);
+    if (!enabled) {
+      // Leaving the demo restores the real account, memberships and live data at once.
+      setProjectDemoDataActive(false);
+      setDemoDataEnabledState(false);
+      query.clear();
+    }
+    setDemoRequested(enabled);
+    await saveProjectDemoPreferences({ role: projectRoleRef.current, dataEnabled: enabled, shelterId: demoShelterRef.current });
+  }
+  async function resetDemoData() {
+    if (!user) throw new Error('Sign in or continue as a guest first.');
+    await resetDemoDataset(user.id, user.name);
     query.clear();
-    await saveProjectDemoPreferences({ role: projectRoleRef.current, dataEnabled: enabled });
   }
   async function updateName(name: string) {
     if (isDemo) {
@@ -180,6 +219,15 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     setUser(current => current ? { ...current, name } : current);
   }
   function setActiveShelterId(id: string) {
+    if (demoDataEnabled || isDemo) {
+      // Demo shelters never change real shelter access.
+      if (!demoShelters.some(s => s.id === id)) return;
+      demoShelterRef.current = id;
+      setDemoShelterId(id);
+      query.clear();
+      void saveProjectDemoPreferences({ role: projectRoleRef.current, dataEnabled: demoDataRef.current, shelterId: id });
+      return;
+    }
     if (!user?.memberships.some(m => m.organization_id === id && m.role !== 'adopter')) return;
     query.clear();
     setShelterId(id);
@@ -190,11 +238,13 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     if (error) throw error;
     await load(data.session);
   }
-  const visibleUser = projectIdentity(user, demoDataEnabled || isDemo, projectRole, activeShelterId);
+  const sampleWorkspace = demoDataEnabled || isDemo;
+  const visibleShelter = sampleWorkspace ? demoShelterId : activeShelterId;
+  const visibleUser = projectIdentity(user, sampleWorkspace, projectRole, visibleShelter);
   return (
     <Context.Provider value={{ user: visibleUser, loading, session, refresh, signOut, demoLogin, projectRole,
-      demoDataEnabled, setProjectRole, setDemoDataEnabled, updateName, activeShelterId,
-      setActiveShelterId, continueAsGuest }}>
+      demoDataEnabled, setProjectRole, setDemoDataEnabled, updateName, activeShelterId: visibleShelter,
+      setActiveShelterId, continueAsGuest, resetDemoData }}>
       {children}
     </Context.Provider>
   );

@@ -71,7 +71,9 @@ function PipelineCard({ title, detail, status, tone, steps, current, danger, hre
   return <Animated.View entering={rise(index, { delay: 120 })} layout={reflow}>
     <Link href={href} asChild>
       <PressScale accessibilityRole="link" accessibilityLabel={`${title}, ${progressLabel(label, current, steps.length)}`}
-        scaleTo={0.98} style={[{ padding: 16, paddingBottom: 18, gap: 16, borderRadius: 28, backgroundColor: c.surface }, chrome(c)]}>
+        scaleTo={0.98}
+        // Flattened: a Link with asChild only forwards a single style object to its child.
+        style={StyleSheet.flatten([{ padding: 16, paddingBottom: 18, gap: 16, borderRadius: 28, backgroundColor: c.surface }, chrome(c)])}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>

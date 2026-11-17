@@ -1,6 +1,7 @@
 import { requireClient } from '../../lib/supabase';
 import { demo, clone } from '../pets/demo';
 import type { Assignment, RoleRequest } from '../pets/types';
+import { persistDemoChanges } from '../pets/demo-dataset';
 export type VolunteerScope={userId:string;demo:boolean;admin:boolean};
 export type VolunteerWork={requests:RoleRequest[];assignments:(Assignment&{shelter_name:string;organization_id:string})[]};
 export type VolunteerRequestJourney={request:RoleRequest;shelter:{id:string;name:string};can_manage:boolean;has_access:boolean};
@@ -18,3 +19,5 @@ export const volunteerApi={
     return result.data as unknown as VolunteerRequestJourney;
   },
 };
+// Sample-workspace changes made through these calls persist on the device.
+persistDemoChanges(volunteerApi);

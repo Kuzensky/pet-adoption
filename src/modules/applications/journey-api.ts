@@ -11,6 +11,7 @@ import type {
   FollowUp,
   JourneyScope,
 } from './journey-types';
+import { persistDemoChanges } from '../pets/demo-dataset';
 
 const key = (scope: JourneyScope) => `pawlink.demo-journeys.v1.${scope.userId}`;
 async function samples(scope: JourneyScope) {
@@ -312,3 +313,5 @@ export const journeyApi = {
       );
   },
 };
+// Sample-workspace changes made through these calls persist on the device.
+persistDemoChanges(journeyApi);

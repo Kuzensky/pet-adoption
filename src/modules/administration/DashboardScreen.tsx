@@ -34,7 +34,7 @@ import type { Assignment, Audit, Pet, Profile, Rescue, Role } from '../pets/type
 export default function DashboardScreen() {
   // Repaint the workspace when the palette changes (its parts read the shared tokens).
   useTheme();
-  const { user, loading, signOut, demoDataEnabled } = useAuth();
+  const { user, loading, signOut, demoDataEnabled, activeShelterId } = useAuth();
   // `view` lets the listing editor's sidebar return to the section it came
   // from. Without it the dashboard opens on the role default, as before.
   const params = useLocalSearchParams<{ view?: string }>();
@@ -45,6 +45,9 @@ export default function DashboardScreen() {
   const staff = !!user?.roles.some((r) => r === 'staff' || r === 'admin');
   const admin = !!user?.roles.includes('admin');
   const volunteer = !!user?.roles.includes('volunteer');
+  // Names the shelter every staff queue below is scoped to.
+  const shelters = useQuery({ queryKey: ['shelters', demoDataEnabled ? 'demo' : 'live'], queryFn: () => api.shelters(), enabled: staff });
+  const activeShelter = shelters.data?.find(s => s.id === activeShelterId);
   useEffect(() => {
     if (seeded.current) {
       seeded.current = false;
@@ -90,9 +93,22 @@ export default function DashboardScreen() {
         onSignOut: () => void signOut().catch((e) => setError(errorMessage(e))),
       }}
       banner={
-        demoDataEnabled || error ? (
+        staff || demoDataEnabled || error ? (
           <WorkspaceBanner>
             <View style={{ gap: space.md }}>
+              {staff && (
+                <View accessible accessibilityLabel={`Active shelter: ${activeShelter?.name ?? 'none selected'}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface,
+                    borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: space.lg }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Body style={{ fontSize: 12 }}>{admin ? 'Administrator' : 'Staff'} workspace{demoDataEnabled ? ' · Project demo' : ''}</Body>
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: colors.ink }}>
+                      {activeShelter?.name ?? (shelters.isPending ? 'Loading shelter…' : 'No shelter selected')}
+                    </Text>
+                  </View>
+                  <Button href="/settings" variant="ghost" small>Switch</Button>
+                </View>
+              )}
               {!!error && <Notice tone="error">{error}</Notice>}
               {demoDataEnabled && (
                 <View
@@ -137,7 +153,7 @@ function WorkspaceTaskSummary({ admin, onNavigate }: { admin: boolean; onNavigat
   const {user,activeShelterId,demoDataEnabled}=useAuth();
   const listings = useQuery({ queryKey: ['listings'], queryFn: api.listings });
   const applications = useQuery({ queryKey: ['applications',demoDataEnabled?'demo':'live',user?.id,activeShelterId,'staff'],
-    queryFn:()=>api.applications(demoDataEnabled?undefined:activeShelterId??undefined) });
+    queryFn:()=>api.applications(activeShelterId??undefined) });
   const rescues = useQuery({ queryKey: ['rescues',demoDataEnabled?'demo':'live',user?.id,activeShelterId,'staff'], queryFn: () => api.rescues(activeShelterId??undefined) });
   const loading = listings.isLoading || applications.isLoading || rescues.isLoading;
   const failed = listings.error || applications.error || rescues.error;

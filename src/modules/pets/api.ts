@@ -19,6 +19,9 @@ import type {
 import type { ApplicationInput, RescueInput } from './schemas';
 import { quarantinePetMedia } from './mediaSafety';
 import { suggestSamplePets, type PetPreferences, type PetSuggestion } from './recommendations';
+import { demoViewer, persistDemoChanges } from './demo-dataset';
+// Without a shelter, sample lists show only the viewer's own records, as the live policies do.
+const mine = (owner: string | null | undefined) => !demoViewer() || owner === demoViewer();
 
 const useDemoData = () => isDemo || isProjectDemoDataEnabled();
 
@@ -110,7 +113,7 @@ export const api = {
   },
   async applications(shelter?:string): Promise<Application[]> {
     return useDemoData()
-      ? clone(demo.applications.filter(a=>!shelter||demo.pets.some(p=>p.animal_id===a.animal_id&&p.shelter_id===shelter)))
+      ? clone(demo.applications.filter(a=>shelter?demo.pets.some(p=>p.animal_id===a.animal_id&&p.shelter_id===shelter):mine(a.adopter_id)))
       : result<Application[]>(requireClient().rpc('get_applications',shelter?{p_shelter:shelter}:{}));
   },
   async history(type: string, id: string): Promise<History[]> {
@@ -142,7 +145,7 @@ export const api = {
   },
   async rescues(shelter?: string): Promise<Rescue[]> {
     return useDemoData()
-      ? clone(demo.rescues.filter(r => !shelter || (r.organization_id ?? demo.shelters[0]?.id) === shelter))
+      ? clone(demo.rescues.filter(r => shelter ? (r.organization_id ?? demo.shelters[0]?.id) === shelter : mine(r.reporter_id)))
       : result<Rescue[]>(
           requireClient()
             .from('rescue_reports')
@@ -165,7 +168,7 @@ export const api = {
   },
   async notifications(): Promise<Notification[]> {
     return useDemoData()
-      ? clone(demo.notifications)
+      ? clone(demo.notifications.filter(n => mine(n.user_id)))
       : result<Notification[]>(
           requireClient()
             .from('notifications')
@@ -187,7 +190,7 @@ export const api = {
   },
   async roleRequests(shelter?: string): Promise<RoleRequest[]> {
     return useDemoData()
-      ? clone(demo.requests.filter(r => !shelter || (r.organization_id ?? demo.shelters[0]?.id) === shelter))
+      ? clone(demo.requests.filter(r => shelter ? (r.organization_id ?? demo.shelters[0]?.id) === shelter : mine(r.user_id)))
       : result<RoleRequest[]>(
           requireClient()
             .from('role_requests')
@@ -486,6 +489,8 @@ export const api = {
     }
   },
 };
+// Sample-workspace changes made through these calls persist on the device.
+persistDemoChanges(api);
 function event(
   type: string,
   id: string,

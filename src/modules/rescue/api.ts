@@ -4,6 +4,7 @@ import { demo } from '../pets/demo';
 import type { Assignment, Rescue } from '../pets/types';
 import { Directory, File, Paths } from 'expo-file-system';
 import { readDeviceJson, writeDeviceJson } from '../../lib/device-json';
+import { persistDemoChanges } from '../pets/demo-dataset';
 export type RescuePhoto = { id: string; path: string; alt_text: string; created_at: string; url?: string };
 export type RescueHistory = { id: number; new_state: string; reason: string; created_at: string };
 export type RescueJourney = { report: Rescue; shelter: { id: string; name: string }; can_manage: boolean;
@@ -72,3 +73,5 @@ export const rescueApi = {
     }
   },
 };
+// Sample-workspace changes made through these calls persist on the device.
+persistDemoChanges(rescueApi);

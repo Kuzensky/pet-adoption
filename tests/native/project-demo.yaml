@@ -1,0 +1,49 @@
+# Project demo: turn on the sample workspace, pick a sample shelter, view the
+# staff workspace, reset the sample data, and turn the demo off again.
+# Run on the dedicated test simulator against the port-8082 packager (see README).
+appId: host.exp.Exponent
+---
+- openLink: "exp://127.0.0.1:8082/--/settings"
+- scrollUntilVisible:
+    element: "Use sample workspace"
+- tapOn:
+    text: "Project demo"
+    index: 1
+- scrollUntilVisible:
+    element: ".*Bayside Paws Haven.*"
+- tapOn: ".*Bayside Paws Haven.*"
+- scrollUntilVisible:
+    element: "Staff"
+- tapOn: "Staff"
+- openLink: "exp://127.0.0.1:8082/--/dashboard"
+- extendedWaitUntil:
+    visible: ".*Bayside Paws Haven.*"
+    timeout: 20000
+- takeScreenshot: demo-staff-workspace
+- openLink: "exp://127.0.0.1:8082/--/settings"
+- scrollUntilVisible:
+    element: ".*Reset sample data.*"
+- tapOn: ".*Reset sample data.*"
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible: "Sample data reset"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Adopter"
+- tapOn: "Adopter"
+- openLink: "exp://127.0.0.1:8082/--/activity"
+- extendedWaitUntil:
+    visible: ".*Archie.*"
+    timeout: 20000
+- takeScreenshot: demo-adopter-journey
+- openLink: "exp://127.0.0.1:8082/--/settings"
+- scrollUntilVisible:
+    element: "Use sample workspace"
+- tapOn:
+    text: "Project demo"
+    index: 1
+- openLink: "exp://127.0.0.1:8082/--/activity"
+- extendedWaitUntil:
+    notVisible: ".*Archie.*"
+    timeout: 20000
+- takeScreenshot: live-journey-restored

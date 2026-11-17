@@ -72,7 +72,7 @@ export function ApplicationCards({
   const { user,activeShelterId,demoDataEnabled } = useAuth();
   const query = useQuery({
     queryKey: ['applications',demoDataEnabled?'demo':'live',user?.id,staff?activeShelterId:'personal',staff],
-    queryFn: () => api.applications(staff&&!demoDataEnabled?activeShelterId??undefined:undefined),
+    queryFn: () => api.applications(staff?activeShelterId??undefined:undefined),
   });
   if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} retry={() => query.refetch()} />;
