@@ -7,11 +7,14 @@ describe('native launch flow', () => {
     expect(destinationAfterIntro(false, true)).toBe('/onboarding');
   });
 
-  it('asks returning guests to sign in', () => {
-    expect(destinationAfterIntro(true, false)).toBe('/auth');
+  it('offers an access choice when there is no saved identity', () => {
+    expect(destinationAfterIntro(true, false)).toBe('/welcome');
   });
 
   it('takes returning signed-in users home', () => {
     expect(destinationAfterIntro(true, true)).toBe('/');
+  });
+  it('resumes personal onboarding for both guest and permanent identities', () => {
+    expect(destinationAfterIntro(true, true, false)).toBe('/profile-setup');
   });
 });

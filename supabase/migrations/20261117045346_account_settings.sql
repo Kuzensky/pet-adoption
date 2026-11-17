@@ -1,4 +1,6 @@
-create function public.update_my_name(p_full_name text) returns void
+-- Signed-in users can change their own display name. The SECURITY DEFINER body lives in
+-- the unexposed private schema; the public RPC is a thin SECURITY INVOKER wrapper.
+create function private.update_my_name(p_full_name text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_user uuid := auth.uid();
@@ -20,6 +22,12 @@ begin
     set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', v_name)
     where id = v_user;
 end; $$;
+
+revoke all on function private.update_my_name(text) from public, anon;
+grant execute on function private.update_my_name(text) to authenticated;
+
+create function public.update_my_name(p_full_name text) returns void
+language sql security invoker set search_path = '' as $$ select private.update_my_name(p_full_name); $$;
 
 revoke all on function public.update_my_name(text) from public, anon;
 grant execute on function public.update_my_name(text) to authenticated;

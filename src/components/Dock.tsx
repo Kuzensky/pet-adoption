@@ -13,8 +13,9 @@ import { AppIcon } from './AppIcon';
 
 const destinations: { href: Href; label: string; icon: React.ComponentProps<typeof Feather>['name'] }[] = [
   { href: '/', label: 'Home', icon: 'home' },
-  { href: '/pets', label: 'Pets', icon: 'search' },
-  { href: '/chat', label: 'Chat', icon: 'message-circle' },
+  { href: '/pets', label: 'Find Pets', icon: 'search' },
+  { href: '/chat', label: 'Messages', icon: 'message-circle' },
+  { href: '/activity', label: 'My Journey', icon: 'heart' },
   { href: '/profile', label: 'Profile', icon: 'user' },
 ];
 

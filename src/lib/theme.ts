@@ -326,5 +326,4 @@ export const serif = Platform.select({ ios: 'Georgia', android: 'serif', default
 
 /** Display face for headings; must match the family registered in the root layout. */
 export const display = 'PlusJakartaSans_800ExtraBold';
-export const shelterName = process.env.EXPO_PUBLIC_SHELTER_NAME || 'PawLink Animal Shelter';
 export const contactEmail = process.env.EXPO_PUBLIC_CONTACT_EMAIL || 'hello@example.org';

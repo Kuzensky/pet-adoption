@@ -4,7 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import Animated from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
 import { api, errorMessage } from '../pets/api';
-import { NativeEmpty, NativePage, NativePetCard, NativeSectionTitle, Surface, TextAction } from '../../components/NativeUI';
+import { NativeEmpty, NativePage, NativePetCard, NativeSectionTitle, PetPhoto, PillButton, Surface, TextAction } from '../../components/NativeUI';
+import type { Pet, Shelter } from '../pets/types';
+import { ShelterPhoto } from './ShelterCard';
 import { DisplayText, NativeText as Text, typeScale } from '../../components/NativeTypography';
 import { Shimmer, StatNumber } from '../../components/fx';
 import { PressScale, rise } from '../../components/motion';
@@ -25,6 +27,19 @@ function ContactRow({ icon, label, url }: { icon: 'mail' | 'phone' | 'map-pin'; 
   return url
     ? <PressScale accessibilityRole="link" accessibilityLabel={label} onPress={() => void Linking.openURL(url)} style={style}>{content}</PressScale>
     : <View accessible style={style}>{content}</View>;
+}
+
+/** Cover mosaic: the shelter's photo (or its first animal) large, then two of its animals stacked. */
+function PhotoCover({ shelter, pets }: { shelter: Shelter; pets: Pet[] }) {
+  const [first, ...others] = pets;
+  const rest = (shelter.photo_url ? pets : others).slice(0, 2);
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={{ height: 200, flexDirection: 'row', gap: 4, borderRadius: 28, overflow: 'hidden' }}>
+    {shelter.photo_url ? <ShelterPhoto shelter={shelter} style={{ flex: 2 }} /> : <PetPhoto pet={first} style={{ flex: 2 }} />}
+    {!!rest.length && <View style={{ flex: 1, gap: 4 }}>
+      {rest.map(pet => <PetPhoto key={pet.id} pet={pet} style={{ flex: 1 }} />)}
+    </View>}
+  </View>;
 }
 
 /** A shelter's details and every animal it currently has in care. */
@@ -50,8 +65,10 @@ export default function ShelterDetailScreen() {
   </NativePage>;
 
   const list = pets.data ?? [];
+  const photos = list.filter(pet => pet.media[0]?.url);
   return <NativePage header contentContainerStyle={{ gap: 20 }}>
     <Stack.Screen options={{ title: info.name }} />
+    {(!!info.photo_url || !!photos.length) && <Animated.View entering={rise(0)}><PhotoCover shelter={info} pets={photos} /></Animated.View>}
     <Animated.View entering={rise(0)}>
       <Surface style={{ gap: 16 }}>
         <View style={{ gap: 4 }}>
@@ -73,6 +90,7 @@ export default function ShelterDetailScreen() {
           {!!info.phone && <ContactRow icon="phone" label={info.phone} url={`tel:${info.phone.replace(/[^+\d]/g, '')}`} />}
           {!!info.email && <ContactRow icon="mail" label={info.email} url={`mailto:${info.email}`} />}
         </View>}
+        <PillButton label="Message this shelter" href={{pathname:'/messages/new',params:{shelter:info.id}}} />
       </Surface>
     </Animated.View>
 

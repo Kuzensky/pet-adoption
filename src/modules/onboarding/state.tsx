@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type PropsWithChildren 
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-const key = 'pawlink:onboarding-complete:v1';
+const key = 'pawlink.onboarding-complete.v2';
 const Context = createContext<{
   ready: boolean;
   complete: boolean;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut } from 'react-native-reanimated';
@@ -13,25 +13,26 @@ import { PressScale, easeOut, rise } from '../../components/motion';
 import { SegmentedBar } from '../../components/fx';
 import { useOnboarding } from './state';
 import { useAuth } from '../auth/provider';
+import { safeDestination } from './profile';
 
 const steps = [
   {
     title: 'Welcome to PawLink.',
-    body: 'Good homes start with good introductions. Meet the animals our shelter knows and cares for.',
+    body: 'Meet adoptable pets and learn about the individual shelters caring for them.',
     caption: 'HELLO, NEW FRIEND',
     image: require('../../../assets/onboarding/discover-pets.png'),
     imageAlt: 'PawLink dog mascot discovering pets with a magnifying glass',
   },
   {
     title: 'Meet them. Know them.',
-    body: 'Explore real pet profiles, learn their care needs, and start a conversation with our team.',
+    body: 'Talk with the right shelter, ask questions, and send an adoption application.',
     caption: 'ADOPT WITH CARE',
     image: require('../../../assets/onboarding/pet-friendship.png'),
     imageAlt: 'PawLink dog and cat mascots sitting together beneath a heart',
   },
   {
-    title: 'Look out for every paw.',
-    body: 'A private report helps our team review an animal in need. PawLink is not an emergency service.',
+    title: 'From hello to home.',
+    body: 'Keep track of appointments, decisions, handover, and support after adoption.',
     caption: 'A LITTLE HELP MATTERS',
     image: require('../../../assets/onboarding/welcome-home.png'),
     imageAlt: 'PawLink dog and cat mascots celebrating in front of a welcoming home',
@@ -70,19 +71,18 @@ export default function OnboardingScreen() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { next } = useLocalSearchParams<{ next?: string }>();
   // Decode every illustration up front so changing steps never waits on one.
   const images = [useImage(steps[0].image), useImage(steps[1].image), useImage(steps[2].image)];
   const goTo = (next: number) => { setDirection(next > step ? 1 : -1); setStep(next); };
   const go = (destination: '/' | '/pets' | '/report' | '/volunteer') => {
     void finish().then(() => {
-      if (Platform.OS === 'web') router.replace(destination);
-      else if (user) router.replace('/');
-      else router.replace({ pathname: '/auth', params: { next: '/', welcome: '1' } });
+      router.replace({ pathname: user ? '/profile-setup' : '/welcome', params: { next: safeDestination(next) } });
     });
   };
   const current = steps[step];
   const last = step === steps.length - 1;
-  const nextLabel = !last ? 'Continue' : Platform.OS === 'web' ? 'Browse pets' : 'Continue to sign in';
+  const nextLabel = !last ? 'Continue' : 'Get started';
   const enter = (direction > 0 ? FadeInRight : FadeInLeft).duration(420).easing(easeOut);
 
   return <ScrollView style={{ flex: 1, backgroundColor: c.bg }}
@@ -138,7 +138,7 @@ export default function OnboardingScreen() {
           </PressScale> :
             <PressScale accessibilityRole="button" onPress={() => go('/')}
               style={{ minHeight: 44, justifyContent: 'center', paddingRight: 8 }}>
-              <Text style={{ fontWeight: '700' }}>{Platform.OS === 'web' ? 'Explore as guest' : 'Sign in instead'}</Text>
+              <Text style={{ fontWeight: '700' }}>Choose how to continue</Text>
             </PressScale>}
           {Platform.OS === 'web' && last && <PressScale accessibilityRole="button" onPress={() => go('/report')}
             style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 8 }}>

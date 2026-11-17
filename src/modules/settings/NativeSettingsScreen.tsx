@@ -4,9 +4,10 @@ import { Link, useRouter, type Href } from 'expo-router';
 import Constants from 'expo-constants';
 import Feather from '@expo/vector-icons/Feather';
 import Animated from 'react-native-reanimated';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/provider';
 import { GlowField } from '../auth/AuthField';
-import { errorMessage } from '../pets/api';
+import { api, errorMessage } from '../pets/api';
 import { isDemo } from '../../lib/supabase';
 import { contactEmail, radius } from '../../lib/theme';
 import { useTheme } from '../../lib/appearance';
@@ -65,7 +66,11 @@ function Group({ title, index, children }: { title: string; index: number; child
 }
 
 export default function NativeSettingsScreen() {
-  const { user, signOut, updateName, projectRole, demoDataEnabled, setProjectRole, setDemoDataEnabled } = useAuth();
+  const { user, signOut, updateName, projectRole, demoDataEnabled, setProjectRole, setDemoDataEnabled,
+    activeShelterId, setActiveShelterId } = useAuth();
+  const assignedShelters = [...new Set(user?.memberships.filter(m => m.role !== 'adopter').map(m => m.organization_id) ?? [])];
+  const shelters = useQuery({ queryKey: ['shelters', 'membership-picker', user?.id, demoDataEnabled],
+    queryFn: () => api.shelters(), enabled: !demoDataEnabled && assignedShelters.length > 0 });
   const { c, dark } = useTheme();
   const { reset } = useOnboarding();
   const router = useRouter();
@@ -90,7 +95,8 @@ export default function NativeSettingsScreen() {
       fail('Couldn’t update name', e);
     }
   };
-  const confirmLogOut = () => Alert.alert('Log out of PawLink?', undefined, [
+  const confirmLogOut = () => Alert.alert('Log out of PawLink?', user?.isGuest
+    ? 'This guest profile has no recovery login. Logging out can make your messages, applications, and saved pets inaccessible. Stay signed in until you link an account.' : undefined, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Log out', style: 'destructive', onPress: () => void signOut()
       .then(() => { showToast({ title: 'Logged out' }); router.replace({ pathname: '/auth', params: { next: '/' } }); })
@@ -98,7 +104,8 @@ export default function NativeSettingsScreen() {
   ]);
   const eraseDeviceData = () => Alert.alert(
     'Erase PawLink data on this device?',
-    'This logs you out and resets onboarding here. Applications and reports you already sent stay with the shelter.',
+    user?.isGuest ? 'This logs you out and resets onboarding. Your unlinked guest profile may become inaccessible, including its messages and applications.'
+      : 'This logs you out and resets onboarding here. Applications and reports you already sent stay with the shelter.',
     [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Erase data', style: 'destructive', onPress: () => void (async () => {
@@ -156,8 +163,14 @@ export default function NativeSettingsScreen() {
 
     {user && <Group title="Account" index={next()}>
       <Row icon="edit-2" label="Edit name" onPress={() => { setDraftName(user.name); setEditingName(true); }} />
-      <Row icon="grid" label="Shelter workspace" href="/dashboard" />
+      {user.roles.some(role => role !== 'adopter') && <Row icon="grid" label="Shelter workspace" href="/dashboard" />}
       {!isDemo && <Row icon="key" label="Reset password" href={{ pathname: '/auth', params: { mode: 'reset' } }} />}
+    </Group>}
+
+    {!demoDataEnabled && assignedShelters.length > 0 && <Group title="Active shelter" index={next()}>
+      {assignedShelters.map(id => <Row key={id} icon="home"
+        label={shelters.data?.find(shelter => shelter.id === id)?.name || 'Assigned shelter'}
+        onPress={() => setActiveShelterId(id)} trailing={<Text>{activeShelterId === id ? '✓' : ''}</Text>} />)}
     </Group>}
 
     <Group title="General" index={next()}>
@@ -167,8 +180,8 @@ export default function NativeSettingsScreen() {
       <Row icon="smartphone" label={Platform.OS === 'ios' ? 'iPhone settings' : 'Phone settings'} onPress={deviceSettings} />
     </Group>
 
-    {user && <Animated.View entering={rise(next())} style={{ gap: 8 }}>
-      <SectionLabel>View as</SectionLabel>
+    {user && demoDataEnabled && <Animated.View entering={rise(next())} style={{ gap: 8 }}>
+      <SectionLabel>Project demo · View as</SectionLabel>
       <SegmentedControl accessibilityLabel="Demo role" value={projectRole}
         options={roles.map(role => ({ value: role, label: capitalize(role) }))}
         onChange={role => void setProjectRole(role).then(() => showToast({ title: `${capitalize(role)} view` }))} />

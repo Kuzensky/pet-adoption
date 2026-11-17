@@ -111,6 +111,7 @@ export default function DashboardScreen() {
         ) : null
       }
     >
+      {staff && <Button href={{pathname:'/chat',params:{staff:'1'}}} variant="secondary" icon="chatbubble-ellipses-outline">Open shelter inbox</Button>}
       {staff && <WorkspaceTaskSummary admin={admin} onNavigate={setTab} />}
       {tab === 'applications' && <ApplicationCards onAction={setAction} />}
       {tab === 'review' && staff && <ApplicationCards staff onAction={setAction} />}

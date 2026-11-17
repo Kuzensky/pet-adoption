@@ -31,6 +31,8 @@ export type Shelter = {
   phone: string | null;
   email: string | null;
   description: string | null;
+  /** Photo of the shelter (https), or null to use its animals' photos. */
+  photo_url: string | null;
   in_care: number;
   on_hold: number;
 };
@@ -111,6 +113,8 @@ export type Notification = {
   read_at: string | null;
   created_at: string;
   user_id: string;
+  target_type?: string | null;
+  target_id?: string | null;
 };
 export type Profile = { id: string; full_name: string; memberships?: { role: Role }[] };
 export type RoleRequest = {

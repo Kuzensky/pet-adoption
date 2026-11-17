@@ -20,7 +20,7 @@ export function ActionDialog({ action, onClose }: { action: Action | null; onClo
 }
 
 function ActionForm({ action, onClose }: { action: Action; onClose: () => void }) {
-  const { user, refresh } = useAuth();
+  const { user, refresh, activeShelterId } = useAuth();
   const query = useQueryClient();
   const { isMobile } = useLayout();
   const [reason, setReason] = useState('');
@@ -36,6 +36,7 @@ function ActionForm({ action, onClose }: { action: Action; onClose: () => void }
         ...action.args,
       };
       if (action.command === 'approve_application') args.p_checklist = checklist;
+      if (action.command === 'set_member_role') args.p_shelter = activeShelterId;
       if (action.command === 'schedule_application_interview') {
         const parsed = new Date(date);
         if (!date || !Number.isFinite(parsed.getTime()) || parsed.getTime() <= Date.now())

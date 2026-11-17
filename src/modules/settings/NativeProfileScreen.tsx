@@ -43,6 +43,7 @@ export default function NativeProfileScreen() {
         {user?.name || 'Guest'}
       </DisplayText>
       {!!user?.email && <Text style={{ color: c.ink2, fontSize: 14 }}>{user.email}</Text>}
+      {user?.isGuest&&<Text style={{color:c.ink2,fontSize:14}}>Guest profile</Text>}
     </Animated.View>
 
     {!user && <Animated.View entering={rise(2)}><PillButton tone="primary" label="Sign in" href="/auth" /></Animated.View>}
@@ -59,10 +60,12 @@ export default function NativeProfileScreen() {
     </Animated.View>}
 
     <View style={{ gap: 10 }}>
+      {!!user&&<Tile title="Saved pets" href="/saved-pets"/>}
       <Animated.View entering={rise(3)}>
         <Tile title="Activity" value={unread ? `${unread} new` : undefined} href="/activity" />
       </Animated.View>
       <Animated.View entering={rise(4)}><Tile title="Settings" href="/settings" /></Animated.View>
+      {!!user && <Tile title="Your information and preferences" href={{ pathname: '/profile-setup', params: { edit: '1' } }} />}
       {!!user && <Animated.View entering={rise(5)}><Tile title="Access" value={roles} /></Animated.View>}
     </View>
   </NativePage>;

@@ -2,16 +2,16 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import type { Role } from '../modules/pets/types';
 
-const storageKey = 'pawlink.project-demo';
-// Sample pets (with photos) are on by default; Settings can switch to live data.
-let demoDataActive = true;
+const storageKey = 'pawlink.project-demo.v2';
+// The sample workspace is an explicit opt-in, isolated from live permissions.
+let demoDataActive = false;
 
 export type ProjectDemoPreferences = {
   role: Role;
   dataEnabled: boolean;
 };
 
-const defaults: ProjectDemoPreferences = { role: 'adopter', dataEnabled: true };
+const defaults: ProjectDemoPreferences = { role: 'adopter', dataEnabled: false };
 
 export function isProjectDemoDataEnabled() {
   return demoDataActive;
@@ -31,7 +31,7 @@ export async function loadProjectDemoPreferences(): Promise<ProjectDemoPreferenc
     const role = ['adopter', 'volunteer', 'staff', 'admin'].includes(value.role || '')
       ? value.role as Role
       : defaults.role;
-    return { role, dataEnabled: value.dataEnabled !== false };
+    return { role, dataEnabled: value.dataEnabled === true };
   } catch {
     return defaults;
   }

@@ -22,6 +22,7 @@ import { useTheme } from '../../lib/appearance';
 import { useAuth } from '../auth/provider';
 import { destinationAfterIntro } from './flow';
 import { useOnboarding } from './state';
+import { usePersonalProfile } from './usePersonalProfile';
 
 /** The loading bar fills a little before the brand moment ends, then holds full. */
 const INTRO_MS = 1800;
@@ -35,6 +36,7 @@ export default function IntroScreen() {
   const reduceMotion = useReducedMotion();
   const { ready, complete } = useOnboarding();
   const { user, loading } = useAuth();
+  const profile = usePersonalProfile();
   const [animationDone, setAnimationDone] = useState(false);
   const progress = useCountUp(1, { duration: FILL_MS, delay: 150 });
 
@@ -57,11 +59,9 @@ export default function IntroScreen() {
   }, [entered, spin, reduceMotion]);
 
   useEffect(() => {
-    if (!animationDone || !ready || loading) return;
-    const destination = destinationAfterIntro(complete, !!user);
-    if (destination === '/auth') router.replace({ pathname: '/auth', params: { next: '/', welcome: '1' } });
-    else router.replace(destination);
-  }, [animationDone, ready, loading, complete, user, router]);
+    if (!animationDone || !ready || loading || (!!user && profile.isPending)) return;
+    router.replace(destinationAfterIntro(complete, !!user, !!profile.data?.completed_at));
+  }, [animationDone, ready, loading, complete, user?.id, profile.isPending, profile.data?.completed_at, router]);
 
   const markStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, entered.value * 1.4),

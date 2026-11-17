@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Link, Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -47,14 +47,21 @@ export default function AuthScreen() {
   const { demoLogin } = useAuth();
   const { c } = useTheme();
   const [mode, setMode] = useState(
-    params.mode === 'password' || params.mode === 'reset' ? params.mode : 'signin',
+    ['password', 'reset', 'register'].includes(params.mode || '') ? params.mode! : 'signin',
   );
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [socialBusy, setSocialBusy] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!isDemo) void oauthProviderEnabled('google').then(enabled => {
+      if (active) setGoogleEnabled(enabled);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const destination =
@@ -69,13 +76,13 @@ export default function AuthScreen() {
         z.string().min(12, 'Use at least 12 characters for your password.').parse(password);
       const client = requireClient();
       if (mode === 'register') {
-        if (!name.trim()) throw new Error('Please enter your name.');
-        const { error } = await client.auth.signUp({
+        const { data, error } = await client.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: name.trim() }, emailRedirectTo: authRedirect() },
+          options: { emailRedirectTo: authRedirect() },
         });
         if (error) throw error;
+        if (data.session) { router.replace(destination as Href); return; }
         setMessage('Check your email to verify your account, then return here to sign in.');
       } else if (mode === 'reset') {
         const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
@@ -166,7 +173,7 @@ export default function AuthScreen() {
       mode === 'reset' ? 'Send reset link' : 'Update password';
     const heading = mode === 'signin' ? 'Login' : mode === 'register' ? 'Create your account' :
       mode === 'reset' ? 'Reset your password' : 'Choose a new password';
-    const showSocial = !isDemo && (mode === 'signin' || mode === 'register');
+    const showSocial = googleEnabled && (mode === 'signin' || mode === 'register');
     const working = busy || socialBusy;
     const switchMode = (next: string) => { setMode(next); setError(''); setMessage(''); };
     return <>
@@ -194,8 +201,6 @@ export default function AuthScreen() {
             label={`Explore as ${role[0].toUpperCase()}${role.slice(1)}`}
             onPress={() => { demoLogin(role); router.replace(destination as Href); }} />)}
         </Animated.View> : <Animated.View entering={rise(2)} style={{ gap: 12 }}>
-          {mode === 'register' && <Slot><GlowField icon="user" placeholder="Full name" value={name}
-            onChangeText={setName} autoComplete="name" maxLength={100} /></Slot>}
           {mode !== 'password' && <Slot><GlowField icon="mail" placeholder="Email" value={email}
             onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
             autoComplete="email" maxLength={200} /></Slot>}
@@ -242,7 +247,7 @@ export default function AuthScreen() {
         </Animated.View>}
 
         {mode === 'signin' && <Animated.View entering={rise(4)} layout={reflow}>
-          <PillButton tone="secondary" icon="user" label="Continue as guest" onPress={() => router.replace('/')} />
+          <PillButton tone="secondary" icon="user" label="Continue as guest" href={{ pathname: '/welcome', params: { next: destination } }} />
         </Animated.View>}
 
         <Animated.View entering={rise(5)} layout={reflow} style={{ alignItems: 'center' }}>
@@ -301,16 +306,6 @@ export default function AuthScreen() {
       ) : (
         <>
           <Card>
-            {mode === 'register' && (
-              <Field
-                label="Full name"
-                value={name}
-                onChangeText={setName}
-                autoComplete="name"
-                required
-                maxLength={100}
-              />
-            )}
             {mode !== 'password' && (
               <Field
                 label="Email address"

@@ -16,6 +16,8 @@ import { withAlpha } from '../../lib/theme';
 import { EdgeBlur, Glass } from '../../components/glass';
 import { sharePet } from '../../components/share';
 import { TraitMeter } from './components/TraitMeter';
+import { useSavedPets } from './useSavedPets';
+import { errorMessage } from './api';
 
 const lifeStages = ['baby', 'young', 'adult', 'senior'];
 const sizes = ['small', 'medium', 'large'];
@@ -33,6 +35,7 @@ export default function NativePetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const saved=useSavedPets();
   const query = useQuery({ queryKey: ['pets', id], queryFn: () => api.pets({}, id) });
   const pet = query.data?.[0];
   const heroHeight = Math.min(Math.round(width * 1.04), 470);
@@ -91,6 +94,9 @@ export default function NativePetDetailScreen() {
           <DisplayText accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6}
             style={typeScale.largeTitle}>{pet.name}</DisplayText>
           <Text style={{ color: c.ink2, fontSize: 15 }}>{pet.breed}</Text>
+          <PillButton compact tone="secondary" icon="heart" label={saved.isSaved(pet.id)?'Saved · remove':'Save pet'}
+            loading={saved.toggle.isPending} onPress={()=>saved.toggle.mutate({pet,saved:!saved.isSaved(pet.id)})}/>
+          {saved.toggle.error&&<Text accessibilityRole="alert" style={{color:c.danger}}>{errorMessage(saved.toggle.error)}</Text>}
           {!!pet.shelter_id && <Link href={{ pathname: '/shelters/[id]', params: { id: pet.shelter_id } }} asChild>
             <PressScale accessibilityRole="link" accessibilityLabel={`Cared for by ${pet.shelter_name}`} haptic="soft"
               style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6,
@@ -148,7 +154,8 @@ export default function NativePetDetailScreen() {
       bottom: Math.max(insets.bottom - 6, 14) }}>
       <Glass delay={450} style={{ borderRadius: 36, padding: 6, flexDirection: 'row', gap: 6 }}>
         <View style={{ flex: 1 }}>
-          <PillButton tone="clear" label={`Ask about ${pet.name}`} href="/chat" />
+          <PillButton tone="clear" label={`Ask about ${pet.name}`} disabled={!pet.shelter_id}
+            href={{pathname:'/messages/new',params:{shelter:pet.shelter_id??'',listing:pet.id}}} />
         </View>
         <View style={{ flex: 1 }}>
           <PillButton tone="primary" label={available ? 'Apply to adopt' : 'On hold'} disabled={!available}

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
-import { Stack, type NativeStackHeaderItem, usePathname, useRouter } from 'expo-router';
+import { Stack, type NativeStackHeaderItem, useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,9 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
-import { AuthProvider } from '../src/modules/auth/provider';
+import { AuthProvider, useAuth } from '../src/modules/auth/provider';
+import { usePersonalProfile } from '../src/modules/onboarding/usePersonalProfile';
+import { safeDestination } from '../src/modules/onboarding/profile';
 import { Header } from '../src/components/Header';
 import { Dock, dockPaths } from '../src/components/Dock';
 import { AppearanceProvider, useTheme } from '../src/lib/appearance';
@@ -30,17 +32,41 @@ function Chrome() {
   const path = usePathname();
   const router = useRouter();
   const introShown = useRef(false);
-  const { ready } = useOnboarding();
+  const { ready, complete } = useOnboarding();
+  const { user, loading } = useAuth();
+  const profile = usePersonalProfile();
+  const params = useGlobalSearchParams<{ next?: string; edit?: string; mode?: string }>();
   const { c, dark } = useTheme();
   const workspace = path === '/dashboard' || path.startsWith('/staff/');
   // Top-level screens use the floating pill navigation instead of a back header.
   const topLevel = dockPaths.includes(path);
   useEffect(() => {
-    // A cold launch at Home plays the brand animation. Deep links keep their destination.
-    if (!ready || path !== '/' || introShown.current) return;
-    introShown.current = true;
-    router.replace('/intro');
-  }, [ready, path, router]);
+    if (!ready || loading || path === '/intro' || path === '/privacy' || path === '/auth/callback') return;
+    if (path === '/' && !introShown.current) {
+      introShown.current = true;
+      router.replace('/intro');
+      return;
+    }
+    const next = safeDestination(params.next || path);
+    if (!complete) {
+      if (path !== '/onboarding') router.replace({ pathname: '/onboarding', params: { next } });
+      return;
+    }
+    if (!user) {
+      if (path !== '/auth' && path !== '/welcome') router.replace({ pathname: '/welcome', params: { next } });
+      return;
+    }
+    // Password recovery must remain available even for incomplete profiles.
+    if (path === '/auth' && ['password','reset'].includes(params.mode || '')) return;
+    if (profile.isPending) return;
+    if (!profile.data?.completed_at || profile.error) {
+      if (path !== '/profile-setup') router.replace({ pathname: '/profile-setup', params: { next } });
+    } else if (path === '/welcome' || path === '/auth' || path === '/onboarding'
+      || (path === '/profile-setup' && params.edit !== '1')) {
+      router.replace(next as import('expo-router').Href);
+    }
+  }, [ready, complete, loading, user?.id, profile.isPending, profile.data?.completed_at, profile.error,
+    path, params.next, params.mode, params.edit, router]);
   return (
     <View style={{ flex: 1, opacity: path === '/' && !introShown.current ? 0 : 1 }}>
       <View style={{ flex: 1 }}>
@@ -83,6 +109,7 @@ function Chrome() {
           <Stack.Screen name="(tabs)" options={{ title: 'PawLink', headerShown: false }} />
           <Stack.Screen name="report" options={{ title: 'Report an animal' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="saved-pets" options={{ title: 'Saved pets' }} />
           <Stack.Screen name="pets/[id]/index" options={{ title: 'Pet profile' }} />
           <Stack.Screen name="pets/[id]/apply" options={{ title: 'Apply to adopt' }} />
           <Stack.Screen name="about" options={{ title: 'How it works' }} />
@@ -93,6 +120,8 @@ function Chrome() {
           <Stack.Screen name="auth/index" options={{ title: 'Account', headerShown: false }} />
           <Stack.Screen name="intro" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
+          <Stack.Screen name="profile-setup" options={{ headerShown: false }} />
           <Stack.Screen name="dashboard" options={{ headerShown: false }} />
           <Stack.Screen name="staff/listings/[id]" options={{ headerShown: false }} />
         </Stack>

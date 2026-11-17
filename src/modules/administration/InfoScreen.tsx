@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Animated, { FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { contactEmail, radius, shelterName } from '../../lib/theme';
+import { contactEmail, radius } from '../../lib/theme';
 import { useTheme } from '../../lib/appearance';
 import { NativePage, PillButton, type FeatherName } from '../../components/NativeUI';
 import { DisplayText, NativeText as Text, NumberText, typeScale } from '../../components/NativeTypography';
@@ -127,7 +127,7 @@ export function AboutScreen() {
   const [open, setOpen] = useState<number | null>(0);
   return <NativePage header contentContainerStyle={{ gap: 22 }}>
     <Hero icon="compass" eyebrow="GET TO KNOW PAWLINK" title="Good homes begin with good conversations."
-      subtitle={`${shelterName} brings pet care, adoption, and private rescue triage together in one place.`} />
+      subtitle="PawLink connects people with shelters for pet adoption, rescue reports, and support." />
 
     <Animated.View entering={rise(1)}>
       <Card>

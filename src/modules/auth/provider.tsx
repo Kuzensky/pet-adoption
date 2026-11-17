@@ -10,8 +10,8 @@ import {
   setProjectDemoDataActive,
 } from '../../lib/project-demo';
 import type { Role } from '../pets/types';
+import { projectIdentity, type Identity, type ShelterMembership } from './identity';
 
-type Identity = { id: string; email?: string; name: string; roles: Role[] };
 type AuthContext = {
   user: Identity | null;
   loading: boolean;
@@ -24,6 +24,9 @@ type AuthContext = {
   setProjectRole: (role: Role) => Promise<void>;
   setDemoDataEnabled: (enabled: boolean) => Promise<void>;
   updateName: (name: string) => Promise<void>;
+  activeShelterId: string | null;
+  setActiveShelterId: (id: string) => void;
+  continueAsGuest: () => Promise<void>;
 };
 const Context = createContext<AuthContext | null>(null);
 export const authRedirect = () =>
@@ -35,36 +38,38 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!isDemo);
   const [projectRole, setProjectRoleState] = useState<Role>('adopter');
-  const [demoDataEnabled, setDemoDataEnabledState] = useState(true);
+  const [demoDataEnabled, setDemoDataEnabledState] = useState(false);
+  const [activeShelterId, setShelterId] = useState<string | null>(null);
   const query = useQueryClient();
   const authGeneration = useRef(0);
   const projectRoleRef = useRef<Role>('adopter');
-  const demoDataRef = useRef(true);
+  const demoDataRef = useRef(false);
   async function load(current: Session | null) {
     const generation = ++authGeneration.current;
     setSession(current);
     if (!current || !supabase) {
       setUser(null);
+      setShelterId(null);
       setLoading(false);
       return;
     }
-    const { data, error } = await supabase
-      .from('memberships')
-      .select('role')
-      .eq('user_id', current.user.id);
+    const [membershipResult, profileResult] = await Promise.all([
+      supabase.from('memberships').select('role,organization_id').eq('user_id', current.user.id),
+      supabase.from('profiles').select('full_name').eq('id', current.user.id).single(),
+    ]);
+    const { data, error } = membershipResult;
     if (generation !== authGeneration.current) return;
-    const role = projectRoleRef.current;
+    const memberships: ShelterMembership[] = error ? [] : (data ?? []).filter(
+      (m): m is ShelterMembership => ['adopter', 'volunteer', 'staff', 'admin'].includes(m.role));
+    setShelterId(previous => memberships.some(m => m.organization_id === previous && m.role !== 'adopter')
+      ? previous : memberships.find(m => m.role !== 'adopter')?.organization_id ?? null);
     setUser({
       id: current.user.id,
       email: current.user.email,
-      name: current.user.user_metadata.full_name || 'Friend',
-      roles: isDemo ? error
-        ? ['adopter']
-        : (data ?? [])
-            .map((m) => m.role)
-            .filter((role): role is Role =>
-              ['adopter', 'volunteer', 'staff', 'admin'].includes(role),
-            ) : role === 'adopter' ? ['adopter'] : ['adopter', role],
+      name: profileResult.data?.full_name || current.user.user_metadata.full_name || 'Friend',
+      roles: ['adopter'],
+      memberships,
+      isGuest: current.user.is_anonymous === true,
     });
     setLoading(false);
   }
@@ -77,10 +82,6 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       setProjectRoleState(preferences.role);
       setDemoDataEnabledState(preferences.dataEnabled);
       setProjectDemoDataActive(preferences.dataEnabled);
-      setUser(current => current ? {
-        ...current,
-        roles: preferences.role === 'adopter' ? ['adopter'] : ['adopter', preferences.role],
-      } : current);
       // Only refetch when the saved data source differs from the default (live data).
       if (preferences.dataEnabled) void query.resetQueries();
     });
@@ -128,6 +129,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     query.clear();
     setUser(null);
     setSession(null);
+    setShelterId(null);
   }
   function demoLogin(role: Role) {
     if (!isDemo) {
@@ -147,15 +149,15 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
               : 'Sam',
       email: `${role}@example.org`,
       roles: role === 'adopter' ? ['adopter'] : ['adopter', role],
+      memberships: [],
+      isGuest: false,
     });
+    setProjectRoleState(role);
+    projectRoleRef.current = role;
   }
   async function setProjectRole(role: Role) {
     projectRoleRef.current = role;
     setProjectRoleState(role);
-    setUser(current => current ? {
-      ...current,
-      roles: role === 'adopter' ? ['adopter'] : ['adopter', role],
-    } : current);
     query.clear();
     await saveProjectDemoPreferences({ role, dataEnabled: demoDataRef.current });
   }
@@ -176,9 +178,22 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     if (error) throw error;
     setUser(current => current ? { ...current, name } : current);
   }
+  function setActiveShelterId(id: string) {
+    if (!user?.memberships.some(m => m.organization_id === id && m.role !== 'adopter')) return;
+    query.clear();
+    setShelterId(id);
+  }
+  async function continueAsGuest() {
+    if (!supabase) throw new Error('Connect Supabase to save your guest profile.');
+    const { data, error } = await supabase.auth.signInAnonymously();
+    if (error) throw error;
+    await load(data.session);
+  }
+  const visibleUser = projectIdentity(user, demoDataEnabled || isDemo, projectRole, activeShelterId);
   return (
-    <Context.Provider value={{ user, loading, session, refresh, signOut, demoLogin, projectRole,
-      demoDataEnabled, setProjectRole, setDemoDataEnabled, updateName }}>
+    <Context.Provider value={{ user: visibleUser, loading, session, refresh, signOut, demoLogin, projectRole,
+      demoDataEnabled, setProjectRole, setDemoDataEnabled, updateName, activeShelterId,
+      setActiveShelterId, continueAsGuest }}>
       {children}
     </Context.Provider>
   );

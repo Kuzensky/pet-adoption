@@ -15,6 +15,7 @@ import { SegmentedBar, Shimmer, StatNumber, StepTrack } from '../../components/f
 import { useToast } from '../../components/ToastProvider';
 import { useTheme } from '../../lib/appearance';
 import type { Palette } from '../../lib/theme';
+import { ApplicationDraftList } from '../applications/ApplicationDraftList';
 
 /** Card edge: a hairline on dark canvases, a soft drop on light ones. */
 const chrome = (c: Palette): ViewStyle => c.mode === 'dark'
@@ -127,6 +128,8 @@ function UpdateCard({ item, index, onRead }: { item: Notification; index: number
       <Text style={{ flex: 1, fontWeight: '700', fontSize: 15 }}>{item.title}</Text>
     </View>
     <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20 }}>{item.body}</Text>
+    {item.target_type==='conversation'&&item.target_id&&<TextAction label="Open conversation"
+      href={{pathname:'/messages/[id]',params:{id:item.target_id}}}/>}
     {unread && <Animated.View exiting={FadeOut.duration(180)}>
       <TextAction label="Mark as read" onPress={() => onRead(item.id)} />
     </Animated.View>}
@@ -164,7 +167,8 @@ export default function NativeActivityScreen() {
   const total = myNotifications.length;
 
   return <NativePage safeTop>
-    <Animated.View entering={rise(0)}><NativeTitle title="Activity" /></Animated.View>
+    <Animated.View entering={rise(0)}><NativeTitle title="My Journey" /></Animated.View>
+    {!!user&&<ApplicationDraftList/>}
     {!user ? <Animated.View entering={rise(1)}>
       <Surface style={{ alignItems: 'center', paddingVertical: 36, gap: 12, overflow: 'hidden' }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentSoft, alignItems: 'center',

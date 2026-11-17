@@ -49,7 +49,7 @@ export default function ListingEditorScreen() {
   useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, signOut, activeShelterId } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
   const staff = !!user?.roles.some((r) => r === 'staff' || r === 'admin');
@@ -78,6 +78,7 @@ export default function ListingEditorScreen() {
     mutationFn: async (data: ListingInput) => {
       const normalized = {
         ...data,
+        organization_id: activeShelterId,
         temperament: data.temperament
           .split(',')
           .map((t) => t.trim())

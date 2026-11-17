@@ -7,7 +7,8 @@ alter table public.organizations
   add column address text check (address is null or length(address) between 1 and 200),
   add column phone text check (phone is null or length(phone) between 1 and 40),
   add column email text check (email is null or length(email) between 3 and 120),
-  add column description text check (description is null or length(description) between 1 and 600);
+  add column description text check (description is null or length(description) between 1 and 600),
+  add column photo_url text check (photo_url is null or (photo_url like 'https://%' and length(photo_url) <= 500));
 
 -- Animals are now listed per shelter.
 create index if not exists animals_organization_id_idx on public.animals (organization_id);
@@ -50,10 +51,10 @@ grant execute on function public.get_public_pets(text, text, text, text, text, t
 -- definer because listings are staff-only under RLS; it exposes counts only.
 create function public.get_shelters(p_id uuid default null)
 returns table(id uuid, name text, city text, address text, phone text, email text, description text,
-  in_care bigint, on_hold bigint)
+  photo_url text, in_care bigint, on_hold bigint)
 language sql stable security definer set search_path = ''
 as $$
-  select o.id, o.name, o.city, o.address, o.phone, o.email, o.description,
+  select o.id, o.name, o.city, o.address, o.phone, o.email, o.description, o.photo_url,
     count(l.id) filter (where a.status = 'in_care'),
     count(l.id) filter (where a.status = 'on_hold')
   from public.organizations o

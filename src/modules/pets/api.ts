@@ -51,6 +51,7 @@ async function signMedia(pet: Pet): Promise<Pet> {
   return { ...pet, media };
 }
 export const api = {
+  async publicPetPhoto(pet:Pet):Promise<Pet>{return useDemoData()?quarantinePetMedia(pet):signMedia(pet);},
   async pets(filters: Filters = {}, id?: string): Promise<Pet[]> {
     if (useDemoData()) {
       const pets = demo.pets.filter(

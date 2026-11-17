@@ -638,10 +638,25 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      set_saved_pet: { Args: { p_listing: string; p_saved: boolean }; Returns: undefined };
+      get_saved_pets: { Args: Record<string, never>; Returns: Json };
+      get_application_drafts: { Args: Record<string, never>; Returns: Json };
+      save_application_draft: { Args: { p_listing: string; p_answers: Json }; Returns: Json };
+      delete_application_draft: { Args: { p_listing: string }; Returns: undefined };
       accept_assignment: {
         Args: { p_id: string; p_reason: string };
         Returns: undefined;
       };
+      get_conversations: { Args: { p_shelter?: string; p_before?: string }; Returns: Json };
+      get_conversation: { Args: { p_id: string }; Returns: Json };
+      find_shelter_conversation: { Args: { p_shelter: string; p_customer?: string }; Returns: Json };
+      get_conversation_messages: { Args: { p_id: string; p_before?: number }; Returns: Json };
+      send_shelter_message: { Args: { p_payload: Json; p_key: string }; Returns: Json };
+      mark_conversation_read: { Args: { p_id: string; p_seq: number }; Returns: undefined };
+      report_conversation: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      restrict_conversation: { Args: { p_id: string; p_restricted: boolean; p_reason: string }; Returns: undefined };
+      assign_conversation: { Args: { p_id: string; p_staff?: string | null }; Returns: undefined };
+      get_conversation_reports: { Args: { p_shelter: string }; Returns: Json };
       approve_application: {
         Args: { p_checklist: Json; p_id: string; p_reason: string };
         Returns: undefined;
@@ -739,7 +754,7 @@ export type Database = {
         }[];
       };
       get_delivery_health: {
-        Args: never;
+        Args: { p_shelter?: string };
         Returns: {
           delivered: number;
           failed: number;
@@ -789,11 +804,14 @@ export type Database = {
           phone: string | null;
           email: string | null;
           description: string | null;
+          photo_url: string | null;
           in_care: number;
           on_hold: number;
         }[];
       };
       update_my_name: { Args: { p_full_name: string }; Returns: undefined };
+      get_my_adopter_profile: { Args: Record<string, never>; Returns: Json };
+      save_my_adopter_profile: { Args: { p_data: Json; p_complete?: boolean }; Returns: Json };
       ingest_rescue_report: {
         Args: {
           p_data: Json;
@@ -817,7 +835,7 @@ export type Database = {
         Returns: undefined;
       };
       request_volunteer_access: {
-        Args: { p_reason: string };
+        Args: { p_reason: string; p_shelter?: string };
         Returns: undefined;
       };
       resolve_rescue_report: {
@@ -840,6 +858,7 @@ export type Database = {
       };
       set_member_role: {
         Args: {
+          p_shelter?: string;
           p_grant: boolean;
           p_reason: string;
           p_role: string;

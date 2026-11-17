@@ -79,6 +79,8 @@ beforeAll(async () => {
     );
   for (const role of ['staff', 'admin', 'volunteer'] as const)
     await db.query('insert into public.memberships(user_id,role) values($1,$2)', [ids[role], role]);
+  await db.exec(`insert into public.adopter_profiles(user_id,age,city,contact,consent_version,completed_at)
+    select id,25,'Test city',email,'2026-11-v1',now() from auth.users;`);
   await db.query("insert into public.animals(id,name) values($1,'Test pet')", [animal]);
   await db.query(
     `insert into public.pet_listings(id,animal_id,name,species,breed,age_group,age_label,size,sex,description,care_requirements,status) values($1,$2,'Test pet','dog','Mix','young','2 years','medium','male','A friendly pet who needs a loving home.','Daily walks and regular care.','published')`,
@@ -100,6 +102,264 @@ afterAll(async () => {
 });
 
 describe('database security and adoption invariants', () => {
+  it('persists saved pets privately and retains their public identity after adoption', async () => {
+    await as('adopter');
+    await rpc('set_saved_pet',listing,true);
+    await rpc('set_saved_pet',listing,true);
+    const saved=await rpc('get_saved_pets') as {pet:Record<string,unknown>;is_listed:boolean}[];
+    expect(saved).toHaveLength(1);expect(saved[0].pet.name).toBe('Test pet');
+    expect(saved[0].pet).not.toHaveProperty('internal_notes');
+    await as('other');expect(await rpc('get_saved_pets')).toEqual([]);
+    expect((await db.query('select * from public.saved_pets')).rows).toHaveLength(0);
+    await db.exec('reset role');await db.query("update public.animals set status='adopted' where id=$1",[animal]);
+    await as('adopter');
+    const archived=await rpc('get_saved_pets') as {pet:Record<string,unknown>;is_listed:boolean}[];
+    expect(archived[0].pet.name).toBe('Test pet');expect(archived[0].pet.availability).toBe('adopted');expect(archived[0].is_listed).toBe(false);
+    await rpc('set_saved_pet',listing,false);expect(await rpc('get_saved_pets')).toEqual([]);
+  });
+  it('resumes partial application answers with one stable submission key and removes the draft on submit', async () => {
+    await as('adopter');
+    const first=await rpc('save_application_draft',listing,{home:'Started answer'}) as Record<string,unknown>;
+    const second=await rpc('save_application_draft',listing,answers) as Record<string,unknown>;
+    expect(second.idempotency_key).toBe(first.idempotency_key);
+    await as('other');expect(await rpc('get_application_drafts')).toEqual([]);
+    expect((await db.query('select * from public.application_drafts')).rows).toHaveLength(0);
+    await rpc('delete_application_draft',listing);
+    await as('adopter');
+    const drafts=await rpc('get_application_drafts') as Record<string,unknown>[];
+    expect(drafts).toHaveLength(1);expect(drafts[0].answers).toEqual(answers);
+    const application=await rpc('submit_application',listing,answers,first.idempotency_key);
+    expect(await rpc('get_application_drafts')).toEqual([]);
+    expect(await rpc('submit_application',listing,answers,first.idempotency_key)).toBe(application);
+  });
+  it('does not let a caller hide arbitrary fields in an adoption draft', async () => {
+    await as('adopter');
+    await expect(rpc('save_application_draft',listing,{adopter_id:ids.other,status:'approved'})).rejects.toThrow(/valid application answers/);
+  });
+  it('shares sanitized attachment metadata only with the conversation participants', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001',path=`${shelter}/${ids.adopter}/photo.jpg`;
+    await db.query("insert into storage.objects(bucket_id,name) values('chat-attachments',$1)",[path]);
+    await as('service_role');
+    const attachment=await rpc('register_chat_attachment',ids.adopter,shelter,ids.adopter,path,'A photo of my garden') as Record<string,unknown>;
+    await as('adopter');
+    const sent=await rpc('send_shelter_message',{shelter_id:shelter,body:'',attachment_id:attachment.id},crypto.randomUUID()) as Record<string,unknown>;
+    expect(sent.attachment).toMatchObject({path,alt_text:'A photo of my garden'});
+    await as('other');
+    expect((await db.query("select name from storage.objects where bucket_id='chat-attachments'")).rows).toHaveLength(0);
+    await expect(rpc('send_shelter_message',{shelter_id:shelter,body:'Stolen image',attachment_id:attachment.id},crypto.randomUUID()))
+      .rejects.toThrow(/does not belong/);
+  });
+  it('allows the authorized shelter staff to read a shared photo but denies staff from other shelters', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001',path=`${shelter}/${ids.adopter}/shared.jpg`;
+    await db.query("insert into storage.objects(bucket_id,name) values('chat-attachments',$1)",[path]);
+    await as('service_role');
+    const attachment=await rpc('register_chat_attachment',ids.adopter,shelter,ids.adopter,path,'A shared photo') as Record<string,unknown>;
+    await as('adopter');await rpc('send_shelter_message',{shelter_id:shelter,body:'',attachment_id:attachment.id},crypto.randomUUID());
+    await as('staff');expect((await db.query("select name from storage.objects where bucket_id='chat-attachments'")).rows).toHaveLength(1);
+    await db.exec('reset role');await db.query("delete from public.memberships where user_id=$1 and role='staff'",[ids.staff]);
+    const otherShelter=crypto.randomUUID();await db.query("insert into public.organizations(id,name) values($1,'Other shelter')",[otherShelter]);
+    await db.query("insert into public.memberships(user_id,organization_id,role) values($1,$2,'staff')",[ids.staff,otherShelter]);
+    await as('staff');expect((await db.query("select name from storage.objects where bucket_id='chat-attachments'")).rows).toHaveLength(0);
+  });
+  it('lets a shelter administrator review reports while denying unrelated people', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001';
+    await as('adopter');
+    const sent=await rpc('send_shelter_message',{shelter_id:shelter,body:'Hello'},crypto.randomUUID()) as Record<string,unknown>;
+    await rpc('report_conversation',sent.conversation_id,'Please review this conversation');
+    await as('admin');expect((await rpc('get_conversation_reports',shelter) as unknown[])).toHaveLength(1);
+    await as('staff');await expect(rpc('get_conversation_reports',shelter)).rejects.toThrow(/Administrator/);
+  });
+  it('never trusts a caller-supplied message sender or allows direct table writes', async () => {
+    await as('adopter');
+    const sent=await rpc('send_shelter_message',{shelter_id:'00000000-0000-0000-0000-000000000001',body:'Hello',sender_id:ids.admin,sender_side:'shelter'},crypto.randomUUID()) as Record<string,unknown>;
+    expect(sent.sender_id).toBe(ids.adopter);expect(sent.sender_side).toBe('customer');
+    await expect(db.query('update public.messages set body=$1 where id=$2',['Forged',sent.id])).rejects.toThrow(/permission denied/);
+  });
+  it('creates a conversation only on first send and reuses it for pet inquiries', async () => {
+    await as('adopter');
+    const shelter='00000000-0000-0000-0000-000000000001';
+    expect(await rpc('find_shelter_conversation',shelter)).toBeNull();
+    const first=await rpc('send_shelter_message',{shelter_id:shelter,body:'May I meet this pet?',context_type:'listing',context_id:listing},crypto.randomUUID()) as Record<string,unknown>;
+    const second=await rpc('send_shelter_message',{shelter_id:shelter,body:'I can visit next week.'},crypto.randomUUID()) as Record<string,unknown>;
+    expect(first.conversation_id).toBe(second.conversation_id);
+    expect(first.context_name).toBe('Test pet');
+    expect(first.sender_name).toBe('adopter');
+    expect(first.sender_side).toBe('customer');
+    expect(first).not.toHaveProperty('client_payload');
+    const threads=await rpc('get_conversations') as Record<string,unknown>[];
+    expect(threads).toHaveLength(1);
+  });
+  it('keeps different customers and shelters in separate conversations', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001';
+    await as('adopter');
+    const first=await rpc('send_shelter_message',{shelter_id:shelter,body:'My private question'},crypto.randomUUID()) as Record<string,unknown>;
+    await as('other');
+    const second=await rpc('send_shelter_message',{shelter_id:shelter,body:'My other question'},crypto.randomUUID()) as Record<string,unknown>;
+    expect(first.conversation_id).not.toBe(second.conversation_id);
+    expect((await db.query('select * from public.messages')).rows).toHaveLength(1);
+    await expect(rpc('get_conversation_messages',first.conversation_id)).rejects.toThrow(/not accessible/);
+  });
+  it('derives shelter reply authorship and read receipts from the authenticated actor', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001';
+    await as('adopter');
+    const sent=await rpc('send_shelter_message',{shelter_id:shelter,body:'Hello'},crypto.randomUUID()) as Record<string,unknown>;
+    await as('staff');
+    const inbox=await rpc('get_conversations',shelter) as Record<string,unknown>[];
+    expect(inbox[0].unread_count).toBe(1);
+    await rpc('mark_conversation_read',sent.conversation_id,sent.seq);
+    const reply=await rpc('send_shelter_message',{shelter_id:shelter,customer_id:ids.adopter,body:'We can arrange a visit.'},crypto.randomUUID()) as Record<string,unknown>;
+    expect(reply.sender_side).toBe('shelter'); expect(reply.sender_id).toBe(ids.staff);
+    await as('adopter');
+    const detail=await rpc('get_conversation',sent.conversation_id) as Record<string,unknown>;
+    expect(detail.other_read_seq).toBe(sent.seq); expect(detail.unread_count).toBe(1);
+  });
+  it('makes message retries idempotent and rejects payload changes', async () => {
+    await as('adopter');
+    const key=crypto.randomUUID(), payload={shelter_id:'00000000-0000-0000-0000-000000000001',body:'One message'};
+    const first=await rpc('send_shelter_message',payload,key);
+    expect(await rpc('send_shelter_message',payload,key)).toEqual(first);
+    expect((await db.query('select id from public.messages')).rows).toHaveLength(1);
+    await expect(rpc('send_shelter_message',{...payload,body:'Changed'},key)).rejects.toThrow(/retry changed/);
+  });
+  it('does not let an adopter impersonate another customer', async () => {
+    await as('adopter');
+    await expect(rpc('send_shelter_message',{shelter_id:'00000000-0000-0000-0000-000000000001',customer_id:ids.other,body:'Forged customer'},crypto.randomUUID()))
+      .rejects.toThrow(/permission/);
+  });
+  it('rejects a pet context that belongs to a different shelter', async () => {
+    const shelter2=crypto.randomUUID();
+    await db.query("insert into public.organizations(id,name) values($1,'Another shelter')",[shelter2]);
+    await as('adopter');
+    await expect(rpc('send_shelter_message',{shelter_id:shelter2,body:'Wrong destination',context_type:'listing',context_id:listing},crypto.randomUUID()))
+      .rejects.toThrow(/does not belong/);
+  });
+  it('revokes inbox, message, and receipt access when staff membership is removed', async () => {
+    await as('adopter');
+    const shelter='00000000-0000-0000-0000-000000000001';
+    const sent=await rpc('send_shelter_message',{shelter_id:shelter,body:'Private'},crypto.randomUUID()) as Record<string,unknown>;
+    await db.exec('reset role');
+    await db.query("delete from public.memberships where user_id=$1 and role='staff'",[ids.staff]);
+    await as('staff');
+    expect((await db.query('select * from public.messages')).rows).toHaveLength(0);
+    await expect(rpc('mark_conversation_read',sent.conversation_id,sent.seq)).rejects.toThrow(/not accessible/);
+  });
+  it('lets an administrator pause customer messaging while history and staff replies remain available', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001';
+    await as('adopter');
+    const sent=await rpc('send_shelter_message',{shelter_id:shelter,body:'Hello'},crypto.randomUUID()) as Record<string,unknown>;
+    await as('admin'); await rpc('restrict_conversation',sent.conversation_id,true,'Repeated abusive messages');
+    await as('staff');
+    await rpc('send_shelter_message',{shelter_id:shelter,customer_id:ids.adopter,body:'Your application updates remain available.'},crypto.randomUUID());
+    await as('adopter');
+    expect((await rpc('get_conversation_messages',sent.conversation_id) as unknown[])).toHaveLength(3);
+    await expect(rpc('send_shelter_message',{shelter_id:shelter,body:'Blocked'},crypto.randomUUID())).rejects.toThrow(/paused/);
+  });
+  it('paginates message history without repeating messages and keeps read positions monotonic', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001';
+    await as('adopter');
+    const first=await rpc('send_shelter_message',{shelter_id:shelter,body:'First'},crypto.randomUUID()) as Record<string,unknown>;
+    const second=await rpc('send_shelter_message',{shelter_id:shelter,body:'Second'},crypto.randomUUID()) as Record<string,unknown>;
+    const earlier=await rpc('get_conversation_messages',first.conversation_id,second.seq) as Record<string,unknown>[];
+    expect(earlier.map(m=>m.id)).toEqual([first.id]);
+    await rpc('mark_conversation_read',first.conversation_id,second.seq);
+    await rpc('mark_conversation_read',first.conversation_id,first.seq);
+    expect((await db.query<{last_read_seq:number}>('select last_read_seq from public.conversation_reads')).rows[0].last_read_seq).toBe(second.seq);
+  });
+  it('isolates private animal records and edit commands across shelters', async () => {
+    const shelter2 = crypto.randomUUID(), animal2 = crypto.randomUUID(), listing2 = crypto.randomUUID();
+    await db.query("insert into public.organizations(id,name) values($1,'Second shelter')", [shelter2]);
+    await db.query("insert into public.animals(id,organization_id,name,internal_notes) values($1,$2,'Private cat','Only shelter two')", [animal2,shelter2]);
+    await db.query(`insert into public.pet_listings(id,animal_id,name,species,breed,age_group,age_label,size,sex,description,care_requirements)
+      values($1,$2,'Private cat','cat','Mix','young','1 year','small','female','A cat currently in private intake.','Daily care and enrichment.')`, [listing2,animal2]);
+    await as('staff');
+    expect((await db.query<{ id: string }>('select id from public.animals')).rows.map(x => x.id)).toEqual([animal]);
+    await expect(rpc('edit_listing',listing2,1,{},'An unauthorized edit')).rejects.toThrow(/this shelter/);
+  });
+  it('does not let another shelter administrator review an application or list it through the RPC', async () => {
+    const application = await apply();
+    await db.exec('reset role');
+    const shelter2 = crypto.randomUUID();
+    await db.query("insert into public.organizations(id,name) values($1,'Other shelter')", [shelter2]);
+    await db.query("delete from public.memberships where user_id=$1 and role='staff'", [ids.staff]);
+    await db.query("insert into public.memberships(user_id,organization_id,role) values($1,$2,'admin')", [ids.staff,shelter2]);
+    await as('staff');
+    expect(await rpc('get_applications')).toEqual([]);
+    await expect(rpc('start_application_review',application,'Cross shelter review')).rejects.toThrow(/this shelter/);
+  });
+  it('does not allow an administrator to grant roles at another shelter', async () => {
+    const shelter2 = crypto.randomUUID();
+    await db.query("insert into public.organizations(id,name) values($1,'Other shelter')", [shelter2]);
+    await as('admin');
+    await expect(rpc('set_member_role',ids.other,'admin',true,'Grant to another shelter',shelter2)).rejects.toThrow(/this shelter/);
+  });
+  it('rejects a media actor whose staff membership belongs to a different shelter', async () => {
+    const shelter2 = crypto.randomUUID();
+    await db.query("insert into public.organizations(id,name) values($1,'Other shelter')", [shelter2]);
+    await db.query("delete from public.memberships where user_id=$1 and role='staff'", [ids.staff]);
+    await db.query("insert into public.memberships(user_id,organization_id,role) values($1,$2,'staff')", [ids.staff,shelter2]);
+    await as('service_role');
+    await db.exec('savepoint denied_upload');
+    await expect(rpc('authorize_media_upload',ids.staff,listing)).rejects.toThrow(/this shelter/);
+    await db.exec('rollback to savepoint denied_upload');
+    await expect(rpc('attach_cloudinary_pet_media',ids.staff,listing,`pawlink/pets/${listing}/${crypto.randomUUID()}`,'A pet photo')).rejects.toThrow(/this shelter/);
+  });
+  it('allows Cloudinary media only for staff of the owning shelter and keeps the RPC service-only', async () => {
+    await db.query("update public.pet_listings set status='draft' where id=$1",[listing]);
+    await as('staff');
+    const publicId=`pawlink/pets/${listing}/${crypto.randomUUID()}`;
+    await db.exec('savepoint denied_direct_upload');
+    await expect(rpc('attach_cloudinary_pet_media',ids.staff,listing,publicId,'A new pet photo')).rejects.toThrow(/permission denied/);
+    await db.exec('rollback to savepoint denied_direct_upload');
+    await as('service_role');
+    const mediaId=await rpc('attach_cloudinary_pet_media',ids.staff,listing,publicId,'A new pet photo');
+    expect((await query(`select path from public.pet_media where id='${mediaId}'`))[0].path).toBe(publicId);
+  });
+  it('does not expose an unrelated adopter in a global staff directory', async () => {
+    await as('staff');
+    expect((await db.query('select id from public.profiles where id=$1', [ids.other])).rows).toHaveLength(0);
+    await as('adopter');
+    await rpc('submit_application',listing,answers,crypto.randomUUID());
+    await as('staff');
+    expect((await db.query('select id from public.profiles where id=$1', [ids.adopter])).rows).toHaveLength(1);
+  });
+  it('saves private onboarding drafts, resumes them, and completes with consent', async () => {
+    await db.query('delete from public.adopter_profiles where user_id=$1', [ids.adopter]);
+    await as('adopter');
+    expect(await rpc('get_my_adopter_profile')).toBeNull();
+    const draft = { full_name: 'Alex Adopter', age: 16, city: 'Pasig', species: ['cat'],
+      pet_ages: ['senior'], pet_sizes: ['small'], onboarding_step: 2, home: {} };
+    await rpc('save_my_adopter_profile', draft, false);
+    const resumed = await rpc('get_my_adopter_profile') as Record<string, unknown>;
+    expect(resumed.onboarding_step).toBe(2);
+    expect(resumed.completed_at).toBeNull();
+    await rpc('save_my_adopter_profile', { ...draft, consent_version: '2026-11-v1' }, true);
+    expect((await rpc('get_my_adopter_profile') as Record<string, unknown>).completed_at).not.toBeNull();
+    await as('other');
+    expect((await db.query('select * from public.adopter_profiles')).rows).toHaveLength(1);
+    expect((await rpc('get_my_adopter_profile') as Record<string, unknown>).user_id).toBe(ids.other);
+  });
+  it('allows an unverified guest identity to apply after onboarding and preserves its profile snapshot', async () => {
+    await db.query('update auth.users set email_confirmed_at=null where id=$1', [ids.other]);
+    const id = await apply('other');
+    await rpc('save_my_adopter_profile', { full_name: 'Updated Name', age: 30, city: 'New city',
+      consent_version:'2026-11-v1' }, true);
+    const rows = await query(`select profile_snapshot from public.adoption_applications where id='${id}'`);
+    expect(rows[0].profile_snapshot).toMatchObject({ age:25, city:'Test city', full_name:'other' });
+  });
+  it('requires onboarding before an authenticated identity can apply', async () => {
+    await db.query('delete from public.adopter_profiles where user_id=$1', [ids.adopter]);
+    await as('adopter');
+    await expect(rpc('submit_application',listing,answers,crypto.randomUUID())).rejects.toThrow(/Complete your profile/);
+  });
+  it('requires consent and valid profile fields before completion', async () => {
+    await as('adopter');
+    await expect(rpc('save_my_adopter_profile', { full_name: 'Alex', age: 20, city: 'Pasig' }, true))
+      .rejects.toThrow(/consent/);
+  });
+  it('denies profile RPCs to unauthenticated visitors', async () => {
+    await as('anon');
+    await expect(rpc('save_my_adopter_profile', {}, false)).rejects.toThrow(/permission denied/);
+  });
   it('lets a signed-in user update only their own display name', async () => {
     await as('adopter');
     await rpc('update_my_name', 'Christian Nayre');

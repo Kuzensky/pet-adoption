@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams } from 'expo-router';
@@ -18,6 +18,8 @@ import { Shimmer } from '../../components/fx';
 import { haptics, rise } from '../../components/motion';
 import { useTheme } from '../../lib/appearance';
 import { ApplyFormField, ApplyProgress, ConsentCheck, NoticeRow } from './components/ApplyControls';
+import { useApplicationDrafts } from './useApplicationDrafts';
+import { usePersonalProfile } from '../onboarding/usePersonalProfile';
 
 /** Eyebrow, heading and a check that lights up once the section's answers pass validation. */
 function SectionHead({ step, title, done }: { step: string; title: string; done: boolean }) {
@@ -44,6 +46,10 @@ export default function ApplyScreen() {
   const queryClient = useQueryClient();
   const key = useRef(Crypto.randomUUID());
   const [done, setDone] = useState('');
+  const drafts=useApplicationDrafts();const personal=usePersonalProfile();
+  const [draftReady,setDraftReady]=useState(false);const [draftNotice,setDraftNotice]=useState('');
+  const [draftError,setDraftError]=useState('');const initialized=useRef('');
+  const submitting=useRef(false);const saveChain=useRef<Promise<unknown>>(Promise.resolve());
   const pet = useQuery({ queryKey: ['pets', id], queryFn: () => api.pets({}, id) });
   const form = useForm<ApplicationInput>({
     resolver: zodResolver(applicationSchema),
@@ -56,6 +62,34 @@ export default function ApplyScreen() {
     },
   });
   const values = form.watch();
+  const signature=JSON.stringify(values);
+  useEffect(()=>{
+    const workspace=`${drafts.workspaceKey}.${id}`;
+    if(!user||drafts.isPending||personal.isPending||drafts.error||personal.error||initialized.current===workspace)return;
+    const existing=drafts.data?.find(row=>row.listing_id===id);const profile=personal.data;
+    const home=[profile?.home.housing,profile?.home.pets&&`Other pets: ${profile.home.pets}`,
+      profile?.home.children&&`Children: ${profile.home.children}`].filter(Boolean).join('\n');
+    form.reset({home,experience:profile?.home.experience??'',care_plan:'',contact:profile?.contact||user.email||'',
+      ...existing?.answers,consent:false});
+    if(existing)key.current=existing.idempotency_key;
+    initialized.current=workspace;setDraftReady(true);
+  },[drafts.workspaceKey,id,drafts.isPending,personal.isPending,drafts.data,personal.data,drafts.error,personal.error,user?.id]);
+  function persistDraft(data:ApplicationInput){
+    const operation=saveChain.current.catch(()=>{}).then(async()=>{
+      const saved=await drafts.saveDraft(id,data);key.current=saved.idempotency_key;
+      setDraftNotice('Draft saved. You can continue from My Journey.');setDraftError('');return saved;
+    });
+    saveChain.current=operation;return operation;
+  }
+  useEffect(()=>{
+    if(!draftReady||done||submitting.current||drafts.isPending||personal.isPending
+      ||initialized.current!==`${drafts.workspaceKey}.${id}`)return;
+    setDraftNotice('Saving draft…');
+    const timer=setTimeout(()=>{if(!submitting.current)void persistDraft(JSON.parse(signature)).catch(e=>{
+      setDraftNotice('');setDraftError(errorMessage(e));
+    });},700);
+    return()=>clearTimeout(timer);
+  },[signature,draftReady,done,id,drafts.workspaceKey,drafts.isPending,personal.isPending]);
   // Each answer counts only once it would pass its own validation rule.
   const ready = {
     contact: applicationSchema.shape.contact.safeParse(values.contact).success,
@@ -66,9 +100,14 @@ export default function ApplyScreen() {
   };
   const readyCount = Object.values(ready).filter(Boolean).length;
   const mutation = useMutation({
-    mutationFn: (data: ApplicationInput) => api.submitApplication(id, data, key.current, user!.id),
+    mutationFn: async (data: ApplicationInput) => {
+      submitting.current=true;
+      await saveChain.current.catch(()=>{});
+      return api.submitApplication(id,data,key.current,user!.id);
+    },
     onSuccess: (appId) => {
       setDone(appId);
+      void drafts.removeDraft(id).catch(()=>{});
       void queryClient.invalidateQueries();
       if (Platform.OS !== 'web') {
         haptics.success();
@@ -76,11 +115,12 @@ export default function ApplyScreen() {
       }
     },
     onError: (error) => {
+      submitting.current=false;
       if (Platform.OS !== 'web') showToast({ title: 'Could not send application', message: errorMessage(error), tone: 'error' });
     },
   });
 
-  if (loading || pet.isLoading)
+  if (loading || pet.isLoading || (!!user&&(drafts.isPending||personal.isPending)))
     return <NativePage header>
       <Shimmer style={{ height: 120, borderRadius: 24 }} />
       <Shimmer style={{ height: 110, borderRadius: 28 }} />
@@ -109,13 +149,13 @@ export default function ApplyScreen() {
         </Text>
       </Animated.View>
       <Animated.View entering={rise(1)} style={{ marginTop: 8 }}>
-        <PillButton label="View my applications" href="/dashboard" />
+          <PillButton label="View my applications" href="/activity" />
       </Animated.View>
     </NativePage>;
-  if (pet.error)
+  if (pet.error||drafts.error||personal.error)
     return <NativePage header>
-      <NativeEmpty title="Couldn’t load this pet" body={errorMessage(pet.error)}>
-        <TextAction label="Try again" onPress={() => void pet.refetch()} />
+      <NativeEmpty title="Couldn’t load your application" body={errorMessage(pet.error??drafts.error??personal.error)}>
+        <TextAction label="Try again" onPress={() => {void pet.refetch();void drafts.refetch();void personal.refetch();}} />
       </NativeEmpty>
     </NativePage>;
   if (!pet.data?.[0] || pet.data[0].availability !== 'in_care')
@@ -177,6 +217,10 @@ export default function ApplyScreen() {
     </Animated.View>
 
     <Animated.View entering={rise(6)} style={{ gap: 12 }}>
+      {!!draftNotice&&<NoticeRow>{draftNotice}</NoticeRow>}
+      {!!draftError&&<NoticeRow tone="error">{draftError}</NoticeRow>}
+      <PillButton tone="secondary" label="Save draft" disabled={mutation.isPending||!draftReady}
+        onPress={()=>void persistDraft(form.getValues()).catch(e=>setDraftError(errorMessage(e)))}/>
       {!!mutation.error && <NoticeRow tone="error">{errorMessage(mutation.error)}</NoticeRow>}
       <PillButton label={mutation.isPending ? 'Sending…' : 'Submit application'} disabled={mutation.isPending}
         onPress={form.handleSubmit((data) => mutation.mutate(data), () => haptics.warn())} />
