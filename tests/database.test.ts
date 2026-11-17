@@ -104,6 +104,52 @@ afterAll(async () => {
 });
 
 describe('database security and adoption invariants', () => {
+  it('routes persistent guest rescue reports only to the explicitly selected shelter', async () => {
+    const selected='00000000-0000-0000-0000-000000000099';
+    await db.query('insert into public.organizations(id,name) values($1,$2)',[selected,'Receiving shelter']);
+    await db.query('update auth.users set is_anonymous=true where id=$1',[ids.adopter]);
+    await as('service_role');
+    const data={organization_id:selected,consent:true,reporter_name:'Guest reporter',reporter_contact:'09000000000',
+      description:'A small dog appears injured near the roadside.',location_details:'Private landmark beside the blue gate',urgency:'normal',idempotency_key:crypto.randomUUID()};
+    const id=await rpc('ingest_rescue_report',data,ids.adopter,'routing-test','hash');
+    expect(await rpc('ingest_rescue_report',data,ids.adopter,'routing-test','hash')).toBe(id);
+    await as('staff');expect((await db.query('select * from public.rescue_reports')).rows).toHaveLength(0);
+    await as('adopter');const report=(await db.query<Record<string,unknown>>('select * from public.rescue_reports')).rows[0];
+    expect(report.organization_id).toBe(selected);
+    const notification=(await db.query<Record<string,unknown>>('select * from public.notifications')).rows.find(n=>n.target_id===id);
+    expect(notification?.organization_id).toBe(selected);expect(notification?.target_type).toBe('rescue');
+  });
+  it('requires a receiving shelter, persistent completed profile, and report consent at service ingress', async () => {
+    await as('service_role');
+    await expect(rpc('ingest_rescue_report',{},null,'routing-test','hash')).rejects.toThrow(/onboarding/);
+  });
+  it('does not accept a rescue report without a chosen shelter', async () => {
+    await as('service_role');
+    await expect(rpc('ingest_rescue_report',{consent:true},ids.adopter,'routing-test','hash')).rejects.toThrow(/Choose the shelter/);
+  });
+  it('stores volunteer answers and a profile snapshot with a safe retry key for a guest', async () => {
+    await db.query('update auth.users set is_anonymous=true where id=$1',[ids.adopter]);
+    await as('adopter');
+    const details={availability:'Saturday mornings',experience:'New volunteer willing to attend training.',contact:'09000000000',consent:true};
+    const key=crypto.randomUUID(),shelter='00000000-0000-0000-0000-000000000001';
+    const id=await rpc('request_volunteer_access','I would like to help with animal care.',shelter,details,key);
+    expect(await rpc('request_volunteer_access','I would like to help with animal care.',shelter,details,key)).toBe(id);
+    const row=(await db.query<Record<string,unknown>>('select * from public.role_requests')).rows[0];
+    expect(row.details).toEqual(details);expect(row.profile_snapshot).toHaveProperty('age',25);
+    await as('other');expect((await db.query('select * from public.role_requests')).rows).toHaveLength(0);
+    await as('admin');await rpc('decide_role_request',id,true,'Availability and experience reviewed with applicant.');
+    await as('adopter');expect((await db.query("select * from public.memberships where role='volunteer'")).rows).toHaveLength(1);
+  });
+  it('requires explicit volunteer consent and structured availability/contact answers', async () => {
+    await as('adopter');await expect(rpc('request_volunteer_access','I would like to support the shelter.',
+      '00000000-0000-0000-0000-000000000001',{},crypto.randomUUID())).rejects.toThrow(/availability, experience, contact/);
+  });
+  it('returns only volunteers approved at the requested shelter and denies unrelated staff', async () => {
+    const shelter='00000000-0000-0000-0000-000000000001';
+    await as('staff');const volunteers=await rpc('get_shelter_volunteers',shelter) as {id:string}[];
+    expect(volunteers.map(v=>v.id)).toEqual([ids.volunteer]);
+    await as('other');await expect(rpc('get_shelter_volunteers',shelter)).rejects.toThrow(/Staff access/);
+  });
   it('combines owned guest records without exposing the service-only merge command',async()=>{
     await db.query('update auth.users set is_anonymous=true where id=$1',[ids.adopter]);
     await as('adopter');await rpc('set_saved_pet',listing,true);
@@ -705,6 +751,8 @@ describe('database security and adoption invariants', () => {
   it('rescue submission is private and idempotent', async () => {
     await as('service_role');
     const data = {
+      organization_id: '00000000-0000-0000-0000-000000000001',
+      consent: true,
       reporter_name: 'Reporter',
       reporter_contact: 'reporter@example.org',
       description: 'An injured dog is resting by the road.',

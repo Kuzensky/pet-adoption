@@ -134,13 +134,14 @@ export const api = {
       data.map((p) => signMedia({ ...p, media: p.pet_media, availability: p.animals.status })),
     );
   },
-  async rescues(): Promise<Rescue[]> {
+  async rescues(shelter?: string): Promise<Rescue[]> {
     return useDemoData()
-      ? clone(demo.rescues)
+      ? clone(demo.rescues.filter(r => !shelter || (r.organization_id ?? demo.shelters[0]?.id) === shelter))
       : result<Rescue[]>(
           requireClient()
             .from('rescue_reports')
             .select('*')
+            .match(shelter ? { organization_id: shelter } : {})
             .order('created_at', { ascending: false })
             .limit(100),
         );
@@ -178,16 +179,21 @@ export const api = {
             .limit(100),
         );
   },
-  async roleRequests(): Promise<RoleRequest[]> {
+  async roleRequests(shelter?: string): Promise<RoleRequest[]> {
     return useDemoData()
-      ? clone(demo.requests)
+      ? clone(demo.requests.filter(r => !shelter || (r.organization_id ?? demo.shelters[0]?.id) === shelter))
       : result<RoleRequest[]>(
           requireClient()
             .from('role_requests')
             .select('*')
+            .match(shelter ? { organization_id: shelter } : {})
             .order('created_at', { ascending: false })
             .limit(100),
         );
+  },
+  async shelterVolunteers(shelter: string): Promise<Profile[]> {
+    if (useDemoData()) return clone(demo.profiles.filter(p => p.memberships?.some(m => m.role === 'volunteer')));
+    return result<Profile[]>(requireClient().rpc('get_shelter_volunteers', { p_shelter: shelter }));
   },
   async audit(): Promise<Audit[]> {
     return useDemoData()
@@ -407,6 +413,8 @@ export const api = {
       demo.requests.push({
         id: Crypto.randomUUID(),
         user_id: actor,
+        organization_id: String(args.p_shelter),
+        details: args.p_details as RoleRequest['details'],
         reason,
         status: 'pending',
         created_at: new Date().toISOString(),

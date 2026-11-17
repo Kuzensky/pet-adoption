@@ -15,6 +15,7 @@ export const applicationSchema = z.object({
   consent: z.boolean().refine((v) => v, 'Please agree before submitting.'),
 });
 export const rescueSchema = z.object({
+  organization_id: z.uuid('Choose a receiving shelter.'),
   reporter_name: z.string().trim().min(1, 'Your name is required.').max(100),
   reporter_contact: z.string().trim().min(5, 'Add a phone number or email.').max(200),
   description: z.string().trim().min(20, 'Describe the animal and the situation.').max(5000),

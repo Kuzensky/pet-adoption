@@ -80,6 +80,16 @@ Local checks: 98 tests pass and TypeScript passes. Current iOS and Android expor
 - The hosted integration test passed with separate real guest/permanent sessions: dual-session proof, invalid-token rejection, denied direct RPC, repeatable merge, reservation and completed-history retention, combined messages, old-link resolution, saved pets, draft archive, and retired-source write denial. Temporary records and Auth users were removed without sending email.
 - Existing-account merge currently supports email/password destination sign-in. Google linking to a new login is implemented separately; Google-only existing-account merge, full native interaction, email verification, and two-device acceptance checks remain unfinished. No claim of full project completion is made.
 
+## Rescue and volunteer routing section
+
+- Rescue submissions now require an explicitly selected receiving shelter, a persistent signed-in or guest identity, completed personal onboarding, contact information, and consent. The Edge Function derives the reporter from the verified token; the service-only database ingress validates the profile and shelter and preserves submission retries. It no longer silently routes every report to the first shelter.
+- The shared shelter selector is connected to the native/web rescue form and volunteer application. Rescue name/contact and volunteer experience/availability reuse personal onboarding information where available.
+- Volunteer applications store availability, experience, contact, consent, and the submitted profile snapshot for the selected shelter. Stable request keys make repeated sends return the original request; conflicting retries and duplicate pending requests are rejected. Administrators see the supplied answers during review, and applicants see the decision reason.
+- Staff rescue queues filter the active shelter and use identity/workspace/shelter cache keys. Assignment candidates come from a dedicated authorized RPC returning only volunteers approved by that shelter. Activity report queries also separate live/demo data.
+- The incremental migration and the updated `submit-rescue-report` Edge Function are deployed. All 114 tests and TypeScript pass; iOS and Android bundles export successfully.
+- The isolated hosted test passed through real Auth/Edge/REST clients: explicit receiving shelter, report retry, anonymous volunteer application and approval, unrelated shelter denial, assignment offers, no location access before acceptance, accepted-only location/progress, completion, exact reporter notification targets, and immediate membership revocation. Temporary shelters, reports, requests, assignments, notifications, and Auth users were removed.
+- Private rescue photo uploads, exact rescue/assignment detail screens, reporter/staff contextual conversation entry points, resolved-rescue intake, and native device interaction are still required before the full rescue section is complete.
+
 ## Remaining required work
 
 1. Finish server ownership integration: request/ingress shelter routing, active-shelter query filters and cache namespaces, invitation flow, persisted separated demo fixtures, hosted migration/config verification.

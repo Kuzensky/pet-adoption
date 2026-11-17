@@ -2,6 +2,7 @@ import { z } from 'npm:zod@4';
 import { admin, authenticatedUser, cors, dbError, hash, json, readBody } from '../_shared/http.ts';
 
 const schema = z.object({
+  organization_id: z.uuid(),
   reporter_name: z.string().trim().min(1).max(100),
   reporter_contact: z.string().trim().min(5).max(200),
   description: z.string().trim().min(20).max(5000),
@@ -20,10 +21,11 @@ Deno.serve(async req => {
   try {
     const data = schema.parse(JSON.parse(new TextDecoder().decode(await readBody(req, 16000))));
     const user = await authenticatedUser(req);
+    if (!user) return json({ error: { message: 'Continue as a guest or sign in before sending a report.' } }, 401, requestId);
     // The hosted gateway supplies this header; never accept a client-provided rate key.
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
     const rateKey = await hash(`${Deno.env.get('RATE_LIMIT_SALT') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}:${ip}:${new Date().toISOString().slice(0,10)}`);
-    const { data: id, error } = await admin().rpc('ingest_rescue_report', { p_data: data, p_reporter_id: user?.id ?? null, p_rate_key: rateKey, p_payload_hash: await hash(JSON.stringify(data)) });
+    const { data: id, error } = await admin().rpc('ingest_rescue_report', { p_data: data, p_reporter_id: user.id, p_rate_key: rateKey, p_payload_hash: await hash(JSON.stringify(data)) });
     if (error) return dbError(error, requestId);
     return json({ id, status: 'submitted', requestId }, 201, requestId);
   } catch (error) {

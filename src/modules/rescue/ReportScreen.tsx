@@ -30,6 +30,8 @@ import { useTheme } from '../../lib/appearance';
 import { haptics, rise } from '../../components/motion';
 import { Glow } from '../../components/fx';
 import { ConsentCheck, FormNotice, FormSection, LevelChoice, NativeFormField } from './fields';
+import { ShelterPicker } from '../shelters/ShelterPicker';
+import { usePersonalProfile } from '../onboarding/usePersonalProfile';
 
 /** Confirmation after a report is sent: a glowing check and the reference to quote. */
 function ReportReceipt({ reference, signedIn }: { reference: string; signedIn: boolean }) {
@@ -69,6 +71,7 @@ function ReportReceipt({ reference, signedIn }: { reference: string; signedIn: b
 
 export default function ReportScreen() {
   const { user } = useAuth();
+  const profile = usePersonalProfile();
   const { showToast } = useToast();
   const { c } = useTheme();
   const key = useRef(Crypto.randomUUID());
@@ -77,6 +80,7 @@ export default function ReportScreen() {
   const form = useForm<RescueInput>({
     resolver: zodResolver(rescueSchema),
     defaultValues: {
+      organization_id: '',
       reporter_name: user?.name ?? '',
       reporter_contact: user?.email ?? '',
       description: '',
@@ -85,6 +89,15 @@ export default function ReportScreen() {
       consent: false,
     },
   });
+  const shelterChoice = <View style={{ gap: 10 }}><Controller control={form.control} name="organization_id"
+    render={({ field }) => <ShelterPicker label="Receiving shelter" value={field.value} onChange={field.onChange} />} />
+    {!!form.formState.errors.organization_id && <FormNotice tone="error">{form.formState.errors.organization_id.message}</FormNotice>}
+  </View>;
+  useEffect(() => {
+    if (!profile.data) return;
+    if (!form.getFieldState('reporter_name').isDirty) form.setValue('reporter_name', profile.data.full_name);
+    if (!form.getFieldState('reporter_contact').isDirty) form.setValue('reporter_contact', profile.data.contact || user?.email || '');
+  }, [profile.data, form, user?.email]);
   const submit = useMutation({
     mutationFn: (data: RescueInput) => api.submitRescue(data, key.current, user?.id),
     onSuccess: (id) => {
@@ -107,6 +120,7 @@ export default function ReportScreen() {
       </Animated.View>
       <Animated.View entering={rise(2)}>
         <FormSection index={1} title="Your details">
+          {shelterChoice}
           <NativeFormField control={form.control} name="reporter_name" label="Your name" autoComplete="name" required />
           <NativeFormField control={form.control} name="reporter_contact" label="Contact email or phone" autoCapitalize="none" required />
         </FormSection>
@@ -174,6 +188,7 @@ export default function ReportScreen() {
 
       <Card>
         <Heading level={2}>How can the shelter reach you?</Heading>
+        {shelterChoice}
         <FormField
           control={form.control}
           name="reporter_name"

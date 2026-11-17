@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import * as Crypto from 'expo-crypto';
 import { Platform, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +13,9 @@ import { SegmentedBar, StatNumber, StepTrack } from '../../components/fx';
 import { useToast } from '../../components/ToastProvider';
 import { useTheme } from '../../lib/appearance';
 import { FormNotice, NativeField } from '../rescue/fields';
+import { ConsentCheck } from '../rescue/fields';
+import { ShelterPicker } from '../shelters/ShelterPicker';
+import { usePersonalProfile } from '../onboarding/usePersonalProfile';
 
 /** Characters the shelter asks for before an interest can be sent. */
 const MIN_REASON = 20;
@@ -32,33 +36,49 @@ function RequestCard({ request }: { request: RoleRequest }) {
       <StatusPill label={capitalize(request.status)} tone={requestTone(request.status)} />
     </View>
     <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20 }}>{request.reason}</Text>
+    {!!request.decision_reason && <Text style={{ lineHeight: 21 }}>Shelter response: {request.decision_reason}</Text>}
   </Animated.View>;
 }
 
 export default function VolunteerScreen() {
-  const { user } = useAuth();
+  const { user, demoDataEnabled } = useAuth();
+  const profile = usePersonalProfile();
   const { showToast } = useToast();
   const { c } = useTheme();
   const [reason, setReason] = useState('');
+  const [shelter, setShelter] = useState('');
+  const [availability, setAvailability] = useState('');
+  const [experience, setExperience] = useState('');
+  const [contact, setContact] = useState(user?.email ?? '');
+  const [consent, setConsent] = useState(false);
+  const retryKey = useRef(Crypto.randomUUID());
+  useEffect(() => {
+    if (!profile.data) return;
+    setAvailability(current => current || profile.data?.home.time_available || '');
+    setExperience(current => current || profile.data?.home.experience || '');
+    setContact(current => current || profile.data?.contact || '');
+  }, [profile.data]);
   const query = useQueryClient();
   const requests = useQuery({
-    queryKey: ['roleRequests', user?.id],
+    queryKey: ['roleRequests', demoDataEnabled ? 'demo' : 'live', user?.id],
     queryFn: () => api.roleRequests(),
     enabled: !!user,
   });
   const request = useMutation({
-    mutationFn: () => api.command('request_volunteer_access', { p_reason: reason }, user?.id),
+    mutationFn: () => api.command('request_volunteer_access', { p_reason: reason, p_shelter: shelter,
+      p_details: { availability, experience, contact, consent }, p_key: retryKey.current }, user?.id),
     onSuccess: () => {
       void query.invalidateQueries({ queryKey: ['roleRequests'] });
+      retryKey.current = Crypto.randomUUID();
       if (Platform.OS !== 'web') showToast({ title: 'Interest sent', message: 'The shelter team will review it.', tone: 'success' });
     },
     onError: (error) => {
       if (Platform.OS !== 'web') showToast({ title: 'Could not send interest', message: errorMessage(error), tone: 'error' });
     },
   });
-  const mine = requests.data?.filter((r) => r.user_id === user?.id) ?? [];
+  const mine = requests.data?.filter((r) => r.user_id === user?.id && (!shelter || r.organization_id === shelter)) ?? [];
   const pending = mine.some((r) => r.status === 'pending');
-  const volunteer = !!user?.roles.includes('volunteer');
+  const volunteer = !!user?.memberships.some(m => m.organization_id === shelter && m.role === 'volunteer');
   const length = reason.trim().length;
 
   // Where this person is on the way to volunteer access, from their own requests.
@@ -75,6 +95,8 @@ export default function VolunteerScreen() {
         <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 22 }}>Support the shelter’s work as an approved volunteer.</Text>
       </Surface>
     </Animated.View>
+
+    <ShelterPicker label="Shelter you want to volunteer with" value={shelter} onChange={id => { setShelter(id); request.reset(); retryKey.current = Crypto.randomUUID(); }} />
 
     {!!user && <Animated.View entering={rise(1)}>
       <Surface style={{ gap: 16 }}>
@@ -120,6 +142,10 @@ export default function VolunteerScreen() {
                   hint="At least 20 characters."
                   placeholder="Your availability, experience, and how you’d like to help…"
                 />
+                <NativeField label="When are you available?" value={availability} onChangeText={setAvailability} multiline required placeholder="Days, times, and how often you can help" />
+                <NativeField label="Animal care experience" value={experience} onChangeText={setExperience} multiline required placeholder="Your experience, training, or that you are just starting" />
+                <NativeField label="Contact email or phone" value={contact} onChangeText={setContact} autoCapitalize="none" required />
+                <ConsentCheck checked={consent} onChange={setConsent} label="I agree to share these answers with this shelter for volunteer review." />
                 {/* Fills one segment per character until the minimum is met. */}
                 <View style={{ gap: 6 }}>
                   <SegmentedBar value={Math.min(1, length / MIN_REASON)} segments={MIN_REASON} height={8} gap={2}
@@ -134,7 +160,7 @@ export default function VolunteerScreen() {
                   tone="primary"
                   icon="send"
                   label={request.isPending ? 'Sending…' : 'Send volunteer interest'}
-                  disabled={length < MIN_REASON || pending || request.isPending}
+                  disabled={!shelter || availability.trim().length < 5 || experience.trim().length < 10 || contact.trim().length < 5 || !consent || length < MIN_REASON || pending || request.isPending}
                   onPress={() => request.mutate()}
                 />
               </>

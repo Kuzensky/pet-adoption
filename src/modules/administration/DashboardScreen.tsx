@@ -137,7 +137,7 @@ function WorkspaceTaskSummary({ admin, onNavigate }: { admin: boolean; onNavigat
   const listings = useQuery({ queryKey: ['listings'], queryFn: api.listings });
   const applications = useQuery({ queryKey: ['applications',demoDataEnabled?'demo':'live',user?.id,activeShelterId,'staff'],
     queryFn:()=>api.applications(demoDataEnabled?undefined:activeShelterId??undefined) });
-  const rescues = useQuery({ queryKey: ['rescues', 'staff'], queryFn: api.rescues });
+  const rescues = useQuery({ queryKey: ['rescues',demoDataEnabled?'demo':'live',user?.id,activeShelterId,'staff'], queryFn: () => api.rescues(activeShelterId??undefined) });
   const loading = listings.isLoading || applications.isLoading || rescues.isLoading;
   const failed = listings.error || applications.error || rescues.error;
   const queues = [
@@ -320,12 +320,12 @@ function ReviewPhotos({ pet }: { pet: Pet }) {
 }
 
 function RescueQueue({ staff, onAction }: { staff: boolean; onAction: (a: Action) => void }) {
-  const { user } = useAuth();
-  const query = useQuery({ queryKey: ['rescues', user?.id], queryFn: () => api.rescues() });
+  const { user, activeShelterId, demoDataEnabled } = useAuth();
+  const query = useQuery({ queryKey: ['rescues',demoDataEnabled?'demo':'live',user?.id,staff?activeShelterId:'mine'], queryFn: () => api.rescues(staff?activeShelterId??undefined:undefined) });
   const profiles = useQuery({
-    queryKey: ['profiles'],
-    queryFn: () => api.profiles(),
-    enabled: staff,
+    queryKey: ['shelterVolunteers',demoDataEnabled?'demo':'live',user?.id,activeShelterId],
+    queryFn: () => api.shelterVolunteers(activeShelterId!),
+    enabled: staff && !!activeShelterId,
   });
   if (query.isLoading) return <SkeletonList />;
   if (query.error) return <ErrorState error={query.error} />;
@@ -343,6 +343,7 @@ function RescueQueue({ staff, onAction }: { staff: boolean; onAction: (a: Action
         Exact locations and reporter contacts are private. Staff can triage and respond manually, or
         offer an assignment to an approved volunteer.
       </Notice>
+      {!!staff && !!profiles.error && <ErrorState error={profiles.error} />}
       {!reports?.length ? (
         <Empty
           title="No reports to show"
@@ -360,8 +361,7 @@ function RescueQueue({ staff, onAction }: { staff: boolean; onAction: (a: Action
             staff={staff}
             volunteers={
               profiles.data
-                ?.filter((p) => p.memberships?.some((m) => m.role === 'volunteer'))
-                .map((p) => ({ label: p.full_name, value: p.id })) ?? []
+                ?.map((p) => ({ label: p.full_name, value: p.id })) ?? []
             }
             onAction={onAction}
           />
@@ -657,8 +657,9 @@ function Notifications() {
 }
 
 function PeopleQueue({ onAction }: { onAction: (a: Action) => void }) {
+  const {user,activeShelterId,demoDataEnabled}=useAuth();
   const profiles = useQuery({ queryKey: ['profiles'], queryFn: () => api.profiles() });
-  const requests = useQuery({ queryKey: ['roleRequests'], queryFn: () => api.roleRequests() });
+  const requests = useQuery({ queryKey: ['roleRequests',demoDataEnabled?'demo':'live',user?.id,activeShelterId], queryFn: () => api.roleRequests(activeShelterId??undefined) });
   const [role, setRole] = useState('staff');
   if (profiles.isLoading || requests.isLoading) return <SkeletonList />;
   if (profiles.error || requests.error)
@@ -736,6 +737,12 @@ function PeopleQueue({ onAction }: { onAction: (a: Action) => void }) {
                 badges={<Badge value={r.status} />}
               />
               <Body style={{ fontSize: 14 }}>{r.reason}</Body>
+              {!!r.details && <>
+                <Body>Availability: {r.details.availability}</Body>
+                <Body>Experience: {r.details.experience}</Body>
+                <Body>Contact: {r.details.contact}</Body>
+                <Body>Consent: {r.details.consent ? 'Agreed' : 'Not provided'}</Body>
+              </>}
               <View style={[styles.row, { gap: space.sm }]}>
                 {[true, false].map((approve) => (
                   <Button

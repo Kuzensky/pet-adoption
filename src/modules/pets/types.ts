@@ -87,6 +87,7 @@ export type History = {
   created_at: string;
 };
 export type Rescue = {
+  organization_id?: string;
   id: string;
   reporter_id: string | null;
   reporter_name: string;
@@ -118,6 +119,9 @@ export type Notification = {
 };
 export type Profile = { id: string; full_name: string; memberships?: { role: Role }[] };
 export type RoleRequest = {
+  organization_id?: string;
+  details?: { availability?: string; experience?: string; contact?: string; consent?: boolean };
+  decision_reason?: string | null;
   id: string;
   user_id: string;
   reason: string;

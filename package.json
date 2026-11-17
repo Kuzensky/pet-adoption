@@ -65,6 +65,7 @@
     "test:live-messaging": "node scripts/test-live-messaging.mjs",
     "test:live-adoption": "node scripts/test-live-adoption-journey.mjs",
     "test:live-account-merge": "node scripts/test-live-account-merge.mjs",
+    "test:live-rescue-routing": "node scripts/test-live-rescue-routing.mjs",
     "setup:notifications": "node scripts/setup-notifications.mjs",
     "cloudinary:upload-demo-pets": "node scripts/upload-cloudinary-demo-pets.mjs",
     "admin:bootstrap": "node scripts/bootstrap-admin.mjs",
