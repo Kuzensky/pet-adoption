@@ -31,3 +31,24 @@ export async function finishAccountMerge(
   await operations.clear();
   return summary;
 }
+
+type DestinationUser = { id: string; mergedInto?: string | null };
+type DestinationSession = { access_token: string; refresh_token: string;
+  user: { id: string; email?: string | null; is_anonymous?: boolean } };
+/**
+ * Validates a destination login (password or Google) before any merge, and
+ * returns what to keep for review. Throws, leaving the guest session alone, when
+ * the login is a guest, the same account, or not the account a started merge
+ * or earlier merge requires.
+ */
+export function destinationLogin(guest: DestinationUser, session: DestinationSession | null,
+  pending: MergeLogin | null, fallbackEmail: string): MergeLogin {
+  if (!session || session.user.is_anonymous || session.user.id === guest.id)
+    throw new Error('Sign in to a different, existing account.');
+  if (pending?.started && session.user.id !== pending.targetId)
+    throw new Error('Sign in to the same destination account to resume this merge.');
+  if (guest.mergedInto && session.user.id !== guest.mergedInto)
+    throw new Error('Your records were saved to another account. Sign in to that account.');
+  return { guestId: guest.id, targetId: session.user.id, email: session.user.email ?? fallbackEmail,
+    access_token: session.access_token, refresh_token: session.refresh_token, started: pending?.started ?? false };
+}

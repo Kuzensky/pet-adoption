@@ -30,3 +30,26 @@ describe('guest account merge session boundary', () => {
     expect(mergeLoginFor('target', pending)).toBeNull();
   });
 });
+
+describe('destination login checks (password or Google)', () => {
+  const guest = { id: 'guest-1', mergedInto: null };
+  const google = (id: string, anonymous = false) => ({ access_token: 'a', refresh_token: 'r',
+    user: { id, email: `${id}@example.org`, is_anonymous: anonymous } });
+
+  it('accepts a different permanent account and keeps it for review, not started', async () => {
+    const { destinationLogin } = await import('../src/modules/auth/merge-account');
+    expect(destinationLogin(guest, google('google-user'), null, '')).toMatchObject({
+      guestId: 'guest-1', targetId: 'google-user', email: 'google-user@example.org', started: false });
+  });
+
+  it('refuses guests, the same account, a different account mid-merge, or the wrong earlier destination', async () => {
+    const { destinationLogin } = await import('../src/modules/auth/merge-account');
+    expect(() => destinationLogin(guest, null, null, '')).toThrow(/different, existing/);
+    expect(() => destinationLogin(guest, google('other-guest', true), null, '')).toThrow(/different, existing/);
+    expect(() => destinationLogin(guest, google('guest-1'), null, '')).toThrow(/different, existing/);
+    const started = { guestId: 'guest-1', targetId: 'first', email: 'f', access_token: 'a', refresh_token: 'r', started: true };
+    expect(() => destinationLogin(guest, google('second'), started, '')).toThrow(/same destination/);
+    expect(destinationLogin(guest, google('first'), started, '').started).toBe(true);
+    expect(() => destinationLogin({ id: 'guest-1', mergedInto: 'kept' }, google('other'), null, '')).toThrow(/another account/);
+  });
+});

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { useAuth } from './provider';
+import * as WebBrowser from 'expo-web-browser';
+import type { Session } from '@supabase/supabase-js';
+import { authRedirect, useAuth } from './provider';
 import { recoveryEmail } from './account-link';
-import { accountMergeKey, finishAccountMerge, mergeLoginFor, type MergeLogin, type MergeSummary } from './merge-account';
-import { createAccountMergeClient, isDemo, requireClient } from '../../lib/supabase';
+import { accountMergeKey, destinationLogin, finishAccountMerge, mergeLoginFor, type MergeLogin, type MergeSummary } from './merge-account';
+import { createAccountMergeClient, isDemo, oauthProviderEnabled, requireClient } from '../../lib/supabase';
 import { readDeviceJson, writeDeviceJson } from '../../lib/device-json';
 import { NativeEmpty, NativePage, NativeTitle, PillButton, Surface, TextAction } from '../../components/NativeUI';
 import { NativeText as Text } from '../../components/NativeTypography';
@@ -44,6 +46,8 @@ export default function MergeAccountScreen() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [user?.id, live]);
+  const googleEnabled = useQuery({ queryKey: ['oauth-google'], enabled: live && !!user?.isGuest,
+    queryFn: () => oauthProviderEnabled('google'), staleTime: 300_000 });
   const history = useQuery({
     queryKey: ['account-merge-history', user?.id, 'live'],
     enabled: live && !user?.isGuest,
@@ -60,25 +64,48 @@ export default function MergeAccountScreen() {
     catch(e) { setError(e instanceof z.ZodError ? e.issues[0].message : errorMessage(e)); }
     finally { lock.current = false; setBusy(false); }
   }
+  /** Checks the destination login and keeps it for review; the guest session is untouched. */
+  async function rememberDestination(session: Session | null, fallbackEmail: string) {
+    if (!user) throw new Error('Keep your live guest profile open.');
+    const saved = destinationLogin(user, session, pending, fallbackEmail);
+    // SecureStore retains a resumable login if the app closes during the operation.
+    await writeDeviceJson(accountMergeKey, saved);
+    setPending(saved);
+  }
   async function signIn() {
     if (!user?.isGuest || !live) throw new Error('Keep your live guest profile open.');
     const target = createAccountMergeClient();
     try {
       const result = await target.auth.signInWithPassword({ email: recoveryEmail(email), password });
       if (result.error) throw result.error;
-      const session = result.data.session;
-      if (!session || session.user.is_anonymous || session.user.id === user.id)
-        throw new Error('Sign in to a different, existing account.');
-      if (pending?.started && session.user.id !== pending.targetId)
-        throw new Error('Sign in to the same destination account to resume this merge.');
-      if (user.mergedInto && session.user.id !== user.mergedInto)
-        throw new Error('Your records were saved to another account. Sign in to that account.');
-      const saved: MergeLogin = { guestId: user.id, targetId: session.user.id,
-        email: session.user.email ?? email.trim(), access_token: session.access_token,
-        refresh_token: session.refresh_token, started: pending?.started ?? false };
-      // SecureStore retains a resumable login if the app closes during the operation.
-      await writeDeviceJson(accountMergeKey, saved);
-      setPending(saved); setPassword('');
+      await rememberDestination(result.data.session, email.trim());
+      setPassword('');
+    } finally { target.auth.stopAutoRefresh(); }
+  }
+  /**
+   * Existing accounts that only use Google. The browser login runs on the isolated
+   * merge client, so its code exchange never replaces the open guest session.
+   */
+  async function signInWithGoogle() {
+    if (!user?.isGuest || !live) throw new Error('Keep your live guest profile open.');
+    if (!(await oauthProviderEnabled('google'))) throw new Error('Google sign-in is not enabled for PawLink yet.');
+    const target = createAccountMergeClient();
+    try {
+      const redirectTo = authRedirect();
+      const { data, error } = await target.auth.signInWithOAuth({ provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: true } });
+      if (error) throw error;
+      if (!data.url) throw new Error('The Google sign-in page could not be opened.');
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (result.type !== 'success') return;
+      const callback = new URL(result.url);
+      const failure = callback.searchParams.get('error_description');
+      if (failure) throw new Error(failure);
+      const code = callback.searchParams.get('code');
+      if (!code) throw new Error('Google did not return a sign-in code. Try again.');
+      const exchanged = await target.auth.exchangeCodeForSession(code);
+      if (exchanged.error) throw exchanged.error;
+      await rememberDestination(exchanged.data.session, '');
     } finally { target.auth.stopAutoRefresh(); }
   }
   async function combine() {
@@ -144,6 +171,13 @@ export default function MergeAccountScreen() {
             throw new Error('Use the same destination account to resume this merge.');
           await signIn();
         })} />
+        {googleEnabled.data && <>
+          <Text style={{ color: c.ink2, textAlign: 'center' }}>or</Text>
+          <PillButton tone="secondary" label="Sign in with Google to review" loading={busy} onPress={() => void run(signInWithGoogle)} />
+          <Text style={{ color: c.ink2, fontSize: 12, lineHeight: 17 }}>
+            For an existing PawLink account that uses Google. If you have never used Google with PawLink, choose Save my account instead to keep this same profile.
+          </Text>
+        </>}
       </Surface>}
     </> : <>
       <Text style={{ color: c.ink2 }}>Your adoption records are available in My Journey and Messages. Answers retained from a guest profile appear below.</Text>
