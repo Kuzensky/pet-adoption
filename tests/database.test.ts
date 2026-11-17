@@ -67,7 +67,7 @@ beforeAll(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
     alter default privileges grant execute on functions to anon,authenticated;
     create schema auth; grant usage on schema auth to anon,authenticated,service_role;
-    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous boolean default false,raw_user_meta_data jsonb default '{}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid; $$;
     create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
     create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text); alter table storage.objects enable row level security; grant usage on schema storage to anon,authenticated; grant select on storage.objects to anon,authenticated;
@@ -104,6 +104,59 @@ afterAll(async () => {
 });
 
 describe('database security and adoption invariants', () => {
+  it('combines owned guest records without exposing the service-only merge command',async()=>{
+    await db.query('update auth.users set is_anonymous=true where id=$1',[ids.adopter]);
+    await as('adopter');await rpc('set_saved_pet',listing,true);
+    const shelter='00000000-0000-0000-0000-000000000001';
+    const first=await rpc('send_shelter_message',{shelter_id:shelter,body:'Guest inquiry'},crypto.randomUUID()) as Record<string,unknown>;
+    await as('other');const second=await rpc('send_shelter_message',{shelter_id:shelter,body:'Account inquiry'},crypto.randomUUID()) as Record<string,unknown>;
+    await db.exec('savepoint no_client_merge');
+    await expect(rpc('merge_guest_account_records',ids.adopter,ids.other)).rejects.toThrow(/permission denied/);
+    await db.exec('rollback to savepoint no_client_merge');await as('service_role');
+    const result=await rpc('merge_guest_account_records',ids.adopter,ids.other) as Record<string,unknown>;
+    expect(result.saved_pets).toBe(1);expect(await rpc('merge_guest_account_records',ids.adopter,ids.other)).toEqual(result);
+    await as('other');expect(await rpc('get_saved_pets')).toHaveLength(1);
+    const threads=await rpc('get_conversations') as Record<string,unknown>[];expect(threads).toHaveLength(1);
+    expect(threads[0].id).toBe(second.conversation_id);
+    expect((await rpc('get_conversation',first.conversation_id) as Record<string,unknown>).id).toBe(second.conversation_id);
+    const messages=await rpc('get_conversation_messages',second.conversation_id) as Record<string,unknown>[];
+    expect(messages.map(m=>m.body)).toEqual(['Guest inquiry','Account inquiry']);expect(messages.every(m=>m.sender_id===ids.other)).toBe(true);
+    await as('adopter');expect(await rpc('get_saved_pets')).toEqual([]);
+    await expect(rpc('save_my_adopter_profile',{full_name:'Guest again'},false)).rejects.toThrow(/saved to an account/);
+  });
+  it('retains an existing guest reservation and both histories when accounts have duplicate applications',async()=>{
+    await db.query('update auth.users set is_anonymous=true where id=$1',[ids.adopter]);
+    const guest=await apply();const target=await apply('other');await interview(guest);await rpc('approve_application',guest,'Checklist reviewed',checklist);
+    await as('service_role');const result=await rpc('merge_guest_account_records',ids.adopter,ids.other) as Record<string,unknown>;
+    expect(result.duplicates_closed).toBe(1);
+    await as('other');const apps=await rpc('get_applications') as Record<string,unknown>[];
+    expect(apps).toHaveLength(2);expect(apps.find(a=>a.id===guest)?.status).toBe('approved');expect(apps.find(a=>a.id===target)?.status).toBe('withdrawn');
+    expect((await query(`select status from public.animals where id='${animal}'`))[0].status).toBe('on_hold');
+  });
+  it('retains a completed adoption, handover, and aftercare under the existing account',async()=>{
+    await db.query('update auth.users set is_anonymous=true where id=$1',[ids.adopter]);
+    const id=await apply();await interview(id);await rpc('approve_application',id,'Checklist reviewed',checklist);
+    await as('adopter');await rpc('acknowledge_adoption_handover',id,adopterHandover);
+    await as('staff');await rpc('complete_placement',id,'Handover discussion completed',staffHandover);
+    await as('service_role');await rpc('merge_guest_account_records',ids.adopter,ids.other);
+    await as('other');const journey=await rpc('get_adoption_journey',id) as {application:Record<string,unknown>;handover:Record<string,unknown>;follow_ups:unknown[]};
+    expect(journey.application.status).toBe('placement_completed');expect(journey.application.adopter_id).toBe(ids.other);
+    expect(journey.handover.completed_at).toBeTruthy();expect(journey.follow_ups).toHaveLength(2);
+  });
+  it('does not allow privileged anonymous memberships to be transferred through an account merge',async()=>{
+    await db.query('update auth.users set is_anonymous=true where id=$1',[ids.staff]);
+    await as('service_role');await expect(rpc('merge_guest_account_records',ids.staff,ids.other)).rejects.toThrow(/cannot be merged automatically/);
+  });
+  it('archives conflicting guest drafts instead of deleting their answers',async()=>{
+    await db.query('update auth.users set is_anonymous=true where id=$1',[ids.adopter]);
+    await as('adopter');await rpc('save_application_draft',listing,{home:'Original guest home answer'});
+    await as('other');await rpc('save_application_draft',listing,{home:'Existing account home answer'});
+    await as('service_role');await rpc('merge_guest_account_records',ids.adopter,ids.other);
+    await as('other');const drafts=await rpc('get_application_drafts') as Record<string,unknown>[];
+    expect(drafts[0].answers).toMatchObject({home:'Existing account home answer'});
+    const merges=await rpc('get_my_account_merges') as {guest_drafts:{answers:Record<string,unknown>}[]}[];
+    expect(merges[0].guest_drafts[0].answers.home).toBe('Original guest home answer');
+  });
   it('creates a retry-safe meeting proposal, accepts an adopter response, and never approves by finishing a meeting', async () => {
     const id=await apply();await as('staff');await rpc('start_application_review',id,'Review started');
     const when=new Date(Date.now()+86400000).toISOString(),key=crypto.randomUUID();

@@ -65,5 +65,8 @@ verify_jwt = false
 [functions.upload-chat-media]
 verify_jwt = false
 
+[functions.merge-guest-account]
+verify_jwt = false
+
 [functions.notification-worker]
 verify_jwt = false

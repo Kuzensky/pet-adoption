@@ -54,6 +54,15 @@ export function requireClient() {
   return supabase;
 }
 
+/** Authenticate a destination account without replacing the active guest. */
+export function createAccountMergeClient() {
+  if (!url || !key) throw new Error('Connect Supabase before combining accounts.');
+  return createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false,
+      storageKey: 'pawlink-account-merge', flowType: 'pkce' },
+  });
+}
+
 let oauthSettings: Promise<Record<string, boolean>> | null = null;
 
 /** Check GoTrue's public provider settings before opening an OAuth browser. */

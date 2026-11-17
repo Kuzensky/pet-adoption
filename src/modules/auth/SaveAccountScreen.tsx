@@ -266,6 +266,10 @@ export default function SaveAccountScreen() {
         <TextAction label="Settings" href="/settings" />
       </NativePage>
     );
+  if (user.mergedInto) return <NativePage header><NativeTitle title="Continue to your saved account" />
+    <Text>Your guest records were combined with your existing account. Sign in to that account to finish switching this device.</Text>
+    <PillButton label="Continue to my account" href="/merge-account" />
+  </NativePage>;
   return (
     <NativePage header contentContainerStyle={{ gap: 18 }}>
       <NativeTitle
@@ -396,6 +400,7 @@ export default function SaveAccountScreen() {
             Use a new email or Google login for this profile. If a login is already attached to
             another account, your current guest profile stays signed in.
           </Text>
+          <TextAction label="Already have an account? Combine my records" href="/merge-account" />
         </>
       ) : (
         <Surface style={{ gap: 12 }}>
@@ -411,6 +416,7 @@ export default function SaveAccountScreen() {
         </Surface>
       )}
       <TextAction label="Back to profile" href="/profile" />
+      {!user.isGuest && <TextAction label="Combined account history" href="/merge-account" />}
     </NativePage>
   );
 }

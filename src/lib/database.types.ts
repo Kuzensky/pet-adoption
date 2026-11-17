@@ -442,6 +442,7 @@ export type Database = {
           created_at: string;
           full_name: string;
           id: string;
+          merged_into: string | null;
         };
         Insert: {
           created_at?: string;
@@ -648,6 +649,7 @@ export type Database = {
       submit_adoption_follow_up: {Args:{p_id:string;p_version:number;p_update:string;p_needs_help:boolean};Returns:undefined};
       review_adoption_follow_up: {Args:{p_id:string;p_version:number;p_response:string};Returns:undefined};
       get_saved_pets: { Args: Record<string, never>; Returns: Json };
+      get_my_account_merges: {Args:Record<string,never>;Returns:Json};
       get_application_drafts: { Args: Record<string, never>; Returns: Json };
       save_application_draft: { Args: { p_listing: string; p_answers: Json }; Returns: Json };
       delete_application_draft: { Args: { p_listing: string }; Returns: undefined };

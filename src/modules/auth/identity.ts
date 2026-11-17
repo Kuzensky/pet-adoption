@@ -8,6 +8,7 @@ export type Identity = {
   roles: Role[];
   memberships: ShelterMembership[];
   isGuest: boolean;
+  mergedInto?: string | null;
 };
 
 export function rolesForShelter(memberships: ShelterMembership[], shelterId: string | null): Role[] {

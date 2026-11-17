@@ -70,6 +70,16 @@ Local checks: 98 tests pass and TypeScript passes. Current iOS and Android expor
 - All 98 tests and both native exports pass. The public Auth settings endpoint confirms guest, email, and Google are enabled and email verification remains required. Maestro 2.8.0 is available locally; its driver successfully inspected the signed-in recovery screen. The existing simulator has real account details and incomplete onboarding, which were preserved, and its original profile-setup route was restored.
 - Actual email delivery, Google consent, and guest linking through a complete native interaction are still unverified. Existing-account merging is the next required section. Until that merge exists, ordinary sign-in from a guest routes to account recovery instead of silently replacing its session.
 
+## Existing-account merge section
+
+- Added a service-only, atomic merge command and a dedicated Edge Function. The endpoint validates both guest and destination access tokens using Auth before deriving either user ID. Direct mobile RPC calls are denied.
+- An isolated destination sign-in leaves the guest session active. Explicit confirmation combines records; only a confirmed server response activates the destination account. SecureStore retains the destination login for retry after a lost response or restart. Retired guest sessions cannot create new records and route to the destination sign-in flow.
+- Saved pets, applications, appointments, handover/aftercare, rescue ownership, volunteer memberships/requests, notifications, attachments, and conversations move together. Same-shelter threads combine and previous conversation links resolve to the authorized destination. Restrictions remain in force.
+- Completed adoptions and immutable application snapshots remain intact. Duplicate active applications are withdrawn with a recorded reason while preserving an existing reservation. The destination's completed profile takes priority; guest profile answers and conflicting drafts remain readable in Combined account history.
+- The migration and named Edge Function are deployed. All 108 local tests and TypeScript pass; iOS and Android bundles export successfully. Hosted security advisors report no errors.
+- The hosted integration test passed with separate real guest/permanent sessions: dual-session proof, invalid-token rejection, denied direct RPC, repeatable merge, reservation and completed-history retention, combined messages, old-link resolution, saved pets, draft archive, and retired-source write denial. Temporary records and Auth users were removed without sending email.
+- Existing-account merge currently supports email/password destination sign-in. Google linking to a new login is implemented separately; Google-only existing-account merge, full native interaction, email verification, and two-device acceptance checks remain unfinished. No claim of full project completion is made.
+
 ## Remaining required work
 
 1. Finish server ownership integration: request/ingress shelter routing, active-shelter query filters and cache namespaces, invitation flow, persisted separated demo fixtures, hosted migration/config verification.

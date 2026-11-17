@@ -57,7 +57,8 @@ function Chrome() {
       return;
     }
     if(path==='/auth'&&user.isGuest){router.replace('/save-account');return;}
-    if(path==='/save-account')return;
+    if(path==='/save-account'||path==='/merge-account')return;
+    if(user.mergedInto){router.replace('/merge-account');return;}
     // Password recovery must remain available even for incomplete profiles.
     if (path === '/auth' && ['password','reset'].includes(params.mode || '')) return;
     if (profile.isPending) return;
@@ -67,7 +68,7 @@ function Chrome() {
       || (path === '/profile-setup' && params.edit !== '1')) {
       router.replace(next as import('expo-router').Href);
     }
-  }, [ready, complete, loading, user?.id, profile.isPending, profile.data?.completed_at, profile.error,
+  }, [ready, complete, loading, user?.id, user?.mergedInto, profile.isPending, profile.data?.completed_at, profile.error,
     path, params.next, params.mode, params.edit, router]);
   return (
     <View style={{ flex: 1, opacity: path === '/' && !introShown.current ? 0 : 1 }}>
@@ -113,6 +114,7 @@ function Chrome() {
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="saved-pets" options={{ title: 'Saved pets' }} />
           <Stack.Screen name="save-account" options={{ title: 'Login and recovery' }} />
+          <Stack.Screen name="merge-account" options={{ title: 'Combine accounts' }} />
           <Stack.Screen name="applications/[id]" options={{ title: 'Adoption journey' }} />
           <Stack.Screen name="pets/[id]/index" options={{ title: 'Pet profile' }} />
           <Stack.Screen name="pets/[id]/apply" options={{ title: 'Apply to adopt' }} />

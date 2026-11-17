@@ -55,7 +55,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     }
     const [membershipResult, profileResult] = await Promise.all([
       supabase.from('memberships').select('role,organization_id').eq('user_id', current.user.id),
-      supabase.from('profiles').select('full_name').eq('id', current.user.id).single(),
+      supabase.from('profiles').select('full_name,merged_into').eq('id', current.user.id).single(),
     ]);
     const { data, error } = membershipResult;
     if (generation !== authGeneration.current) return;
@@ -70,6 +70,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       roles: ['adopter'],
       memberships,
       isGuest: current.user.is_anonymous === true,
+      mergedInto: profileResult.data?.merged_into ?? null,
     });
     setLoading(false);
   }
