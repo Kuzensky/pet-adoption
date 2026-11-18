@@ -13,7 +13,7 @@ import { useTheme } from '../../lib/appearance';
 import { useToast } from '../../components/ToastProvider';
 import { PressScale } from '../../components/motion';
 import { chatApi } from './api';
-import { useChatRealtime, useChatScope } from './useChat';
+import { useAccessRefresh, useChatRealtime, useChatScope } from './useChat';
 import type { ChatAttachment, SendMessage, ShelterMessage } from './types';
 
 export default function ConversationScreen() {
@@ -43,6 +43,7 @@ export default function ConversationScreen() {
   const rows=[...new Map((messages.data?.pages.flatMap(page=>[...page].reverse())??[]).map(m=>[m.id,m])).values()];
   const newest=messages.data?.pages[0]?.at(-1)?.seq;
   useChatRealtime(scope,id);
+  useAccessRefresh(detail.error??messages.error, staff);
   const marked=useRef<{id:string;seq:number}|null>(null);
   useFocusEffect(useCallback(()=>{
     let alive=true;
@@ -109,6 +110,7 @@ export default function ConversationScreen() {
   }
   const back=()=>router.canGoBack()?router.back():router.replace('/chat');
   if(detail.error || shelter.error)return <View style={{flex:1,padding:24,paddingTop:insets.top+20,backgroundColor:c.bg}}>
+    <Stack.Screen options={{headerShown:false}} />
     <NativeEmpty title="Couldn’t open this conversation" body={errorMessage(detail.error??shelter.error)}>
       <TextAction label="Try again" onPress={()=>{void detail.refetch();void shelter.refetch();}} /><TextAction label="Messages" href="/chat" />
     </NativeEmpty></View>;

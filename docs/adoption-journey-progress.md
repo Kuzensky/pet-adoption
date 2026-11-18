@@ -158,11 +158,24 @@ Verified: all checks pass (143 tests, TypeScript); iOS and Android bundles expor
 
 Limitation: these runs use the Project demo, so every shelter-side step was performed by one person switching sample roles. The same steps against live data with a separate staff account belong to the two-device section. Photo selection (rescue evidence, listing photos) was not exercised because it needs the system photo picker.
 
+## Two-device messaging section
+
+Two simulators against the hosted project: the dedicated test simulator as the test guest (adopter), and a second "PawLink Staff Device" signed in by the owner with a Happy Tails Rescue staff account (granted on the owner's request, audited).
+
+- Routing: the guest's message to Happy Tails appeared in that shelter's inbox under the guest's name, live and with an unread count, and nowhere else.
+- Text both ways, a photo attachment (stored privately, shown to staff through a short-lived signed link), and sender labels ("Shelter staff").
+- Delivery and read: each side's message changed from "Sent" to "Read" once the other side opened the conversation, without a manual refresh.
+- Persistence: after force-quitting Expo Go on both simulators, both reopened with all three messages, the photo and the read markers. The database held exactly 3 messages and 1 attachment.
+- Retry without duplicates: the deployed `send_shelter_message` returns the original message for a repeated client key and rejects a changed payload (checked as the test guest inside a rolled-back transaction; nothing left behind), as does the local database test. The app keeps the same key for "Retry the same message".
+- Access removal: with the staff role removed, the server refused the inbox and the conversation (42501). The app now reloads the account's roles when that happens, so shelter controls disappear at once; the conversation error screen no longer shows a raw route header. The role was then restored and the inbox returned.
+
+Limitation: the device-level offline/lost-response run was skipped by choice. A simulator cannot go offline on its own, and cutting the Mac's network was declined, so retry is covered by the server check above rather than on a device. Test data: the guest ↔ Happy Tails conversation stays for later cleanup with the fixture guest (recorded in the fixture file); the staff simulator still holds the owner's signed-in session until it is deleted.
+
 ## Remaining required work
 
 1. Staff invitations and workspace scoping: done (see above). A native live invitation round trip waits on a verified second account.
 2. Account verification: Google-only merge implemented; native screens verified up to credential entry. Email/Google/merge round trips need the user steps in `docs/account-verification-checklist.md`.
-3. Chat attachment runtime/native photo selection, actual reconnect/lost-response retry, and two-device message delivery/read/persistence. Hosted text messaging, contextual routing, authorization, and Realtime are already verified; device coverage remains required.
+3. Two-device messaging: done (see above), except a device-level offline run, which was skipped by choice.
 4. Explicit public health information without exposing private care notes. Native saved pets, drafts, appointments, reservation, handover and follow-ups are verified in the Project demo (see above); exact notification navigation, preference editing and shelter profile editing still need native checks.
 5. Native rescue and volunteer workflows: verified in the Project demo except photo selection; live runs need the two-device accounts.
 6. Project demo dataset: done (see above). Separate real test staff accounts for device verification remain with the two-device messaging checks.

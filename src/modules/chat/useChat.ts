@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,4 +38,20 @@ export function useChatRealtime(scope: ChatScope, conversationId?: string) {
     }).catch(()=>{if(active)refresh();});
     return () => { active=false; state.remove(); void supabase!.removeChannel(channel); };
   }, [scope.demo,scope.userId,scope.staff,conversationId,client]));
+}
+
+/**
+ * When the server refuses a shelter view (code 42501, e.g. after an
+ * administrator removed this person's staff role), reload the account's
+ * memberships once so stale shelter controls disappear without a restart.
+ */
+export function useAccessRefresh(error: unknown, staff: boolean) {
+  const { refresh } = useAuth();
+  const handled = useRef<unknown>(null);
+  useEffect(() => {
+    const code = (error as { code?: string } | null)?.code;
+    if (!staff || code !== '42501' || handled.current === error) return;
+    handled.current = error;
+    void refresh().catch(() => {});
+  }, [error, staff, refresh]);
 }

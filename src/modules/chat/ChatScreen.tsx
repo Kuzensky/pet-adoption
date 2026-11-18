@@ -9,7 +9,7 @@ import { NativeText as Text } from '../../components/NativeTypography';
 import { useTheme } from '../../lib/appearance';
 import { Shimmer } from '../../components/fx';
 import { chatApi } from './api';
-import { useChatRealtime, useChatScope } from './useChat';
+import { useAccessRefresh, useChatRealtime, useChatScope } from './useChat';
 
 export default function ChatScreen() {
   const { user, activeShelterId, demoDataEnabled } = useAuth();
@@ -30,6 +30,7 @@ export default function ChatScreen() {
     queryFn:({pageParam}) => chatApi.inbox(scope,shelter,pageParam),
     getNextPageParam:last => last.length===40 ? last.at(-1)?.updated_at : undefined });
   useChatRealtime(scope);
+  useAccessRefresh(query.error, staff);
   const reports=useQuery({queryKey:[...key,'reports',shelter],enabled:staff&&!!shelter&&showReports,
     queryFn:()=>chatApi.reports(scope,shelter!)});
   const threads = [...new Map(query.data?.pages.flat().map(thread=>[thread.id,thread]) ?? []).values()];
