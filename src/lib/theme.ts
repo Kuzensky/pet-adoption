@@ -146,7 +146,12 @@ function legacyColors(p: Palette) {
     highlight: p.accent,
     highlightSoft: p.accentSoft,
     highlightBorder: p.ink,
-    highlightInk: p.accentInk,
+    // Text and icons on the solid highlight (selected chips).
+    onHighlight: p.accentInk,
+    // Text on the pale highlight surfaces (not on the solid accent).
+    highlightInk: p.ink,
+    // Attention chips use the theme's yellow, so urgent items stand out from info.
+    attentionSoft: p.highlightSoft,
     success: p.accent,
     successSoft: p.accentSoft,
     successBorder: p.accent,

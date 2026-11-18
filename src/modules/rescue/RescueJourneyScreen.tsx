@@ -78,7 +78,7 @@ export default function RescueJourneyScreen() {
         <PillButton key={command} label={label} onPress={() => setAction({command,id:r.id,title:label})} />)}
       {['triaged','in_progress'].includes(r.status) && <PillButton label="Resolve report" onPress={() => setAction({command:'resolve_rescue_report',id:r.id,title:'Resolve rescue report'})} />}
       {open && <PillButton label="Close report" tone="secondary" onPress={() => setAction({command:'close_rescue_report',id:r.id,title:'Close rescue report'})} />}
-      <TextAction label="Offer a volunteer assignment" href={{pathname:'/dashboard',params:{view:'triage'}}} />
+      {r.status==='triaged' && <TextAction label="Offer a volunteer assignment" href={{pathname:'/dashboard',params:{view:'triage'}}} />}
       {r.status==='resolved' && <PillButton label={value.intake_listing_id?'Open linked animal intake':'Record animal intake'} onPress={() => {
         setActiveShelterId(value.shelter.id);
         router.push({pathname:'/staff/listings/[id]',params:{id:value.intake_listing_id??'new',...(value.intake_listing_id?{}:{rescue:r.id})}});

@@ -23,7 +23,8 @@ export default function AssignmentJourneyScreen() {
   return <NativePage header><NativeTitle title={`Assignment ${id.slice(0,8).toUpperCase()}`} eyebrow={value.shelter.name} />
     <StatusPill label={a.status} /><Surface><Text style={{fontWeight:'700'}}>Safety instructions</Text><Text>{a.safety_instructions}</Text></Surface>
     {value.location_details ? <Surface><Text style={{fontWeight:'700'}}>Private rescue location</Text><Text>{value.location_details}</Text><Text>{value.description}</Text></Surface>
-      : <Text>Exact locations and evidence are shared while your assignment is accepted. Review the safety instructions before deciding.</Text>}
+      : <Text>{a.status==='offered'?'Exact locations and evidence are shared once you accept. Review the safety instructions before deciding.'
+        :'This assignment has ended, so its private location and evidence are no longer shared.'}</Text>}
     <RescuePhotos photos={value.photos} refresh={()=>void detail.refetch()} />
     <TextAction label="Refresh assignment" onPress={()=>void detail.refetch()} />
     {a.volunteer_id===user?.id&&(a.status==='offered'?['accept','decline']:a.status==='accepted'?['progress','complete']:[]).map(command=>

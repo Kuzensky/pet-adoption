@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/provider';
 import { api, errorMessage } from '../pets/api';
@@ -60,6 +60,10 @@ export default function DashboardScreen() {
   useEffect(() => {
     if (params.view && views[params.view]) setTab(params.view);
   }, [params.view]);
+  // Keep the link parameter in step with the open section, so opening a link
+  // to a section always switches to it, even after moving around in-app.
+  const router = useRouter();
+  const navigate = (view: string) => { setTab(view); router.setParams({ view }); };
   if (loading)
     return (
       <Page>
@@ -87,7 +91,7 @@ export default function DashboardScreen() {
       groups={dashboardGroups(user.roles)}
       links={workspaceLinks}
       activeKey={tab}
-      onNavigate={setTab}
+      onNavigate={navigate}
       account={{
         name: user.name,
         email: user.email,
@@ -131,7 +135,7 @@ export default function DashboardScreen() {
       }
     >
       {staff && <Button href={{pathname:'/chat',params:{staff:'1'}}} variant="secondary" icon="chatbubble-ellipses-outline">Open shelter inbox</Button>}
-      {staff && <WorkspaceTaskSummary admin={admin} onNavigate={setTab} />}
+      {staff && <WorkspaceTaskSummary admin={admin} onNavigate={navigate} />}
       {staff && <AdoptionNextSteps staff/>}
       {tab === 'applications' && <ApplicationCards onAction={setAction} />}
       {tab === 'review' && staff && <ApplicationCards staff onAction={setAction} />}
@@ -705,7 +709,7 @@ function PeopleQueue({ onAction }: { onAction: (a: Action) => void }) {
           pending.map((r) => (
             <Card key={r.id} tone="attention">
               <CardHeader
-                title={profiles.data?.find((p) => p.id === r.user_id)?.full_name || 'Adopter'}
+                title={profiles.data?.find((p) => p.id === r.user_id)?.full_name || r.profile_snapshot?.full_name || 'Adopter'}
                 meta={`Requested ${new Date(r.created_at).toLocaleDateString()}`}
                 badges={<Badge value={r.status} />}
               />

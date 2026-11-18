@@ -73,6 +73,8 @@ export function NativePage({ children, contentContainerStyle, safeTop = false, h
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={ios ? 'padding' : undefined}>
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} indicatorStyle={c.mode === 'dark' ? 'white' : 'black'}
       contentInsetAdjustmentBehavior={ios ? header ? 'automatic' : 'never' : 'automatic'} keyboardShouldPersistTaps="handled"
+      // Dragging the page dismisses the keyboard, so long forms never trap it on screen.
+      keyboardDismissMode={ios ? 'interactive' : 'on-drag'}
       contentContainerStyle={[{ paddingHorizontal: 20, paddingTop: top, paddingBottom: 132, gap: 24 }, contentContainerStyle]}>
       {!!backdrop && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 420 }}>{backdrop}</View>}
       {children}

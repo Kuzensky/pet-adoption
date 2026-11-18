@@ -59,8 +59,8 @@ export function buildDemoDataset(userId: string, name: string) {
     { id: 'demo-app-maple', listing: 'maple', adopter: userId, status: 'placement_completed', created: ago(26),
       home: 'Townhouse with a small garden', steps: [[null, 'submitted', 'Application submitted', ago(26)],
         ['submitted', 'under_review', 'Review started', ago(25)], ['under_review', 'interview', 'Interview arranged', ago(22)],
-        ['interview', 'approved', 'Maple is reserved for you.', ago(18)],
-        ['approved', 'placement_completed', 'Handover completed. Welcome home, Maple!', ago(12)]] },
+        ['interview', 'approved', 'Maple is reserved for you.', ago(14)],
+        ['approved', 'placement_completed', 'Handover completed. Welcome home, Maple!', ago(7, 2)]] },
     { id: 'demo-app-jordan-milo', listing: 'milo', adopter: 'demo-customer-jordan', status: 'submitted', created: ago(0, 5),
       home: 'House with two adults', steps: [[null, 'submitted', 'Application submitted', ago(0, 5)]] },
     { id: 'demo-app-casey-snowy', listing: 'snowy', adopter: 'demo-customer-casey', status: 'under_review', created: ago(3),
@@ -105,11 +105,12 @@ export function buildDemoDataset(userId: string, name: string) {
     appointment(byId['demo-app-bruno'], 'handover', ahead(3, 14), 'confirmed',
       'Collect Bruno at Second Chance Sanctuary. Bring a leash and his carrier; we will go through his care notes together.'));
   journeys['demo-app-maple'].appointments.push(
-    { ...appointment(byId['demo-app-maple'], 'handover', ago(12), 'completed', 'Handover at Second Chance Sanctuary.'), created_at: ago(15) });
-  journeys['demo-app-maple'].handover = { acknowledged_at: ago(13), completed_at: ago(12),
+    { ...appointment(byId['demo-app-maple'], 'handover', ago(7, 2), 'completed', 'Handover at Second Chance Sanctuary.'), created_at: ago(10) });
+  journeys['demo-app-maple'].handover = { acknowledged_at: ago(8), completed_at: ago(7, 2),
     adopter_acknowledgments: { care: true, support: true, ready: true } };
-  journeys['demo-app-maple'].follow_ups.push(followUp(byId['demo-app-maple'], 7, ago(5), true),
-    followUp(byId['demo-app-maple'], 30, ahead(18), false));
+  // Day 7 is due now so the aftercare response can be demonstrated; day 30 follows.
+  journeys['demo-app-maple'].follow_ups.push(followUp(byId['demo-app-maple'], 7, ago(0, 2), false),
+    followUp(byId['demo-app-maple'], 30, ahead(21), false));
   journeys['demo-app-jordan-milo'].application.pet_name = 'Milo';
 
   // Rescue reports, a volunteer assignment and volunteer requests.
@@ -154,7 +155,7 @@ export function buildDemoDataset(userId: string, name: string) {
     notification('demo-note-bruno', 'Bruno is reserved for you', 'Second Chance Sanctuary approved your application.', ago(2), 'application', 'demo-app-bruno'),
     notification('demo-note-assignment', 'New rescue assignment offer', 'Bayside Paws Haven offered you a welfare check.', ago(0, 8), 'assignment', 'demo-assignment-bridge'),
     notification('demo-note-rescue', 'Your rescue report was triaged', 'A volunteer will check on the puppy this evening.', ago(1), 'rescue', 'demo-rescue-seawall'),
-    notification('demo-note-maple', 'Maple’s 7-day check-in reviewed', 'Second Chance Sanctuary replied to your update.', ago(4), 'application', 'demo-app-maple', true),
+    notification('demo-note-maple', 'Maple’s 7-day check-in is due', 'Tell Second Chance Sanctuary how Maple is settling in.', ago(0, 2), 'application', 'demo-app-maple'),
   ];
 
   // Conversations with each shelter, plus another customer's thread for the staff inbox.

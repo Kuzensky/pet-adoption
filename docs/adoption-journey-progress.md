@@ -138,13 +138,33 @@ Local checks: 98 tests pass and TypeScript passes. Current iOS and Android expor
 - Native on the dedicated simulator: Save my account (email + Link Google) and Combine accounts (password + Google) render for the guest; tapping Google opens the iOS authentication sheet for the PawLink Supabase domain; cancelling keeps the guest signed in, and the hosted fixture remains anonymous, unlinked and unmerged. Credentials were not entered.
 - The steps that need the user's own inbox, Google login or an Auth setting are written out in `docs/account-verification-checklist.md`.
 
+## Native workflows section
+
+Run through the actual screens on the dedicated test simulator, in the Project demo (sample records only; the original simulator and its account were not touched).
+
+- **Adoption:** save a pet → ask about it (conversation with a context card) → application draft auto-saved, resumed and submitted, with field validation → staff start review → propose an interview (new quick-pick times) → adopter confirms → staff approve (all four human-review checks, now also enforced in the demo) → handover proposed, which cancels the open interview → adopter confirms and acknowledges → staff record the completed handover. The journey then shows the adoption as complete.
+- **Aftercare:** the adopter sends the due day-7 check-in; staff at the owning shelter respond and mark it reviewed; the adopter sees the response. The day-30 check-in stays locked until its date.
+- **Rescue:** report to a chosen shelter (urgency, consent and shelter validation) → reference receipt → staff triage → offer to an approved volunteer with safety instructions → the volunteer accepts and only then sees the private location → shares progress → completes (location hidden again) → staff resolve → record animal intake, which opens the new draft listing for that shelter.
+- **Volunteer:** request to a chosen shelter (20-character reason gate, consent) → administrator at that shelter approves with a note → the applicant sees Approved, the note, and the volunteer dashboard link.
+
+Problems found on device and fixed:
+- Sample shelters were rejected by the rescue form (it required a UUID); the server function still requires one.
+- Approved volunteers (including the viewer) could not be offered rescues in the demo; demo volunteer progress was filed under the animal, not the assignment; a demo intake was filed under the wrong shelter, so the new listing showed "Listing not found"; demo volunteer requests had no applicant name or decision note.
+- The staff action sheet was covered by the keyboard (note and Confirm hidden). Staff forms had invisible input boxes and no focus ring, and did not move fields above the keyboard.
+- Selected choice chips used dark text and a blue check on blue; attention badges ("Urgent") were nearly invisible. Both now use the readable ink; attention chips use the theme yellow.
+- Raw validator messages on the intake form; a rescue-note hint that talked about adopters; an offer link on resolved reports; "before deciding" copy on ended assignments; dashboard links to a section did nothing after moving between sections in-app; an approved volunteer was shown the request form again.
+
+Verified: all checks pass (143 tests, TypeScript); iOS and Android bundles export. The test simulator was returned to Adopter view with the Project demo off.
+
+Limitation: these runs use the Project demo, so every shelter-side step was performed by one person switching sample roles. The same steps against live data with a separate staff account belong to the two-device section. Photo selection (rescue evidence, listing photos) was not exercised because it needs the system photo picker.
+
 ## Remaining required work
 
 1. Staff invitations and workspace scoping: done (see above). A native live invitation round trip waits on a verified second account.
 2. Account verification: Google-only merge implemented; native screens verified up to credential entry. Email/Google/merge round trips need the user steps in `docs/account-verification-checklist.md`.
 3. Chat attachment runtime/native photo selection, actual reconnect/lost-response retry, and two-device message delivery/read/persistence. Hosted text messaging, contextual routing, authorization, and Realtime are already verified; device coverage remains required.
-4. Explicit public health information without exposing private care notes; native saved pets, draft submission, appointments, reservation, handover, follow-ups, and exact notification navigation. Positive-match preference editing and administrator shelter editing still need native interaction checks.
-5. Native rescue report/photo/intake and volunteer request/approval/accepted-assignment workflows. Their hosted API and protected Storage paths are verified; complete user interaction still needs testing.
+4. Explicit public health information without exposing private care notes. Native saved pets, drafts, appointments, reservation, handover and follow-ups are verified in the Project demo (see above); exact notification navigation, preference editing and shelter profile editing still need native checks.
+5. Native rescue and volunteer workflows: verified in the Project demo except photo selection; live runs need the two-device accounts.
 6. Project demo dataset: done (see above). Separate real test staff accounts for device verification remain with the two-device messaging checks.
 7. Final requirement-by-requirement audit, email-worker verification, current database/isolation/concurrency checks, both native bundles, and all remaining cross-account/two-device acceptance scenarios from the original plan.
 

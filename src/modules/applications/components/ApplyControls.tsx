@@ -68,7 +68,8 @@ export function ConsentCheck({ label, checked, onChange }: { label: string; chec
   const { c } = useTheme();
   const pop = useSharedValue(1);
   const box = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
-  return <PressScale accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked} scaleTo={0.98}
+  // The visible label is the whole accessible name, so the check icon's glyph is never read aloud.
+  return <PressScale accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} aria-checked={checked} scaleTo={0.98}
     onPress={() => {
       if (!checked) pop.value = withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, springs.release));
       onChange(!checked);

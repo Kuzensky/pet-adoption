@@ -81,11 +81,14 @@ export default function VolunteerScreen() {
   });
   const mine = requests.data?.filter((r) => r.user_id === user?.id && (!shelter || r.organization_id === shelter)) ?? [];
   const pending = mine.some((r) => r.status === 'pending');
-  const volunteer = !!user?.memberships.some(m => m.organization_id === shelter && m.role === 'volunteer');
   const length = reason.trim().length;
 
   // Where this person is on the way to volunteer access, from their own requests.
   const latest = mine.reduce<RoleRequest | undefined>((newest, r) => !newest || r.created_at > newest.created_at ? r : newest, undefined);
+  // Approval grants the membership on the server; until the session refreshes
+  // (and in the sample workspace) the approved request already means access.
+  const volunteer = !!user?.memberships.some(m => m.organization_id === shelter && m.role === 'volunteer')
+    || (!!shelter && latest?.status === 'approved');
   const rejected = !volunteer && latest?.status === 'rejected';
   const stage = volunteer ? pathSteps.length : !latest ? 0 : latest.status === 'approved' ? 2 : 1;
   const stageLabel = volunteer ? 'Volunteer' : !latest ? 'Not started' : capitalize(latest.status);
@@ -126,7 +129,10 @@ export default function VolunteerScreen() {
           volunteer dashboard.
         </FormNotice>
         {volunteer ? (
-          <PillButton tone="primary" icon="grid" label="Open your volunteer dashboard" href="/dashboard" />
+          <View style={{ gap: 14 }}>
+            {mine.map((r) => <RequestCard key={r.id} request={r} />)}
+            <PillButton tone="primary" icon="grid" label="Open your volunteer dashboard" href="/dashboard" />
+          </View>
         ) : !user ? (
           <PillButton tone="primary" label="Sign in to express interest" href={{ pathname: '/auth', params: { next: '/volunteer' } }} />
         ) : (

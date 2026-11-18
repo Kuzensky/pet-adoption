@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../modules/pets/api';
 import { useAuth } from '../modules/auth/provider';
@@ -69,7 +69,9 @@ function ActionForm({ action, onClose }: { action: Action; onClose: () => void }
         if (!mutation.isPending) onClose();
       }}
     >
-      <View
+      {/* The sheet rides above the keyboard so the note and Confirm stay visible while typing. */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{
           flex: 1,
           backgroundColor: colors.overlay,
@@ -122,7 +124,11 @@ function ActionForm({ action, onClose }: { action: Action; onClose: () => void }
               multiline
               required
               maxLength={2000}
-              hint="Application decision notes appear in the adopter’s timeline. Keep private internal details out of this note."
+              hint={action.command === 'assign_rescue_report'
+                ? 'Only the volunteer you offer this to sees these instructions.'
+                : /rescue/.test(action.command)
+                  ? 'This note appears in the report’s history, which the reporter can see. Keep private details out of it.'
+                  : 'Decision notes appear in the person’s timeline. Keep private internal details out of this note.'}
             />
             {action.command === 'approve_application' && (
               <View
@@ -217,7 +223,7 @@ function ActionForm({ action, onClose }: { action: Action; onClose: () => void }
             </Button>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

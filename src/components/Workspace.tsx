@@ -475,6 +475,9 @@ export function Workspace({
             style={{ flex: 1, backgroundColor: colors.surfaceAlt }}
             contentContainerStyle={{ flexGrow: 1 }}
             keyboardShouldPersistTaps="handled"
+            // Staff forms are long: keep the focused field above the keyboard, and drag to dismiss it.
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           >
             {banner}
             {/* Same padding-then-max-width shape as WorkspaceBanner so the

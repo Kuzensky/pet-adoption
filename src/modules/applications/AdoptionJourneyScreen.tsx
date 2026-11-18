@@ -21,6 +21,27 @@ import { chatApi } from '../chat/api';
 import type { Appointment, FollowUp } from './journey-types';
 
 const label = (value: string) => value.replaceAll('_', ' ');
+/** Suggested appointment times as local `YYYY-MM-DDTHH:mm` values. */
+function quickTimes() {
+  const at = (days: number, hour: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    d.setHours(hour, 0, 0, 0);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+  };
+  return [
+    { label: 'Tomorrow 10:00', value: at(1, 10) },
+    { label: 'In 3 days 14:00', value: at(3, 14) },
+    { label: 'Next week 10:00', value: at(7, 10) },
+  ];
+}
+/** Headings for the staff and adopter decision panel. */
+const actionTitles: Record<string, string> = {
+  start_application_review: 'Start review', approve_application: 'Approve application',
+  reject_application: 'Decline application', withdraw_application: 'Withdraw application',
+  fail_placement: 'Release reservation', complete_placement: 'Complete adoption',
+};
 const approvalChecks = [
   ['home_reviewed', 'Home and household discussed'],
   ['care_discussed', 'Daily and veterinary care discussed'],
@@ -197,7 +218,7 @@ export default function AdoptionJourneyScreen() {
       </Surface>
       {action && (
         <Surface style={{ gap: 12 }}>
-          <Text style={{ fontSize: 18, fontWeight: '700' }}>{label(action)}</Text>
+          <Text style={{ fontSize: 18, fontWeight: '700' }}>{actionTitles[action] ?? label(action)}</Text>
           <Text style={{ color: c.ink2 }}>
             This note is visible to the adopter. Keep private staff information out of it.
           </Text>
@@ -261,10 +282,26 @@ export default function AdoptionJourneyScreen() {
               <PillButton
                 key={value}
                 compact
-                tone={kind === value ? 'primary' : 'secondary'}
+                // After approval only a handover can be proposed, so it is the selected kind.
+                tone={(app.status === 'approved' ? 'handover' : kind === 'handover' ? 'interview' : kind) === value ? 'primary' : 'secondary'}
                 label={label(value)}
                 onPress={() => {
                   setKind(value as Appointment['kind']);
+                  proposalKey.current = Crypto.randomUUID();
+                }}
+              />
+            ))}
+          </View>
+          {/* Quick picks fill a valid local time; staff can still type any time below. */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {quickTimes().map((option) => (
+              <PillButton
+                key={option.label}
+                compact
+                tone={date === option.value ? 'primary' : 'secondary'}
+                label={option.label}
+                onPress={() => {
+                  setDate(option.value);
                   proposalKey.current = Crypto.randomUUID();
                 }}
               />

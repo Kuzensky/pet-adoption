@@ -84,7 +84,10 @@ export const styles = themedStyles(() => StyleSheet.create({
     fontSize: 15,
     fontFamily: Platform.OS === 'web' ? undefined : 'Inter_400Regular',
     color: colors.ink,
-    backgroundColor: colors.surfaceAlt,
+    // A filled box with a hairline border stays visible on both the page and white cards.
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   overline: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, lineHeight: 16 },
 }));
@@ -254,7 +257,7 @@ const tonePalette = themedStyles((): Record<Tone, { bg: string; fg: string; bord
     dot: colors.primary,
   },
   attention: {
-    bg: colors.highlightSoft,
+    bg: colors.attentionSoft,
     fg: colors.highlightInk,
     border: colors.highlightBorder,
     dot: colors.ink,
@@ -651,12 +654,12 @@ function ChoiceOption({
         transition('background-color, border-color', motion.fast),
       ]}
     >
-      {!!selected && <Icon name="checkmark" size={14} color={colors.primary} />}
+      {!!selected && <Icon name="checkmark" size={14} color={colors.onHighlight} />}
       <Text
         style={{
           fontSize: 13,
           fontWeight: selected ? '600' : '400',
-          color: selected ? colors.primaryHover : colors.ink,
+          color: selected ? colors.onHighlight : colors.ink,
         }}
       >
         {option.label}
@@ -1068,6 +1071,7 @@ export function Page({
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ flexGrow: 1, paddingBottom: floatingDock ? 88 : native ? 44 : 0 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <View
           style={{

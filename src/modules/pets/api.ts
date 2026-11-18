@@ -200,7 +200,15 @@ export const api = {
         );
   },
   async shelterVolunteers(shelter: string): Promise<Profile[]> {
-    if (useDemoData()) return clone(demo.profiles.filter(p => p.memberships?.some(m => m.role === 'volunteer')));
+    if (useDemoData()) {
+      // Like the server: the sample volunteer plus everyone whose volunteer request this shelter approved.
+      const sample = demo.profiles.filter(p => p.memberships?.some(m => m.role === 'volunteer'));
+      const approved = demo.requests.filter(r => r.status === 'approved' && r.organization_id === shelter
+        && !sample.some(p => p.id === r.user_id)).map(r => ({ id: r.user_id,
+          full_name: r.profile_snapshot?.full_name ?? 'Approved volunteer',
+          memberships: [{ role: 'adopter' }, { role: 'volunteer' }] }) as Profile);
+      return clone([...sample, ...approved]);
+    }
     return result<Profile[]>(requireClient().rpc('get_shelter_volunteers', { p_shelter: shelter }));
   },
   async audit(): Promise<Audit[]> {
@@ -300,11 +308,15 @@ export const api = {
     const report = demo.rescues.find((r) => r.id === id);
     const assignment = demo.assignments.find((a) => a.id === id);
     if (name === 'create_animal_and_listing') {
-      const data = args.p_data as Partial<Pet>;
+      const data = args.p_data as Partial<Pet> & { organization_id?: string };
       const createdId = Crypto.randomUUID();
+      // Like the server: the new animal belongs to the shelter it was recorded for.
+      const shelter = demo.shelters.find(s => s.id === data.organization_id) ?? demo.shelters[0];
       demo.pets.unshift({
         ...demo.pets[0],
         ...data,
+        shelter_id: shelter?.id,
+        shelter_name: shelter?.name,
         id: createdId,
         animal_id: Crypto.randomUUID(),
         status: 'draft',
@@ -349,6 +361,11 @@ export const api = {
       const pet = demo.pets.find((p) => p.animal_id === app.animal_id)!;
       if (name === 'approve_application' && pet.availability !== 'in_care')
         throw new Error('Another application already holds this animal.');
+      // Mirrors the server: approval needs every human-review checklist item.
+      const checklist = (args.p_checklist ?? {}) as Record<string, boolean>;
+      if (name === 'approve_application' && !['home_reviewed', 'care_discussed', 'consent_confirmed', 'interview_completed']
+        .every(item => checklist[item] === true))
+        throw new Error('Complete all four human-review checklist items.');
       if (next) {
         const previous = app.status;
         app.status = next;
@@ -418,9 +435,12 @@ export const api = {
       }
     }
     if (name === 'request_volunteer_access') {
+      // Like the server, keep a snapshot of who asked, so reviewers see a name.
+      const snapshot = demo.requests.find(r => r.user_id === actor && r.profile_snapshot)?.profile_snapshot;
       demo.requests.push({
         id: Crypto.randomUUID(),
         user_id: actor,
+        profile_snapshot: snapshot,
         organization_id: String(args.p_shelter),
         details: args.p_details as RoleRequest['details'],
         reason,
@@ -431,7 +451,11 @@ export const api = {
     }
     if (name === 'decide_role_request') {
       const request = demo.requests.find((r) => r.id === id);
-      if (request) request.status = args.p_approve ? 'approved' : 'rejected';
+      if (request) {
+        // Approval is what grants assignment access (see shelterVolunteers); the note is shown to the applicant.
+        request.status = args.p_approve ? 'approved' : 'rejected';
+        request.decision_reason = reason;
+      }
       return;
     }
     if (name === 'set_member_role') {
@@ -448,7 +472,13 @@ export const api = {
       if (notification) notification.read_at = new Date().toISOString();
       return;
     }
-    if (name === 'update_animal_care_record' || name === 'record_assignment_progress') {
+    if (name === 'record_assignment_progress' && assignment) {
+      // Mirrors the server: progress is an assignment history entry, only while accepted.
+      if (assignment.status !== 'accepted') throw new Error('Accept an active assignment before recording progress.');
+      event('assignment', id, 'accepted', 'accepted', reason, actor);
+      return;
+    }
+    if (name === 'update_animal_care_record') {
       event('animal', id, null, 'care_record_updated', reason, actor);
       return;
     }
