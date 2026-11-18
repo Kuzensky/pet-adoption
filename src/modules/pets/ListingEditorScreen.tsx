@@ -31,6 +31,7 @@ import { colors, radius, space } from '../../lib/theme';
 import { useTheme } from '../../lib/appearance';
 import { rescueApi } from '../rescue/api';
 import { demo } from './demo';
+import { microchipOptions, spayNeuterOptions, vaccinationOptions } from './health';
 import { isDemo } from '../../lib/supabase';
 
 const defaults: ListingInput = {
@@ -44,6 +45,11 @@ const defaults: ListingInput = {
   description: '',
   care_requirements: '',
   temperament: '',
+  vaccination_status: 'unknown',
+  spay_neuter_status: 'unknown',
+  microchipped: 'unknown',
+  health_summary: '',
+  health_checked_on: '',
   internal_notes: '',
   medical_notes: '',
 };
@@ -75,7 +81,10 @@ export default function ListingEditorScreen() {
   const [uploading, setUploading] = useState(false);
   useEffect(() => {
     if (pet) {
-      form.reset({ ...defaults, ...pet, temperament: pet.temperament.join(', ') });
+      form.reset({ ...defaults, ...pet, temperament: pet.temperament.join(', '),
+        vaccination_status: pet.vaccination_status ?? 'unknown', spay_neuter_status: pet.spay_neuter_status ?? 'unknown',
+        microchipped: pet.microchipped ?? 'unknown', health_summary: pet.health_summary ?? '',
+        health_checked_on: pet.health_checked_on?.slice(0, 10) ?? '' });
       setAlt(`${pet.name} at the shelter`);
     }
   }, [pet?.id, pet?.version]);
@@ -277,6 +286,25 @@ export default function ListingEditorScreen() {
             required
             placeholder="What kind of home, routine, and support would help this pet thrive?"
           />
+        </Card>
+
+        <Card>
+          <Heading level={2}>Public health</Heading>
+          <Body>Adopters see these facts on the pet’s page. Only publish what the shelter has confirmed; anything left as “Not shared” stays hidden. Private medical notes are kept separately.</Body>
+          {([
+            { name: 'vaccination_status', label: 'Vaccinations', options: vaccinationOptions },
+            { name: 'spay_neuter_status', label: 'Spayed or neutered', options: spayNeuterOptions },
+            { name: 'microchipped', label: 'Microchipped', options: microchipOptions },
+          ] as const).map((f) => (
+            <Controller key={f.name} control={form.control} name={f.name}
+              render={({ field }) => <Choices label={f.label} value={field.value} onChange={field.onChange}
+                options={f.options.map(o => ({ label: o.label, value: o.value }))} />} />
+          ))}
+          <FormField control={form.control} name="health_checked_on" label="Last health check (optional)"
+            placeholder="YYYY-MM-DD" autoCapitalize="none" autoCorrect={false} />
+          <FormField control={form.control} name="health_summary" label="Public health summary (optional)" multiline
+            placeholder="For example: healthy at intake, on a sensitive-stomach diet."
+            hint="Shown to adopters. Keep diagnoses, medication details and other private notes out of this summary." />
         </Card>
 
         {!!isNew && (

@@ -171,15 +171,22 @@ Two simulators against the hosted project: the dedicated test simulator as the t
 
 Limitation: the device-level offline/lost-response run was skipped by choice. A simulator cannot go offline on its own, and cutting the Mac's network was declined, so retry is covered by the server check above rather than on a device. Test data: the guest ↔ Happy Tails conversation stays for later cleanup with the fixture guest (recorded in the fixture file); the staff simulator still holds the owner's signed-in session until it is deleted.
 
+## Final integration section
+
+- **Public health summary:** listings gain vaccination, spay/neuter and microchip status, a last health-check date and a short public summary. Staff fill them in a new "Public health" card in the listing editor; any change returns the listing to draft for administrator review. Unknown facts stay hidden. Private medical notes remain a separate record and are never returned by the public catalogue. Seen on device in the Project demo (Milo).
+- **Pet page:** now shows where the pet lives and how adopting works at its shelter (from the shelter's public profile), alongside care and health. Seen on device with live data.
+- **Email:** queueing only for confirmed addresses is tested, and a rolled-back claim against live data returned only verified, non-guest recipients. The worker rejects calls without its secret. Claiming now also re-checks verification (tested). Nothing schedules the worker yet; the owner steps are in `docs/email-delivery-checklist.md`.
+- **Audit:** every acceptance item rated by evidence in `docs/acceptance-audit.md`.
+- Migration `20261118023210_public_health_and_delivery_recheck` is written and tested locally, but **not applied**: the hosted apply was declined. Until it is applied, live pets show no Health section and the server ignores the editor's health fields; nothing else changes.
+- Verified: 150 tests and TypeScript pass; iOS and Android bundles export.
+
 ## Remaining required work
 
-1. Staff invitations and workspace scoping: done (see above). A native live invitation round trip waits on a verified second account.
-2. Account verification: Google-only merge implemented; native screens verified up to credential entry. Email/Google/merge round trips need the user steps in `docs/account-verification-checklist.md`.
-3. Two-device messaging: done (see above), except a device-level offline run, which was skipped by choice.
-4. Explicit public health information without exposing private care notes. Native saved pets, drafts, appointments, reservation, handover and follow-ups are verified in the Project demo (see above); exact notification navigation, preference editing and shelter profile editing still need native checks.
-5. Native rescue and volunteer workflows: verified in the Project demo except photo selection; live runs need the two-device accounts.
-6. Project demo dataset: done (see above). Separate real test staff accounts for device verification remain with the two-device messaging checks.
-7. Final requirement-by-requirement audit, email-worker verification, current database/isolation/concurrency checks, both native bundles, and all remaining cross-account/two-device acceptance scenarios from the original plan.
+See `docs/acceptance-audit.md` for the full rating. Outstanding:
+1. Apply migration `20261118023210_public_health_and_delivery_recheck` to the hosted project.
+2. Start email delivery (`docs/email-delivery-checklist.md`).
+3. Owner account steps (`docs/account-verification-checklist.md`): new-account confirmation, Google redirect, merge round trip, live invitation round trip.
+4. Device checks not yet run: offline retry, a live guest application with a staff reply, tapping each notification type, cross-shelter denial with a second live shelter.
 
 ## Verification boundary
 

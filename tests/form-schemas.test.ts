@@ -16,6 +16,8 @@ const listing = {
   age_label: 'About 4 months', size: 'small' as const, sex: 'unknown' as const,
   description: 'Brought in from the seawall; shy, then cuddly.', care_requirements: 'A patient home.',
   temperament: '', internal_notes: '', medical_notes: '',
+  vaccination_status: 'unknown' as const, spay_neuter_status: 'unknown' as const, microchipped: 'unknown' as const,
+  health_summary: '', health_checked_on: '',
 };
 
 describe('rescue report form', () => {

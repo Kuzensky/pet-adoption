@@ -35,6 +35,14 @@ export const listingSchema = z.object({
   description: z.string().trim().min(20, 'Tell their story in at least 20 characters.').max(5000),
   care_requirements: z.string().trim().min(10, 'Describe the home and care they need (at least 10 characters).').max(3000),
   temperament: z.string().max(300),
+  // Public health summary (adopters see these; private notes stay below).
+  vaccination_status: z.enum(['up_to_date', 'in_progress', 'not_started', 'unknown']),
+  spay_neuter_status: z.enum(['done', 'scheduled', 'not_yet', 'not_applicable', 'unknown']),
+  microchipped: z.enum(['yes', 'no', 'unknown']),
+  health_summary: z.string().trim().max(600, 'Keep the public health summary under 600 characters.'),
+  health_checked_on: z.string().trim().refine(
+    v => v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && v <= new Date().toISOString().slice(0, 10)),
+    'Use a past date as YYYY-MM-DD, or leave it empty.'),
   internal_notes: z.string().max(10000),
   medical_notes: z.string().max(10000),
 });

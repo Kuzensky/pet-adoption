@@ -17,6 +17,7 @@ import { EdgeBlur, Glass } from '../../components/glass';
 import { sharePet } from '../../components/share';
 import { TraitMeter } from './components/TraitMeter';
 import { useSavedPets } from './useSavedPets';
+import { hasPublicHealth, healthFacts } from './health';
 import { errorMessage } from './api';
 
 const lifeStages = ['baby', 'young', 'adult', 'senior'];
@@ -38,6 +39,10 @@ export default function NativePetDetailScreen() {
   const saved=useSavedPets();
   const query = useQuery({ queryKey: ['pets', id], queryFn: () => api.pets({}, id) });
   const pet = query.data?.[0];
+  // The owning shelter's public profile: where the pet is and how adopting works there.
+  const shelter = useQuery({ queryKey: ['shelters', 'profile', pet?.shelter_id], enabled: !!pet?.shelter_id,
+    queryFn: () => api.shelters(pet!.shelter_id) });
+  const home = shelter.data?.[0];
   const heroHeight = Math.min(Math.round(width * 1.04), 470);
   const ios = Platform.OS === 'ios';
 
@@ -145,6 +150,38 @@ export default function NativePetDetailScreen() {
             <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>{pet.care_requirements}</Text>
           </Surface>
         </Animated.View>
+
+        {hasPublicHealth(pet) && <Animated.View entering={rise(5)}>
+          <Surface style={{ gap: 12 }}>
+            <Text accessibilityRole="header" style={typeScale.headline}>Health</Text>
+            {healthFacts(pet).map(fact => <View key={fact.label} accessible accessibilityLabel={`${fact.label}: ${fact.value}`}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+              <Text style={{ color: c.ink2, fontSize: 15 }}>{fact.label}</Text>
+              <Text style={{ fontSize: 15, fontWeight: '600' }}>{fact.value}</Text>
+            </View>)}
+            {!!pet.health_summary?.trim() && <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>{pet.health_summary}</Text>}
+            <Text style={{ color: c.ink3, fontSize: 12, lineHeight: 17 }}>
+              Shared by {pet.shelter_name ?? 'the shelter'}. Ask the shelter for full veterinary records before adopting.
+            </Text>
+          </Surface>
+        </Animated.View>}
+
+        {!!home && <Animated.View entering={rise(6)}>
+          <Surface style={{ gap: 12 }}>
+            <Text accessibilityRole="header" style={typeScale.headline}>Adopting {pet.name}</Text>
+            {!!(home.city || home.address) && <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>
+              {pet.name} lives at {home.name}{home.city ? ` in ${home.city}` : ''}.</Text>}
+            {!!home.adoption_requirements?.trim() && <View style={{ gap: 4 }}>
+              <Text style={{ fontSize: 15, fontWeight: '600' }}>What the shelter asks for</Text>
+              <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>{home.adoption_requirements}</Text>
+            </View>}
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontSize: 15, fontWeight: '600' }}>How it works</Text>
+              <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>{home.adoption_process?.trim() ||
+                'Apply in PawLink, talk with the shelter, meet the pet, and arrange handover once the shelter approves.'}</Text>
+            </View>
+          </Surface>
+        </Animated.View>}
       </View>
     </ScrollView>
 

@@ -259,10 +259,21 @@ const shelterOf: Record<string, string> = {
   daisy: 'second-chance', bruno: 'second-chance', maple: 'second-chance',
 };
 
+// Sample public health facts (fictional); pets without an entry share nothing yet.
+const sampleHealth: Record<string, Partial<Pet>> = {
+  milo: { vaccination_status: 'up_to_date', spay_neuter_status: 'done', microchipped: 'yes', health_checked_on: '2026-10-28',
+    health_summary: 'Healthy at his last check. Enjoys long walks and has no known allergies.' },
+  buddy: { vaccination_status: 'up_to_date', spay_neuter_status: 'done', microchipped: 'yes', health_checked_on: '2026-11-02' },
+  cleo: { vaccination_status: 'in_progress', spay_neuter_status: 'scheduled', microchipped: 'no',
+    health_summary: 'Second vaccination booked for next week; spay scheduled after that.' },
+  bruno: { vaccination_status: 'up_to_date', spay_neuter_status: 'done', microchipped: 'yes', health_checked_on: '2026-09-15',
+    health_summary: 'Senior dog in good health; eats a joint-support diet the shelter can share details of.' },
+};
+
 export const demo = {
   pets: clone(demoPets).map((p) => {
     const shelter = demoShelters.find((s) => s.id === (shelterOf[p.id] ?? demoShelters[0].id))!;
-    return { ...p, status: 'published', version: 1, shelter_id: shelter.id, shelter_name: shelter.name };
+    return { ...p, ...sampleHealth[p.id], status: 'published', version: 1, shelter_id: shelter.id, shelter_name: shelter.name };
   }),
   shelters: demoShelters,
   applications: [] as Application[],

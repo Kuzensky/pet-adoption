@@ -966,3 +966,69 @@ describe('shelter staff invitations', () => {
     await fails(() => db.query("insert into public.memberships(user_id,organization_id,role) values($1,$2,'staff')", [guest, shelter]), /permission denied|row-level security/);
   });
 });
+
+describe('public health summary and email delivery', () => {
+  const shelter = '00000000-0000-0000-0000-000000000001';
+  const fails = async (run: () => Promise<unknown>, message: RegExp) => {
+    await db.exec('savepoint expected_error');
+    await expect(run()).rejects.toThrow(message);
+    await db.exec('rollback to savepoint expected_error');
+  };
+  const base = { organization_id: shelter, name: 'Health pet', species: 'cat', breed: 'Mixed', age_group: 'adult', age_label: 'About 4 years',
+    size: 'small', sex: 'female', description: 'A gentle cat who enjoys quiet company.', care_requirements: 'Indoor home and routine care.', temperament: [] };
+  // Review requires a photo; add one directly, then return to the staff role.
+  const photo = async (id: string) => {
+    await db.exec('reset role');
+    await db.query("insert into public.pet_media(listing_id,path,alt_text,position) values($1,$2,'A test cat',0)", [id, `${id}/test.jpg`]);
+    await as('staff');
+  };
+
+  it('publishes the chosen health facts and never the private medical notes', async () => {
+    await as('staff');
+    const id = String(await rpc('create_animal_and_listing', { ...base, vaccination_status: 'up_to_date', spay_neuter_status: 'done',
+      microchipped: 'yes', health_summary: 'Healthy at intake; vaccinations and spay complete.', health_checked_on: '2026-11-01',
+      medical_notes: 'PRIVATE: dental follow-up booked.' }));
+    await photo(id);
+    await rpc('submit_listing_for_review', id, 'Ready for review');
+    await as('admin');
+    await rpc('approve_listing', id, 'Checked and approved');
+    await as('anon');
+    const pet = (await db.query<Record<string, unknown>>('select * from public.get_public_pets(p_id => $1)', [id])).rows[0];
+    expect(pet).toMatchObject({ vaccination_status: 'up_to_date', spay_neuter_status: 'done', microchipped: 'yes',
+      health_summary: 'Healthy at intake; vaccinations and spay complete.' });
+    expect(String(pet.health_checked_on)).toMatch(/2026-11-01|Nov 01 2026/);
+    expect(JSON.stringify(pet)).not.toMatch(/PRIVATE|dental/);
+  });
+
+  it('defaults to unknown, rejects invalid values, and sends health edits back to review', async () => {
+    await as('staff');
+    const id = String(await rpc('create_animal_and_listing', base));
+    expect((await query(`select vaccination_status, microchipped, health_summary from public.pet_listings where id='${id}'`))[0])
+      .toEqual({ vaccination_status: 'unknown', microchipped: 'unknown', health_summary: '' });
+    await as('staff');
+    await fails(() => rpc('edit_listing', id, 1, { ...base, vaccination_status: 'maybe' }, 'Update health'), /vaccination status/);
+    await fails(() => rpc('edit_listing', id, 1, { ...base, health_checked_on: '2999-01-01' }, 'Update health'), /cannot be in the future/);
+    await fails(() => rpc('edit_listing', id, 1, { ...base, health_summary: 'x'.repeat(601) }, 'Update health'), /under 600/);
+    await photo(id);
+    await rpc('submit_listing_for_review', id, 'Ready for review');
+    await as('admin');
+    await rpc('approve_listing', id, 'Approved');
+    await as('staff');
+    await rpc('edit_listing', id, 3, { ...base, microchipped: 'yes' }, 'Microchip fitted');
+    expect((await query(`select status, microchipped from public.pet_listings where id='${id}'`))[0])
+      .toEqual({ status: 'draft', microchipped: 'yes' });
+  });
+
+  it('does not email a recipient whose address is no longer verified when the job is claimed', async () => {
+    const id = await apply();
+    const queued = await query(`select o.id from private.notification_outbox o join public.notifications n on n.id=o.notification_id where n.user_id='${ids.adopter}'`);
+    expect(queued.length).toBeGreaterThan(0);
+    await db.query('update auth.users set email_confirmed_at=null where id=$1', [ids.adopter]);
+    await as('service_role');
+    const jobs = (await db.query<{ recipient: string }>('select * from public.claim_notification_jobs()')).rows;
+    expect(jobs.some(j => j.recipient === 'adopter@example.org')).toBe(false);
+    const closed = await query(`select o.failed_at, o.last_error from private.notification_outbox o join public.notifications n on n.id=o.notification_id where n.user_id='${ids.adopter}'`);
+    expect(closed.every(r => r.failed_at && r.last_error === 'Recipient email is no longer verified.')).toBe(true);
+    expect((await query(`select * from public.notifications where user_id='${ids.adopter}' and target_id='${id}'`)).length).toBeGreaterThan(0);
+  });
+});

@@ -1,5 +1,6 @@
+import type { PublicHealth } from './health';
 export type Role = 'adopter' | 'volunteer' | 'staff' | 'admin';
-export type Pet = {
+export type Pet = PublicHealth & {
   id: string;
   animal_id: string;
   name: string;

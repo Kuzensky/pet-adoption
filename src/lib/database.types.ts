@@ -299,6 +299,11 @@ export type Database = {
           animal_id: string;
           breed: string;
           care_requirements: string;
+          vaccination_status: string;
+          spay_neuter_status: string;
+          microchipped: string;
+          health_summary: string;
+          health_checked_on: string | null;
           created_at: string;
           description: string;
           id: string;
@@ -810,6 +815,11 @@ export type Database = {
           total_count: number;
           shelter_id: string;
           shelter_name: string;
+          vaccination_status: string;
+          spay_neuter_status: string;
+          microchipped: string;
+          health_summary: string;
+          health_checked_on: string | null;
         }[];
       };
       create_shelter_invitation: {
