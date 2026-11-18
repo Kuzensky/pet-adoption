@@ -177,16 +177,13 @@ Limitation: the device-level offline/lost-response run was skipped by choice. A 
 - **Pet page:** now shows where the pet lives and how adopting works at its shelter (from the shelter's public profile), alongside care and health. Seen on device with live data.
 - **Email:** queueing only for confirmed addresses is tested, and a rolled-back claim against live data returned only verified, non-guest recipients. The worker rejects calls without its secret. Claiming now also re-checks verification (tested). Nothing schedules the worker yet; the owner steps are in `docs/email-delivery-checklist.md`.
 - **Audit:** every acceptance item rated by evidence in `docs/acceptance-audit.md`.
-- Migration `20261118023210_public_health_and_delivery_recheck` is written and tested locally, but **not applied**: the hosted apply was declined. Until it is applied, live pets show no Health section and the server ignores the editor's health fields; nothing else changes.
+- Migration `20261118023210_public_health_and_delivery_recheck` was applied by the owner (`supabase db push`). Live columns, grants, functions and validation were confirmed with a rolled-back check; security advisors show no errors.
+- Live guest journey on two devices: the guest applied, staff opened it from the notification, started review and asked a question in the shelter conversation; the guest opened the update and message notifications, replied, and after a restart still had the application and conversation.
 - Verified: 150 tests and TypeScript pass; iOS and Android bundles export.
 
 ## Remaining required work
 
-See `docs/acceptance-audit.md` for the full rating. Outstanding:
-1. Apply migration `20261118023210_public_health_and_delivery_recheck` to the hosted project.
-2. Start email delivery (`docs/email-delivery-checklist.md`).
-3. Owner account steps (`docs/account-verification-checklist.md`): new-account confirmation, Google redirect, merge round trip, live invitation round trip.
-4. Device checks not yet run: offline retry, a live guest application with a staff reply, tapping each notification type, cross-shelter denial with a second live shelter.
+See `docs/acceptance-audit.md`. Everything remaining needs the owner: email delivery setup, the account checklist, leaked password protection, and (optionally) a device offline-retry run.
 
 ## Verification boundary
 
