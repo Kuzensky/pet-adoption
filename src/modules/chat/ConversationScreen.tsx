@@ -141,7 +141,7 @@ export default function ConversationScreen() {
       <FlatList inverted data={rows} keyExtractor={m=>m.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
         contentContainerStyle={{paddingHorizontal:20,paddingVertical:14,gap:10,flexGrow:1}}
         onEndReached={()=>{if(messages.hasNextPage&&!messages.isFetchingNextPage)void messages.fetchNextPage();}}
-        ListFooterComponent={messages.isFetchingNextPage?<ActivityIndicator color={c.accentText}/>:null}
+        ListFooterComponent={messages.isFetchingNextPage?<ActivityIndicator color={c.accentText}/>:undefined}
         ListEmptyComponent={<View style={{transform:[{scaleY:-1}],paddingVertical:28}}><Text style={{color:c.ink2,textAlign:'center'}}>Send a message to start your conversation with {name}.</Text></View>}
         renderItem={({item})=><MessageBubble message={item} mine={scope.demo?item.sender_side===(staff?'shelter':'customer'):item.sender_id===user?.id}
           readSeq={thread?.other_read_seq??0} onPhoto={setPreview} onReload={()=>void messages.refetch()}/>} />}

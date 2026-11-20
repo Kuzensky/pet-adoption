@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type PressableProps,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
@@ -43,11 +44,11 @@ const Text = Platform.OS === 'web' ? RNText : NativeText;
 
 // React Native Web activates non-button roles with Enter, but not Space.
 // Supply the standard Space behavior for our checkbox and radio controls.
-function spaceActivation(activate: () => void) {
+function spaceActivation(activate: () => void): Pick<PressableProps, 'onKeyDown'> {
   return Platform.OS === 'web'
     ? {
-        onKeyDown: (event: React.KeyboardEvent) => {
-          if (event.key === ' ') {
+        onKeyDown: (event) => {
+          if (('key' in event ? event.key : event.nativeEvent.key) === ' ') {
             event.preventDefault();
             activate();
           }

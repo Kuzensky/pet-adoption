@@ -239,7 +239,7 @@ function AccountMenu({
     width: number;
     height: number;
   } | null>(null);
-  const trigger = React.useRef<View>(null);
+  const trigger = React.useRef<React.ComponentRef<typeof View>>(null);
   const { hovered, handlers } = useInteraction();
   // Close whenever the page underneath changes.
   React.useEffect(() => setOpen(false), [closeKey]);

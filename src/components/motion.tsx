@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useRef, useState } from 'react';
-import { Pressable, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
+import { type ComponentRef, forwardRef, useEffect, useRef, useState } from 'react';
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -78,7 +78,7 @@ export type PressScaleProps = Omit<PressableProps, 'style'> & {
  * Pressable that squeezes while held and eases back on release, with a
  * light haptic. Works as the child of `<Link asChild>`.
  */
-export const PressScale = forwardRef<View, PressScaleProps>(function PressScale(
+export const PressScale = forwardRef<ComponentRef<typeof Pressable>, PressScaleProps>(function PressScale(
   { style, scaleTo = 0.96, haptic = 'tap', onPressIn, onPressOut, onPress, children, ...rest },
   ref,
 ) {

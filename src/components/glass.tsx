@@ -3,7 +3,7 @@ import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type Vie
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import MaskedView from '@react-native-masked-view/masked-view';
+import MaskedView from '@expo/ui/community/masked-view';
 import { useTheme } from '../lib/appearance';
 import { withAlpha } from '../lib/theme';
 

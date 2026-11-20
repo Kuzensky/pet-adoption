@@ -3,6 +3,14 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+const backlogChoice = process.argv.slice(2).find((arg) => arg.startsWith('--backlog='))?.split('=')[1];
+if (!['send', 'skip'].includes(backlogChoice)) {
+  console.error(
+    'Choose what happens to queued email before enabling delivery: --backlog=send or --backlog=skip. ' +
+      'The choice applies to every currently pending notification email.',
+  );
+  process.exit(1);
+}
 if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
   console.error(
     'Set RESEND_API_KEY and EMAIL_FROM in your local shell before running this command. Do not put provider keys in EXPO_PUBLIC variables.',
@@ -33,6 +41,17 @@ try {
   execFileSync('supabase', ['secrets', 'set', '--project-ref', project, '--env-file', envFile], {
     stdio: 'pipe',
   });
+  if (backlogChoice === 'skip') {
+    const backlogFile = join(dir, 'skip-backlog.sql');
+    writeFileSync(
+      backlogFile,
+      `update private.notification_outbox
+       set failed_at = now(), last_error = 'Skipped backlog before email delivery was enabled'
+       where delivered_at is null and failed_at is null;`,
+      { mode: 0o600 },
+    );
+    execFileSync('supabase', ['db', 'query', '--linked', '--file', backlogFile], { stdio: 'pipe' });
+  }
   const file = join(dir, 'schedule.sql');
   writeFileSync(
     file,
@@ -50,7 +69,9 @@ try {
     { mode: 0o600 },
   );
   execFileSync('supabase', ['db', 'query', '--linked', '--file', file], { stdio: 'pipe' });
-  console.log('Email provider configured. The outbox worker runs every five minutes.');
+  console.log(
+    `Email provider configured. The outbox worker runs every five minutes; existing pending email was set to ${backlogChoice === 'send' ? 'send' : 'skip'}.`,
+  );
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

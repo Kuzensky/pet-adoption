@@ -47,10 +47,8 @@ Evidence keys: *DB n* = database test number n in `tests/database.test.ts` (in f
 
 ## Owner actions, in priority order
 
-1. Follow `docs/email-delivery-checklist.md` to start email delivery, deciding first what happens to the queued messages from September to November.
-2. Complete `docs/account-verification-checklist.md` (new-account email confirmation, Google redirect, merge round trip).
-3. Turn on Auth › leaked password protection (flagged by the Supabase security advisor).
-4. Optionally run the offline retry on a device by turning the Mac's Wi-Fi off for one send.
+1. Follow `docs/email-delivery-checklist.md`: supply the Resend credentials and choose whether the queued messages from September to November should be sent or skipped.
+2. Complete `docs/account-verification-checklist.md`: enable leaked password protection in hosted Auth settings, then use your inbox and Google login to verify confirmation, redirects, and merging a guest into an existing account.
 
 ## Test data to clean up later
 

@@ -1,77 +1,51 @@
 # Email delivery checklist
 
-PawLink queues an email only for an in-app notification whose recipient has a
-**confirmed, non-guest email address**. Guests and unconfirmed accounts get the
-in-app notification only. The `notification-worker` Edge Function sends queued
-emails through Resend and retries failures with backoff (up to 8 attempts).
+PawLink queues email only for notifications sent to confirmed, non-guest email
+accounts. The `notification-worker` sends through Resend and retries failures
+with backoff (up to eight attempts). The worker is not scheduled yet. Five
+messages from September to November 2026 are pending, so choose their outcome
+before enabling delivery.
 
-## What is already verified
+## Before enabling delivery
 
-- Queueing happens in the same transaction as the business change, and only for
-  confirmed addresses (database tests "writes an audit entry, history and
-  notification outbox…" and "keeps guest application updates in-app…").
-- The deployed worker rejects calls without its secret (HTTP 401).
-- Against live data, a rolled-back claim returned the 5 queued jobs, all
-  addressed to confirmed, non-guest accounts (2 recipients). Nothing was sent.
-- Migration `20261118023210_public_health_and_delivery_recheck` (written, not yet
-  applied) also re-checks the recipient when a job is claimed, so an address
-  that lost its confirmation after queueing is never emailed.
+1. Verify a sending domain in Resend and choose the From address, such as
+   `PawLink <updates@your-domain>`.
+2. Export the Resend key and verified From address in your local shell as
+   `RESEND_API_KEY` and `EMAIL_FROM`.
+3. Decide whether the five existing messages should be sent or skipped. The
+   setup command requires that choice explicitly:
 
-## What is not running yet
-
-Nothing calls the worker: `pg_cron` and `pg_net` are not enabled and no schedule
-exists. **5 emails from September to November 2026 are waiting.** Once the
-schedule starts they will be sent, so decide first whether those older messages
-should still go out.
-
-## Steps (owner)
-
-1. **Choose a sender.** Verify a sending domain in Resend and pick the From
-   address, for example `PawLink <updates@your-domain>`.
-2. **Set Edge Function secrets** (Dashboard › Edge Functions › Secrets):
-   - `NOTIFICATION_WORKER_SECRET`: a long random value.
-   - `RESEND_API_KEY`: from Resend.
-   - `EMAIL_FROM`: the verified From address.
-   - For a dry run first, set `EMAIL_PROVIDER=console` instead. The worker then
-     logs each job and marks it delivered without emailing anyone, so only use
-     it if you are happy to drop the waiting messages.
-3. **Optional: skip the old backlog.** In the SQL editor:
-   ```sql
-   update private.notification_outbox
-     set failed_at = now(), last_error = 'Skipped backlog before email went live'
-   where delivered_at is null and failed_at is null;
+   ```sh
+   npm run setup:notifications -- --backlog=send
+   # or
+   npm run setup:notifications -- --backlog=skip
    ```
-4. **Enable the scheduler** (Dashboard › Database › Extensions): `pg_cron` and
-   `pg_net`.
-5. **Store the worker secret in Vault and schedule the worker** (SQL editor):
-   ```sql
-   select vault.create_secret('https://ibomiptdfnoaccbwptfk.supabase.co', 'project_url');
-   select vault.create_secret('<the NOTIFICATION_WORKER_SECRET value>', 'notification_worker_secret');
 
-   select cron.schedule(
-     'pawlink-notification-worker',
-     '* * * * *',
-     $$
-     select net.http_post(
-       url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
-              || '/functions/v1/notification-worker',
-       headers := jsonb_build_object(
-         'Content-Type', 'application/json',
-         'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets
-                                        where name = 'notification_worker_secret')),
-       body := '{}'::jsonb
-     );
-     $$
-   );
-   ```
-6. **Check it.** After a minute:
-   ```sql
-   select status_code, content from net._http_response order by created desc limit 3;
-   select count(*) filter (where delivered_at is not null) delivered,
-          count(*) filter (where failed_at is not null) failed,
-          count(*) filter (where delivered_at is null and failed_at is null) pending
-   from private.notification_outbox;
-   ```
-   A `503` response means a secret is missing; queued messages are kept.
+   `send` leaves pending messages eligible for delivery. `skip` marks all
+   currently pending messages failed before the worker is scheduled. This
+   cannot be undone by the setup command.
 
-To stop sending: `select cron.unschedule('pawlink-notification-worker');`
+The script creates a worker secret, sets the Resend and worker secrets for the
+linked Supabase project, stores the worker secret in Vault, enables `pg_cron`
+and `pg_net`, and schedules the worker every five minutes. It removes its
+temporary secret files. Confirm `supabase/.temp/project-ref` is the intended
+project before running it. Never put provider credentials in `EXPO_PUBLIC_*`.
+
+## Verify delivery
+
+After the first run, inspect the latest `net._http_response` rows and the
+`private.notification_outbox` counts in Supabase SQL Editor. A worker `503`
+means a required secret is missing; queued jobs remain available for retry.
+The worker rejects calls without its secret. A rolled-back live claim previously
+confirmed that queued jobs were addressed only to verified, non-guest accounts;
+no email was sent during that check.
+
+To stop delivery, unschedule `pawlink-notification-delivery` with
+`select cron.unschedule('pawlink-notification-delivery');`.
+
+## Auth emails
+
+Verification and password recovery emails are separate from notification
+delivery. Configure production SMTP in Supabase Authentication settings; the
+default sender has provider restrictions. Use the account checklist to test
+email confirmation and callback redirects with your own inbox.

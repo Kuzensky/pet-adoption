@@ -69,13 +69,15 @@ This one-time CLI operation refuses to run after an administrator exists and wri
 
 In-app notifications work immediately. External email needs a verified sender and provider credentials. Until configured, business actions commit normally and delivery jobs remain queued.
 
-Set `RESEND_API_KEY` and `EMAIL_FROM` in your local shell, then run:
+Set `RESEND_API_KEY` and `EMAIL_FROM` in your local shell, decide whether the
+currently queued emails should be sent or skipped, then run one of:
 
 ```sh
-npm run setup:notifications
+npm run setup:notifications -- --backlog=send
+npm run setup:notifications -- --backlog=skip
 ```
 
-The setup script writes the provider credentials to Edge Function secrets, stores a randomly generated worker secret in Supabase Vault, and schedules delivery every five minutes. It removes its temporary secret files. Never put provider or service-role credentials in `EXPO_PUBLIC_*` variables. For local testing only, `EMAIL_PROVIDER=console` logs notification IDs and titles without recipient addresses.
+The setup script requires this explicit choice, writes provider credentials to Edge Function secrets, stores a randomly generated worker secret in Supabase Vault, and schedules delivery every five minutes. `send` leaves existing pending messages eligible for delivery; `skip` marks them failed before scheduling. It removes its temporary secret files. Never put provider or service-role credentials in `EXPO_PUBLIC_*` variables. For local testing only, `EMAIL_PROVIDER=console` logs notification IDs and titles without recipient addresses.
 
 Supabase Auth’s verification/recovery email delivery is separate. Configure production SMTP in the Supabase Auth dashboard; the default sender has provider restrictions. Native callback scheme is `pawlink://auth/callback`; web development callback is `http://localhost:8081/auth/callback`. Add the final deployed web origin before release. Use a development build with the `pawlink` scheme to validate email links on a device.
 
