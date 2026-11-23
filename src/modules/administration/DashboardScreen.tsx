@@ -627,6 +627,7 @@ function AssignmentCard({
 }
 
 function Notifications() {
+  const router = useRouter();
   const { user } = useAuth();
   const workspace = useWorkspaceKey();
   const queryClient = useQueryClient();
@@ -662,6 +663,11 @@ function Notifications() {
               badges={n.read_at ? undefined : <Badge value="new" />}
             />
             <Body style={{ fontSize: 14 }}>{n.body}</Body>
+            {n.reminder_appointment_id && n.target_id && (
+              <Button small variant="ghost" onPress={() => router.push({
+                pathname: '/applications/[id]', params: { id: n.target_id!, appointment: n.reminder_appointment_id! },
+              })}>View appointment</Button>
+            )}
             {!n.read_at && (
               <View style={{ alignItems: 'flex-start' }}>
                 <Button

@@ -134,8 +134,8 @@ function UpdateCard({ item, index, onRead }: { item: Notification; index: number
     <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20 }}>{item.body}</Text>
     {item.target_type==='conversation'&&item.target_id&&<TextAction label="Open conversation"
       href={{pathname:'/messages/[id]',params:{id:item.target_id}}}/>}
-    {item.target_type==='application'&&item.target_id&&<TextAction label="Open adoption journey"
-      href={{pathname:'/applications/[id]',params:{id:item.target_id}}}/>}
+    {item.target_type==='application'&&item.target_id&&<TextAction label={item.reminder_appointment_id ? 'View appointment' : 'Open adoption journey'}
+      href={{pathname:'/applications/[id]',params:{id:item.target_id, ...(item.reminder_appointment_id && { appointment: item.reminder_appointment_id })}}}/>}
     {item.target_type==='rescue'&&item.target_id&&<TextAction label="Open rescue report"
       href={{pathname:'/rescues/[id]',params:{id:item.target_id}}}/>}
     {item.target_type==='assignment'&&item.target_id&&<TextAction label="Open rescue assignment"

@@ -779,6 +779,42 @@ describe('database security and adoption invariants', () => {
       'in_care',
     );
   });
+  it('issues one in-app appointment reminder within 24 hours and removes stale reminders', async () => {
+    const application = await apply();
+    await interview(application);
+    const [meeting] = await query(`select id,version from public.adoption_appointments where application_id='${application}'`);
+    const run = () => query('select private.issue_appointment_reminders()');
+    const reminders = () => query('select * from public.notifications where reminder_appointment_id is not null');
+    const move = (interval: string) => query(`update public.adoption_appointments set starts_at=now()+interval '${interval}' where id='${meeting.id}'`);
+    await move('23 hours');
+    await run();
+    expect(await reminders()).toHaveLength(0);
+    await as('adopter');
+    await rpc('respond_adoption_appointment', meeting.id, meeting.version, 'confirm', '');
+    await move('25 hours');
+    await run();
+    expect(await reminders()).toHaveLength(0);
+    await move('24 hours');
+    await run();
+    await run();
+    const notices = await reminders();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({user_id:ids.adopter, target_id:application, reminder_appointment_id:meeting.id});
+    expect(notices[0].body).toContain('Test pet');
+    expect(notices[0].body).toContain('Manila time');
+    expect(await query(`select id from private.notification_outbox where notification_id='${notices[0].id}'`)).toHaveLength(0);
+    await move('-1 hour');
+    await run();
+    expect(await reminders()).toHaveLength(0);
+    await move('1 hour');
+    await run();
+    expect(await reminders()).toHaveLength(1);
+    await as('staff');
+    await rpc('finish_adoption_appointment', meeting.id, Number(meeting.version)+1, 'cancelled', 'Shelter cancelled this time.');
+    await run();
+    expect(await reminders()).toHaveLength(0);
+  });
+
   it('writes an audit entry, history and notification outbox in the business transaction', async () => {
     const id = await apply();
     expect(await query(`select * from public.audit_events where entity_id='${id}'`)).toHaveLength(

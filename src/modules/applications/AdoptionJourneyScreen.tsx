@@ -62,7 +62,7 @@ const adopterChecks = [
 type Run = (task: () => Promise<unknown>) => Promise<boolean>;
 
 export default function AdoptionJourneyScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, appointment } = useLocalSearchParams<{ id: string; appointment?: string }>();
   const journey = useAdoptionJourney(id);
   const { user } = useAuth();
   const router = useRouter();
@@ -145,6 +145,16 @@ export default function AdoptionJourneyScreen() {
     if (action === 'approve_application') args.p_checklist = checks;
     if (action === 'complete_placement') args.p_acknowledgments = checks;
     if (await run(() => journey.command(action!, args))) setAction(null);
+  }
+  if (appointment) {
+    const selected = data.appointments.find(item => item.id === appointment);
+    return <NativePage header contentContainerStyle={{ gap: 18 }}>
+      <NativeTitle title={app.pet_name ?? 'Appointment'} eyebrow="Adoption appointment" />
+      {selected ? <AppointmentCard appointment={selected} owner={owner} staff={staff}
+        busy={busy} run={run} command={journey.command} /> : <Text>This appointment is no longer available.</Text>}
+      {!!error && <Text accessibilityRole="alert" style={{ color: c.danger }}>{error}</Text>}
+      <TextAction label="View adoption journey" onPress={() => router.replace({pathname:'/applications/[id]',params:{id}})} />
+    </NativePage>;
   }
   return (
     <NativePage header contentContainerStyle={{ gap: 18 }}>

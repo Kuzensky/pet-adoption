@@ -114,6 +114,7 @@ export type Assignment = {
   created_at: string;
 };
 export type Notification = {
+  reminder_appointment_id?: string | null;
   id: string;
   title: string;
   body: string;
