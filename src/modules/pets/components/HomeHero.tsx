@@ -1,5 +1,6 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Link } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
 import { PetPhoto, type FeatherName } from '../../../components/NativeUI';
 import { NativeText as Text } from '../../../components/NativeTypography';
@@ -41,7 +42,7 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
   const name = pet ? pet.name : 'your match';
   // Two layers, as in the reference: a tinted outer container, a raised white
   // card inside its top, and the facts row in the container's own lower band.
-  return <View style={{ borderRadius: RADIUS + 6, backgroundColor: c.surface, boxShadow: '0px 6px 20px rgba(17,24,39,0.05)', padding: 10, paddingBottom: 0 }}>
+  return <View style={{ borderRadius: RADIUS + 6, backgroundColor: c.surface, boxShadow: '0px 6px 20px rgba(17,24,39,0.05)', }}>
     <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: '0px 10px 24px rgba(17,24,39,0.08), 0px 1px 2px rgba(17,24,39,0.04)' }}>
       <View style={{ borderRadius: RADIUS, overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 20, gap: 14 }}>
         {/* Stage: a faint oversized word cropped by the card's top edge, the pet resting over it. */}
@@ -52,6 +53,9 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
               fontWeight: '800', letterSpacing: 1 }}>
             ADOPT
           </Text>
+          {/* Fade the word out toward the top edge. */}
+          <LinearGradient pointerEvents="none" colors={[c.surface, withAlpha(c.surface, 0)]}
+            style={{ position: 'absolute', top: 0, left: -20, right: -20, height: Math.round(width * 0.2) }} />
           <Link href={href} asChild>
             <PressScale accessibilityRole="link" accessibilityLabel={`MEET ${name.toUpperCase()}`} scaleTo={0.98}
               style={{ width: '100%', height: 176, alignItems: 'center', justifyContent: 'flex-end' }}>
