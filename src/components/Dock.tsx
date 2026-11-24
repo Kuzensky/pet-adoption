@@ -1,150 +1,173 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { useGlobalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
 import Animated, {
-  Easing, FadeIn, FadeOut, SlideInDown, useAnimatedStyle, useSharedValue, withSpring, withTiming,
+  Easing, FadeIn, FadeOut, SlideInDown, useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/appearance';
-import { haptics, springs } from './motion';
+import { fonts, NativeText as Text } from './NativeTypography';
+import { haptics } from './motion';
 import { Glass, liquidGlass } from './glass';
 import { AppIcon } from './AppIcon';
 
-const destinations: { href: Href; label: string; icon: React.ComponentProps<typeof Feather>['name'] }[] = [
+type Tab = { href: '/' | '/chat' | '/activity'; label: string; icon: 'home' | 'message-circle' | 'heart' };
+const tabs: Tab[] = [
   { href: '/', label: 'Home', icon: 'home' },
-  { href: '/pets', label: 'Find Pets', icon: 'search' },
   { href: '/chat', label: 'Messages', icon: 'message-circle' },
-  { href: '/activity', label: 'My Journey', icon: 'heart' },
-  { href: '/profile', label: 'Profile', icon: 'user' },
+  { href: '/activity', label: 'Journey', icon: 'heart' },
 ];
+/** Search opens the pet catalogue; Profile is reached from Home's header. */
+const SEARCH_PATH = '/pets';
 
 /** Top-level routes that show the navigation bar. */
-export const dockPaths = destinations.map(item => String(item.href));
+export const dockPaths: string[] = [...tabs.map(tab => tab.href), SEARCH_PATH, '/profile'];
 
-const MARGIN = 20;
-const PAD = 8;
-const DOT = 6;
-const COLLAPSED = 64;
-const LENS = 48;
-/** How long an opened bar waits for a choice before shrinking again. */
-const AUTO_COLLAPSE_MS = 4000;
+const MARGIN = 16;
+const GAP = 10;
+const HEIGHT = 64;
+const INSET = 6;
+const EASE = Easing.out(Easing.cubic);
+const DURATION = 300;
 
-function DockItem({ item, active, onPress, expanded, activeColor, idleColor }: {
-  item: (typeof destinations)[number]; active: boolean; onPress: () => void; expanded: boolean;
-  activeColor: string; idleColor: string;
-}) {
-  // Selection shows as the filled icon and the lens gliding over; nothing pops or bounces.
-  return <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.slot}>
-    <Pressable accessibilityRole="tab" accessibilityLabel={expanded || !active ? item.label : `${item.label}, open navigation`}
-      accessibilityState={{ selected: active, expanded }} onPress={onPress} style={styles.press}>
-      <Animated.View key={active ? 'on' : 'off'} entering={FadeIn.duration(220)}>
-        <AppIcon name={item.icon} size={22} color={active ? activeColor : idleColor} active={active} />
-      </Animated.View>
-    </Pressable>
-  </Animated.View>;
-}
+/** The tab the person was on before searching, kept across remounts. */
+let lastTab: Tab = tabs[0];
 
 /**
- * Floating pill navigation. After a choice it shrinks to a circle showing the
- * current screen; tapping that circle widens it to every destination. A soft
- * lens and a glowing dot slide to the selected destination.
+ * Floating navigation in two pieces of glass: the three main tabs on the left
+ * and search on the right. Opening search widens the right piece into a field
+ * (it drives the pet catalogue) and shrinks the tabs to the one you came from.
  */
 export function Dock() {
   const path = usePathname();
   const router = useRouter();
+  const params = useGlobalSearchParams<{ search?: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { c, dark, accent } = useTheme();
-  const [expanded, setExpanded] = useState(false);
-  const fullWidth = width - MARGIN * 2;
-  const slot = (fullWidth - PAD * 2) / destinations.length;
-  const index = destinations.findIndex(item => item.href === path);
+  const { c } = useTheme();
+  const searching = path === SEARCH_PATH;
+  const active = tabs.findIndex(tab => tab.href === path);
+  if (active >= 0) lastTab = tabs[active];
 
-  // A Liquid Glass bar (frosted blur before iOS 26), so icons take the page's
-  // own ink. The monochrome accent is black in light mode, which is exactly
-  // the ink there.
-  const activeColor = dark ? c.accent : accent === 'mono' ? c.ink : c.accentText;
-  const idleColor = c.ink2;
-  const dotColor = dark ? c.accent : accent === 'mono' ? c.ink : c.accent;
-  const lensColor = dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)';
+  const full = width - MARGIN * 2;
+  const tabsWidth = useSharedValue(searching ? HEIGHT : full - HEIGHT - GAP);
+  const searchWidth = useSharedValue(searching ? full - HEIGHT - GAP : HEIGHT);
+  useEffect(() => {
+    tabsWidth.value = withTiming(searching ? HEIGHT : full - HEIGHT - GAP, { duration: DURATION, easing: EASE });
+    searchWidth.value = withTiming(searching ? full - HEIGHT - GAP : HEIGHT, { duration: DURATION, easing: EASE });
+  }, [searching, full, tabsWidth, searchWidth]);
 
-  const center = expanded ? PAD + index * slot + slot / 2 : COLLAPSED / 2;
-  const offset = useSharedValue(center);
+  // The selection lens glides between tabs rather than jumping.
+  const slot = (full - HEIGHT - GAP - INSET * 2) / tabs.length;
+  const lensX = useSharedValue(INSET + Math.max(active, 0) * slot);
+  const lensOpacity = useSharedValue(active >= 0 && !searching ? 1 : 0);
   useEffect(() => {
-    if (index >= 0) offset.value = withSpring(center, springs.settle);
-  }, [index, center, offset]);
-  useEffect(() => {
-    if (!expanded) return;
-    const timer = setTimeout(() => setExpanded(false), AUTO_COLLAPSE_MS);
-    return () => clearTimeout(timer);
-  }, [expanded]);
-  // Timed (not sprung) width, so the bar never overshoots past the screen edges.
-  const barWidth = useSharedValue(COLLAPSED);
-  useEffect(() => {
-    barWidth.value = withTiming(expanded ? fullWidth : COLLAPSED, { duration: 280, easing: Easing.out(Easing.cubic) });
-  }, [expanded, fullWidth, barWidth]);
-  const lensOpacity = useSharedValue(0);
-  useEffect(() => {
-    lensOpacity.value = withTiming(expanded ? 1 : 0, { duration: 200 });
-  }, [expanded, lensOpacity]);
+    if (active >= 0) lensX.value = withTiming(INSET + active * slot, { duration: 260, easing: EASE });
+    lensOpacity.value = withTiming(active >= 0 && !searching ? 1 : 0, { duration: 180 });
+  }, [active, slot, searching, lensX, lensOpacity]);
 
-  const barStyle = useAnimatedStyle(() => ({ width: barWidth.value }));
-  const dotStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value - DOT / 2 }] }));
-  const lensStyle = useAnimatedStyle(() => ({
-    opacity: lensOpacity.value,
-    transform: [{ translateX: offset.value - LENS / 2 }, { scale: 0.85 + lensOpacity.value * 0.15 }],
+  // Rise with the keyboard while typing a search.
+  const keyboard = useAnimatedKeyboard();
+  const bottom = Platform.OS === 'ios' ? Math.max(insets.bottom - 6, 12) : 12;
+  const rowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: keyboard.height.value > 0 ? -(keyboard.height.value - bottom + 10) : 0 }],
   }));
-  if (index < 0) return null;
+  const tabsStyle = useAnimatedStyle(() => ({ width: tabsWidth.value }));
+  const searchStyle = useAnimatedStyle(() => ({ width: searchWidth.value }));
+  const lensStyle = useAnimatedStyle(() => ({ opacity: lensOpacity.value, transform: [{ translateX: lensX.value }] }));
 
-  const choose = (i: number) => {
-    if (!expanded) {
-      haptics.soft();
-      return setExpanded(true);
-    }
-    setExpanded(false);
-    if (i === index) return;
+  // The field mirrors the catalogue's `search` parameter and writes back after a short pause.
+  const [query, setQuery] = useState(params.search ?? '');
+  const focusNext = useRef(false);
+  const input = useRef<TextInputInstance>(null);
+  // What this field last wrote, so its own echo never overwrites newer typing;
+  // outside changes (Clear filters, a link) still flow into the field.
+  const written = useRef<string | null>(null);
+  useEffect(() => {
+    const value = params.search ?? '';
+    if (!searching || value === written.current) return;
+    written.current = null;
+    setQuery(value);
+  }, [searching, params.search]);
+  useEffect(() => {
+    if (!searching || query === (params.search ?? '')) return;
+    const timer = setTimeout(() => {
+      written.current = query;
+      router.setParams({ search: query, page: '0' });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, searching, params.search, router]);
+
+  if (!dockPaths.includes(path)) return null;
+
+  const openTab = (tab: Tab) => {
+    if (tab.href === path) return;
     haptics.tap();
     // Replace, not push: switching destinations shouldn't build a back stack.
-    router.replace(destinations[i].href);
+    router.replace(tab.href as Href);
   };
-  const visible = expanded ? destinations : [destinations[index]];
+  const openSearch = () => {
+    haptics.soft();
+    focusNext.current = true;
+    router.replace(SEARCH_PATH);
+  };
+  // Glass over a white page has almost no edge, so both pieces float on a soft shadow.
+  const shadow = liquidGlass ? '0px 10px 26px rgba(23,37,84,0.12)' : '0px 12px 30px rgba(23,37,84,0.16)';
 
   // Slides in rather than fading: glass under a parent at opacity 0 never renders.
-  return <Animated.View entering={SlideInDown.springify(420).dampingRatio(1)} pointerEvents="box-none"
-    // iOS's root safe area pads only the sides, so clear the home indicator here.
-    style={[styles.row, { bottom: Platform.OS === 'ios' ? Math.max(insets.bottom - 6, 12) : 12 }]}>
-    <Animated.View accessibilityRole="tablist"
-      style={[styles.bar, barStyle, {
-        paddingHorizontal: expanded ? PAD : 0,
-        // Liquid Glass draws its own depth; the fallback gets a soft drop.
-        boxShadow: liquidGlass ? undefined : dark ? `0px 12px 34px rgba(0,0,0,0.6), 0px 0px 28px ${c.glowSoft}`
-          : '0px 12px 30px rgba(10,10,12,0.18)',
-      }]}>
-      <Glass interactive style={[StyleSheet.absoluteFill, { borderRadius: COLLAPSED / 2 }]} />
-      <Animated.View pointerEvents="none" style={[styles.lens, { backgroundColor: lensColor }, lensStyle]} />
-      {visible.map(item => {
-        const i = destinations.indexOf(item);
-        return <DockItem key={item.label} item={item} active={i === index} expanded={expanded}
-          activeColor={activeColor} idleColor={idleColor} onPress={() => choose(i)} />;
-      })}
-      <Animated.View pointerEvents="none"
-        style={[styles.dot, { backgroundColor: dotColor, boxShadow: `0px 0px 10px ${c.glow}` }, dotStyle]} />
+  return <Animated.View entering={SlideInDown.duration(420).easing(EASE)} pointerEvents="box-none"
+    style={[styles.row, { bottom }, rowStyle]}>
+    <Animated.View accessibilityRole="tablist" style={[styles.piece, { boxShadow: shadow }, tabsStyle]}>
+      <Glass interactive style={[StyleSheet.absoluteFill, { borderRadius: HEIGHT / 2 }]} />
+      {searching ? <Animated.View key="back" entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} style={styles.fill}>
+        <Pressable accessibilityRole="tab" accessibilityLabel={`${lastTab.label}, close search`}
+          onPress={() => openTab(lastTab)} style={styles.item}>
+          <AppIcon name={lastTab.icon} size={21} color={c.ink} />
+          <Text style={[styles.label, { color: c.ink2 }]}>{lastTab.label}</Text>
+        </Pressable>
+      </Animated.View> : <Animated.View key="tabs" entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)}
+        style={[styles.fill, { flexDirection: 'row', paddingHorizontal: INSET }]}>
+        <Animated.View pointerEvents="none"
+          style={[styles.lens, { width: slot, backgroundColor: 'rgba(23,37,84,0.07)' }, lensStyle]} />
+        {tabs.map((tab, index) => {
+          const selected = index === active;
+          const color = selected ? c.accentText : c.ink;
+          return <Pressable key={tab.href} accessibilityRole="tab" accessibilityLabel={tab.label}
+            accessibilityState={{ selected }} onPress={() => openTab(tab)} style={styles.item}>
+            <AppIcon name={tab.icon} size={21} color={color} active={selected} />
+            <Text style={[styles.label, { color: selected ? c.accentText : c.ink2 }]}>{tab.label}</Text>
+          </Pressable>;
+        })}
+      </Animated.View>}
+    </Animated.View>
+
+    <Animated.View style={[styles.piece, { boxShadow: shadow }, searchStyle]}>
+      <Glass interactive style={[StyleSheet.absoluteFill, { borderRadius: HEIGHT / 2 }]} />
+      {searching ? <Animated.View key="field" entering={FadeIn.duration(220).delay(120)} exiting={FadeOut.duration(100)}
+        style={[styles.fill, { flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 8 }]}>
+        <TextInput ref={input} value={query} onChangeText={setQuery} placeholder="Search pets or breeds"
+          placeholderTextColor={c.ink3} selectionColor={c.accent} cursorColor={c.accent} returnKeyType="search"
+          autoCorrect={false} accessibilityRole="search" accessibilityLabel="Search pets"
+          onLayout={() => { if (focusNext.current) { focusNext.current = false; input.current?.focus(); } }}
+          style={{ flex: 1, height: HEIGHT, color: c.ink, fontSize: 16, fontFamily: fonts.medium }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={query ? 'Clear search' : 'Search'}
+          onPress={() => (query ? setQuery('') : input.current?.focus())} style={styles.icon}>
+          <AppIcon name={query ? 'x' : 'search'} size={22} color={c.accentText} />
+        </Pressable>
+      </Animated.View> : <Pressable key="open" accessibilityRole="button" accessibilityLabel="Search pets"
+        onPress={openSearch} style={[styles.fill, { alignItems: 'center', justifyContent: 'center' }]}>
+        <AppIcon name="search" size={23} color={c.ink} />
+      </Pressable>}
     </Animated.View>
   </Animated.View>;
 }
 
 const styles = StyleSheet.create({
-  row: { position: 'absolute', left: MARGIN, right: MARGIN, alignItems: 'center', zIndex: 10 },
-  bar: {
-    height: COLLAPSED,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  slot: { flex: 1, height: 56 },
-  press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  lens: { position: 'absolute', left: 0, top: (COLLAPSED - LENS) / 2, width: LENS, height: LENS, borderRadius: LENS / 2 },
-  dot: { position: 'absolute', left: 0, bottom: 7, width: DOT, height: DOT, borderRadius: DOT / 2 },
+  row: { position: 'absolute', left: MARGIN, right: MARGIN, flexDirection: 'row', gap: GAP, zIndex: 10 },
+  piece: { height: HEIGHT, borderRadius: HEIGHT / 2, overflow: 'hidden' },
+  fill: { flex: 1 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  label: { fontSize: 11, lineHeight: 14, fontFamily: fonts.semibold },
+  lens: { position: 'absolute', left: 0, top: INSET, height: HEIGHT - INSET * 2, borderRadius: (HEIGHT - INSET * 2) / 2 },
+  icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

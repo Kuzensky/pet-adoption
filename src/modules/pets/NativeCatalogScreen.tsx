@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -10,7 +10,7 @@ import { DisplayText, NativeText as Text, typeScale } from '../../components/Nat
 import { Shimmer, StatNumber } from '../../components/fx';
 import { reflow, rise } from '../../components/motion';
 import { useTheme } from '../../lib/appearance';
-import { FilterPanel, FiltersButton, SearchPill, type FilterGroup } from './components/CatalogControls';
+import { FilterPanel, FiltersButton, type FilterGroup } from './components/CatalogControls';
 import { SpeciesChips } from './components/SpeciesChips';
 
 const moreFilters: FilterGroup[] = [
@@ -26,20 +26,12 @@ export default function NativeCatalogScreen() {
   const { width } = useWindowDimensions();
   const params = useLocalSearchParams<Record<string, string>>();
   const router = useRouter();
-  const [search, setSearch] = useState(params.search || '');
   const [expanded, setExpanded] = useState(false);
   const filters: Filters = {
     search: params.search || '', species: params.species || '', age: params.age || '',
     size: params.size || '', sex: params.sex || '', availability: params.availability || '',
     page: Math.max(0, Number(params.page) || 0),
   };
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (search !== (params.search || '')) router.setParams({ search, page: '0' });
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [search, params.search, router]);
-  useEffect(() => setSearch(params.search || ''), [params.search]);
   const pets = useQuery({ queryKey: ['pets', filters], queryFn: () => api.pets(filters) });
   const total = pets.data?.[0]?.total_count ?? 0;
   const active = Object.values({ ...filters, page: undefined }).filter(Boolean).length > 0;
@@ -62,9 +54,7 @@ export default function NativeCatalogScreen() {
       </View>
     </Animated.View>
 
-    <Animated.View entering={rise(1)}>
-      <SearchPill value={search} onChangeText={setSearch} />
-    </Animated.View>
+    {!!filters.search && <Text style={{ color: c.ink2, fontSize: 13 }}>Results for “{filters.search}”</Text>}
 
     <Animated.View entering={rise(2)}>
       <SpeciesChips value={filters.species || ''} onChange={value => select('species', value)} />
@@ -76,7 +66,7 @@ export default function NativeCatalogScreen() {
     <Animated.View entering={rise(3)} layout={reflow} style={{ gap: 12 }}>
       {active && !pets.isLoading && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
         <Text style={{ color: c.ink2, fontSize: 13, fontWeight: '600' }}>{total} {total === 1 ? 'match' : 'matches'}</Text>
-        <TextAction label="Clear filters" onPress={() => { setSearch(''); router.replace('/pets'); }} />
+        <TextAction label="Clear filters" onPress={() => router.replace('/pets')} />
       </View>}
       {pets.isLoading ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: GAP }}>
         {[0, 1, 2, 3].map(i => <Shimmer key={i} style={{ width: cardWidth, height: 214, borderRadius: 28 }} />)}

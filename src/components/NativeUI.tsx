@@ -3,6 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleShe
   type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { Link, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import type { Pet } from '../modules/pets/types';
@@ -193,7 +194,7 @@ export function TileGrid({ children }: { children: ReactNode }) {
 }
 
 /** `glass` floats as Liquid Glass (for bars over content); `clear` has no fill at all. */
-export type PillTone = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'glass' | 'clear' | Tone;
+export type PillTone = 'primary' | 'accent' | 'secondary' | 'soft' | 'ghost' | 'danger' | 'glass' | 'clear' | Tone;
 
 function pillColors(c: Palette, tone: PillTone) {
   switch (tone) {
@@ -208,6 +209,9 @@ function pillColors(c: Palette, tone: PillTone) {
       return { bg: c.accent, fg: c.accentInk, border: 'transparent', glow: `0px 0px 24px ${c.glow}` };
     case 'ghost':
       return { bg: 'transparent', fg: c.ink, border: c.lineStrong, glow: undefined };
+    case 'soft':
+      // White pill that floats on a soft shadow, for secondary choices over tinted backgrounds.
+      return { bg: c.surface, fg: c.ink, border: 'transparent', glow: c.raised };
     case 'danger': case 'softRed':
       return { bg: c.dangerSoft, fg: c.danger, border: 'transparent', glow: undefined };
     default:
@@ -417,6 +421,39 @@ export function NativePetCard({ pet, wide = false, width }: { pet: Pet; wide?: b
       <View style={{ gap: 2, paddingHorizontal: 8 }}>
         <Text numberOfLines={1} style={[typeScale.headline, { fontSize: 15, lineHeight: 20 }]}>{pet.name}</Text>
         <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{pet.breed} · {pet.age_label}</Text>
+      </View>
+    </PressScale>
+  </PetLink>;
+}
+
+/**
+ * Photo-led pet tile: the photo fills the card, with the pet's life stage in
+ * a chip and the name over a soft shade. Used for Home's gallery grid.
+ */
+export function NativePetTile({ pet, width, height = 230 }: { pet: Pet; width: DimensionValue; height?: number }) {
+  const c = usePalette();
+  const stage = pet.age_group ? pet.age_group[0].toUpperCase() + pet.age_group.slice(1) : '';
+  return <PetLink pet={pet}>
+    <PressScale accessibilityRole="link" accessibilityLabel={`Meet ${pet.name}, ${pet.age_label}, ${pet.breed}`} scaleTo={0.97}
+      style={{ width, height, borderRadius: radius.xxl, boxShadow: c.raised }}>
+      <View style={{ flex: 1, borderRadius: radius.xxl, overflow: 'hidden', backgroundColor: c.surface2 }}>
+        <PetPhoto pet={pet} style={StyleSheet.absoluteFill} />
+        <LinearGradient pointerEvents="none" colors={['rgba(10,16,32,0)', 'rgba(10,16,32,0.66)']}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '58%' }} />
+        {!!stage && <View style={{ position: 'absolute', top: 12, right: 12, paddingHorizontal: 11, paddingVertical: 5,
+          borderRadius: 999, backgroundColor: 'rgba(10,16,32,0.38)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' }}>
+          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>{stage}</Text>
+        </View>}
+        {onHold(pet) && <StatusPill label="On hold" tone="yellow" style={{ position: 'absolute', top: 12, left: 12 }} />}
+        <View style={{ position: 'absolute', left: 14, right: 12, bottom: 14, flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 16, lineHeight: 20, fontWeight: '700' }}>{pet.name}</Text>
+            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12 }}>{pet.breed}</Text>
+          </View>
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+            <AppIcon name="arrow-up-right" size={15} color={c.ink} />
+          </View>
+        </View>
       </View>
     </PressScale>
   </PetLink>;

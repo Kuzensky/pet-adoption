@@ -1,94 +1,88 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
+import { Link } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import Animated, { FadeInRight, FadeOut } from 'react-native-reanimated';
+import Feather from '@expo/vector-icons/Feather';
+import Animated from 'react-native-reanimated';
 import { api } from './api';
+import { suggestionReason } from './recommendations';
 import { useActivity } from '../activity/useActivity';
-import { IconButton, NativeEmpty, NativePage, NativePetCard, NativeSectionTitle, TextAction } from '../../components/NativeUI';
-import { NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { usePersonalProfile } from '../onboarding/usePersonalProfile';
+import { NativePage, TextAction } from '../../components/NativeUI';
+import { NativeText as Text } from '../../components/NativeTypography';
 import { DogMascot } from '../../components/DogMascot';
-import { Shimmer } from '../../components/fx';
-import { easeOut, reflow, rise } from '../../components/motion';
+import { PressScale, rise } from '../../components/motion';
 import { useTheme } from '../../lib/appearance';
-import { HomeShortcuts } from './components/HomeShortcuts';
-import { ShelterToday } from './components/ShelterToday';
-import { SpeciesChips } from './components/SpeciesChips';
-import { ShelterCard } from '../shelters/ShelterCard';
 import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
-import { PetSuggestions } from './components/PetSuggestions';
-
-const GAP = 12;
+import { HomeHero } from './components/HomeHero';
+import { QuickActions } from './components/QuickActions';
+import { PetGallery } from './components/PetGallery';
 
 export default function NativeHomeScreen() {
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
   const pets = useQuery({ queryKey: ['pets', 'featured'], queryFn: () => api.pets() });
-  // Hidden until shelters load (e.g. before the multi-shelter migration is applied).
-  const shelters = useQuery({ queryKey: ['shelters'], queryFn: () => api.shelters() });
   const { user, myNotifications } = useActivity();
-  const [category, setCategory] = useState('');
+  const profile = usePersonalProfile();
+  const preferences = profile.data;
+  // Same key as the suggestions list elsewhere, so the cache is shared.
+  const suggestions = useQuery({ queryKey: ['pet-suggestions', profile.workspaceKey, preferences?.species, preferences?.pet_ages, preferences?.pet_sizes],
+    enabled: !!preferences?.completed_at, queryFn: () => api.suggestions(preferences!) });
+  const top = suggestions.data?.[0];
+  const all = pets.data ?? [];
+  const featured = top?.pet ?? all[0];
+  const reason = top?.matches.length ? suggestionReason(top) : undefined;
   const firstName = user?.name.trim().split(/\s+/)[0];
   const unread = myNotifications.filter(item => !item.read_at).length;
-  const all = pets.data ?? [];
-  const total = all[0]?.total_count ?? all.length;
-  const inCategory = all.filter(pet => !category || pet.species === category);
-  const grid = inCategory.slice(0, 4);
-  // Two columns inside the page's 20pt gutters.
-  const cardWidth = Math.floor((width - 40 - GAP) / 2);
+  const status = !user ? 'BROWSING' : user.isGuest ? 'GUEST PROFILE' : 'SIGNED IN';
 
-  return <NativePage safeTop contentContainerStyle={{ gap: 24 }}>
-    {/* Top bar: a greeting (not a control) on the left, tools on the right. */}
-    <Animated.View entering={rise(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.surface2, alignItems: 'center',
-          justifyContent: 'flex-end', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: c.lineStrong }}>
-          <DogMascot size={42} />
-        </View>
-        <View style={{ flexShrink: 1 }}>
-          <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '600' }}>{firstName ? 'Welcome back' : 'Welcome'}</Text>
-          <Text numberOfLines={1} style={typeScale.headline}>{firstName || 'Guest'}</Text>
-        </View>
-      </View>
-      <IconButton icon="bell" label="Notifications" href="/activity" badge={unread || undefined} />
-      <IconButton icon="settings" label="Settings" href="/settings" />
+  return <NativePage safeTop contentContainerStyle={{ gap: 26 }}>
+    {/* Header: who you are (opens Profile) and a chip for updates. */}
+    <Animated.View entering={rise(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Link href="/profile" asChild>
+        <PressScale accessibilityRole="link" accessibilityLabel={`${firstName || 'Guest'}, open profile`} scaleTo={0.97}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 50, height: 50, borderRadius: 17, backgroundColor: c.surface2, alignItems: 'center',
+            justifyContent: 'flex-end', overflow: 'hidden' }}>
+            <DogMascot size={46} />
+          </View>
+          <View style={{ flexShrink: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ fontSize: 21, lineHeight: 26, fontWeight: '800' }}>{firstName || 'Guest'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Feather name={user && !user.isGuest ? 'check-circle' : 'user'} size={12} color={c.ink3} />
+              <Text style={{ color: c.ink3, fontSize: 11, fontWeight: '700', letterSpacing: 1.1 }}>{status}</Text>
+            </View>
+          </View>
+        </PressScale>
+      </Link>
+      <Link href="/activity" asChild>
+        <PressScale accessibilityRole="link" accessibilityLabel={unread ? `${unread} new updates` : 'Updates'} haptic="soft"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 6, paddingRight: 16, borderRadius: 999,
+            backgroundColor: c.surface, boxShadow: c.raised }}>
+          <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name="bell" size={17} color={c.ink} />
+            {unread > 0 && <View style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: 4,
+              backgroundColor: c.accent, borderWidth: 1.5, borderColor: c.surface2 }} />}
+          </View>
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>{unread || 'All read'}</Text>
+        </PressScale>
+      </Link>
     </Animated.View>
 
-    <AdoptionNextSteps/>
-    <PetSuggestions/>
-    <Animated.View entering={rise(1)}>
-      <HomeShortcuts available={pets.isLoading || pets.error ? null : total} />
+    <Animated.View entering={rise(1)} style={{ gap: 10 }}>
+      <HomeHero pet={featured} reason={reason} loading={pets.isLoading && !featured} />
+      {!!reason && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 6 }}>
+        <Text style={{ flex: 1, color: c.ink3, fontSize: 12, lineHeight: 17 }}>Preferences guide suggestions; the shelter reviews every application.</Text>
+        <TextAction label="Edit" href={{ pathname: '/profile-setup', params: { edit: '1' } }} />
+      </View>}
     </Animated.View>
+
+    <AdoptionNextSteps />
 
     <Animated.View entering={rise(2)}>
-      <ShelterToday pets={all} total={total} loading={pets.isLoading} />
+      <QuickActions />
     </Animated.View>
 
-    {!!shelters.data?.length && <Animated.View entering={rise(3)} style={{ gap: 14 }}>
-      <NativeSectionTitle title="Shelters" href="/shelters" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }}
-        contentContainerStyle={{ gap: GAP, paddingHorizontal: 20, paddingVertical: 6 }}>
-        {shelters.data.map((shelter, index) => <Animated.View key={shelter.id}
-          entering={FadeInRight.duration(480).delay(140 + Math.min(index, 6) * 70).easing(easeOut)}>
-          <ShelterCard shelter={shelter} width={290} />
-        </Animated.View>)}
-      </ScrollView>
-    </Animated.View>}
-
-    <Animated.View entering={rise(3)} style={{ gap: 14 }}>
-      <NativeSectionTitle title="Pets" href="/pets" />
-      <SpeciesChips value={category} onChange={setCategory} />
-      {pets.isLoading ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: GAP }}>
-        {[0, 1, 2, 3].map(i => <Shimmer key={i} style={{ width: cardWidth, height: 214, borderRadius: 28 }} />)}
-      </View> : pets.error ? <NativeEmpty title="Couldn’t load pets" body="Check your connection.">
-        <TextAction label="Try again" onPress={() => void pets.refetch()} />
-      </NativeEmpty> : grid.length ?
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: GAP }}>
-          {grid.map((pet, index) => <Animated.View key={pet.id} entering={rise(index, { step: 70 })}
-            exiting={FadeOut.duration(140)} layout={reflow}>
-            <NativePetCard pet={pet} width={cardWidth} />
-          </Animated.View>)}
-        </View> : <NativeEmpty title="No pets here yet" body="Try another type." />}
+    <Animated.View entering={rise(3)}>
+      <PetGallery pets={all} loading={pets.isLoading} failed={!!pets.error} onRetry={() => void pets.refetch()} />
     </Animated.View>
-
   </NativePage>;
 }
