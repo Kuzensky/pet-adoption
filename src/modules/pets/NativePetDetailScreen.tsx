@@ -104,7 +104,7 @@ export default function NativePetDetailScreen() {
           {saved.toggle.error&&<Text accessibilityRole="alert" style={{color:c.danger}}>{errorMessage(saved.toggle.error)}</Text>}
           {!!pet.shelter_id && <Link href={{ pathname: '/shelters/[id]', params: { id: pet.shelter_id } }} asChild>
             <PressScale accessibilityRole="link" accessibilityLabel={`Cared for by ${pet.shelter_name}`} haptic="soft"
-              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8,
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
                 minHeight: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.accent }}>
               <Feather name="home" size={16} color={c.accentInk} />
               <Text style={{ fontSize: 13, fontWeight: '700', color: c.accentInk }}>Cared for by {pet.shelter_name}</Text>
