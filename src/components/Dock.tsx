@@ -58,7 +58,7 @@ export function Dock() {
   }, [open, path]);
   const full = width - MARGIN * 2;
   const tabsTarget = !searching && open ? full - HEIGHT - GAP : HEIGHT;
-  const searchTarget = searching ? full - HEIGHT - GAP : open ? HEIGHT : 0;
+  const searchTarget = searching ? full - HEIGHT - GAP : HEIGHT;
   const tabsWidth = useSharedValue(tabsTarget);
   const searchWidth = useSharedValue(searchTarget);
   useEffect(() => {
@@ -156,7 +156,7 @@ export function Dock() {
       </Animated.View>}
     </Animated.View>
 
-    <Animated.View pointerEvents={searching || open ? 'auto' : 'none'} style={[styles.piece, { boxShadow: searching || open ? shadow : undefined }, searchStyle]}>
+    <Animated.View style={[styles.piece, { boxShadow: shadow }, searchStyle]}>
       <Glass interactive style={[StyleSheet.absoluteFill, { borderRadius: HEIGHT / 2 }]} />
       {searching ? <Animated.View key="field" entering={FadeIn.duration(220).delay(120)} exiting={FadeOut.duration(100)}
         style={[styles.fill, { flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 8 }]}>
