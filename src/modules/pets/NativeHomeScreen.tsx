@@ -32,7 +32,7 @@ export default function NativeHomeScreen() {
   const reason = top?.matches.length ? suggestionReason(top) : undefined;
   const firstName = user?.name.trim().split(/\s+/)[0];
   const unread = myNotifications.filter(item => !item.read_at).length;
-  const status = !user ? 'BROWSING' : user.isGuest ? 'GUEST PROFILE' : 'SIGNED IN';
+  const status = !user ? 'Browsing' : user.isGuest ? 'Guest profile' : 'Signed in';
 
   return <NativePage safeTop contentContainerStyle={{ gap: 26 }}>
     {/* Header: who you are (opens Profile) and a chip for updates. */}
@@ -48,7 +48,7 @@ export default function NativeHomeScreen() {
             <Text numberOfLines={1} style={{ fontSize: 21, lineHeight: 26, fontWeight: '800' }}>{firstName || 'Guest'}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Feather name={user && !user.isGuest ? 'check-circle' : 'user'} size={12} color={c.ink3} />
-              <Text style={{ color: c.ink3, fontSize: 11, fontWeight: '700', letterSpacing: 1.1 }}>{status}</Text>
+              <Text style={{ color: c.ink3, fontSize: 12, fontWeight: '600' }}>{status}</Text>
             </View>
           </View>
         </PressScale>

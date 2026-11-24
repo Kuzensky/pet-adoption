@@ -40,7 +40,7 @@ export function PetGallery({ pets, loading, failed, onRetry }: {
   const shown = pets.filter(pet => !species || pet.species === species).slice(0, 4);
   const tileWidth = Math.floor((width - 40 - GAP) / 2);
   return <View style={{ gap: 14 }}>
-    <HomeSectionHeader title="PETS TO MEET" action="See all" href="/pets" />
+    <HomeSectionHeader title="Pets to meet" action="See all" href="/pets" />
     <Segments value={species} onChange={setSpecies} />
     {loading ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: GAP }}>
       {[0, 1, 2, 3].map(i => <Shimmer key={i} style={{ width: tileWidth, height: 230, borderRadius: 28 }} />)}

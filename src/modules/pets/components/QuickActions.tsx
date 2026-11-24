@@ -50,7 +50,7 @@ function Action({ action }: { action: (typeof actions)[number] }) {
 /** Four one-tap shortcuts in a 2×2 grid; the first is the featured action. */
 export function QuickActions() {
   return <View style={{ gap: 12 }}>
-    <HomeSectionHeader title="QUICK ACTIONS" action="One tap" />
+    <HomeSectionHeader title="Quick actions" action="One tap" />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>
       {actions.map(action => <Action key={String(action.href)} action={action} />)}
     </View>

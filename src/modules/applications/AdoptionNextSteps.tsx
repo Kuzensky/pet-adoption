@@ -40,7 +40,7 @@ export function AdoptionNextSteps({ staff = false }: { staff?: boolean }) {
   if (!appointments.length && !followUps.length && !active.length) return null;
   const journey = (id: string): Href => ({ pathname: '/applications/[id]', params: { id } });
   return <View style={{ gap: 10 }}>
-    <HomeSectionHeader title={staff ? 'APPOINTMENTS' : 'NEXT STEPS'} />
+    <HomeSectionHeader title={staff ? 'Appointments' : 'Next steps'} />
     {appointments.slice(0, 4).map(a => <StepRow key={a.id} icon="calendar" title={`${a.pet_name} · ${words(a.kind)}`}
       detail={`${new Date(a.starts_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${words(a.status)}`}
       href={journey(a.application_id)} />)}

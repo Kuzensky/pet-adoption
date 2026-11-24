@@ -41,16 +41,16 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
   const name = pet ? pet.name : 'your match';
   // Two layers, as in the reference: a tinted outer container, a raised white
   // card inside its top, and the facts row in the container's own lower band.
-  return <View style={{ borderRadius: RADIUS + 4, backgroundColor: c.surface2, padding: 6, paddingBottom: 0 }}>
+  return <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: c.raised }}>
     <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: c.raised }}>
       <View style={{ borderRadius: RADIUS, overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 20, gap: 14 }}>
         {/* Stage: a faint oversized word cropped by the card's top edge, the pet resting over it. */}
         <View style={{ height: 210, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <Text pointerEvents="none" accessible={false} numberOfLines={1}
+          <Text pointerEvents="none" accessible={false} numberOfLines={1} ellipsizeMode="clip"
             style={{ position: 'absolute', top: -Math.round(width * 0.075), left: -10, right: -10, textAlign: 'center',
-              color: withAlpha(c.ink, 0.05), fontSize: Math.round(width * 0.3), lineHeight: Math.round(width * 0.32),
+              color: withAlpha(c.ink, 0.05), fontSize: Math.round(width * 0.27), lineHeight: Math.round(width * 0.29),
               fontWeight: '800', letterSpacing: 1 }}>
-            ADOPT
+            Adopt
           </Text>
           <Link href={href} asChild>
             <PressScale accessibilityRole="link" accessibilityLabel={`Meet ${name}`} scaleTo={0.98}
@@ -62,9 +62,9 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text accessibilityRole="header" numberOfLines={1}
-              style={{ fontSize: 23, lineHeight: 28, fontWeight: '800' }}>{`MEET ${name.toUpperCase()}`}</Text>
-            <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{pet ? reason ?? `${pet.breed}, ready for a home.` : 'New pets from shelters appear here.'}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit
+              style={{ fontSize: 23, lineHeight: 28, fontWeight: '800' }}>{`Meet ${name}`}</Text>
+            <Text numberOfLines={2} style={{ color: c.ink2, fontSize: 13, lineHeight: 18 }}>{pet ? reason ?? `${pet.breed}, ready for a home.` : 'New pets from shelters appear here.'}</Text>
           </View>
           <Link href={href} asChild>
             <PressScale accessibilityRole="link" accessibilityLabel={pet ? `Say hello to ${name}` : 'See shelters'} haptic="soft"
