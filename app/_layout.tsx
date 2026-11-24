@@ -14,7 +14,8 @@ import { AuthProvider, useAuth } from '../src/modules/auth/provider';
 import { usePersonalProfile } from '../src/modules/onboarding/usePersonalProfile';
 import { safeDestination } from '../src/modules/onboarding/profile';
 import { Header } from '../src/components/Header';
-import { Dock, dockPaths } from '../src/components/Dock';
+/** Top-level tab routes; they use the system tab bar instead of a back header. */
+const dockPaths = ['/', '/chat', '/activity', '/pets', '/profile'];
 import { AppearanceProvider, useTheme } from '../src/lib/appearance';
 import { liquidGlass } from '../src/components/glass';
 import { OnboardingProvider, useOnboarding } from '../src/modules/onboarding/state';
@@ -137,7 +138,6 @@ function Chrome() {
           <Stack.Screen name="join-shelter" options={{ title: 'Join a shelter team' }} />
         </Stack>
       </View>
-      {!workspace && <Dock />}
     </View>
   );
 }
