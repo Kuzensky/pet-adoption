@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Image, KeyboardAvoidingView, Modal, Platform, TextInput, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, AppState, FlatList, Image, KeyboardAvoidingView, Modal, Platform, TextInput, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
@@ -12,6 +12,7 @@ import { NativeText as Text, fonts } from '../../components/NativeTypography';
 import { useTheme } from '../../lib/appearance';
 import { useToast } from '../../components/ToastProvider';
 import { PressScale } from '../../components/motion';
+import Feather from '@expo/vector-icons/Feather';
 import { chatApi } from './api';
 import { useAccessRefresh, useChatRealtime, useChatScope } from './useChat';
 import type { ChatAttachment, SendMessage, ShelterMessage } from './types';
@@ -114,6 +115,18 @@ export default function ConversationScreen() {
     <NativeEmpty title="Couldn’t open this conversation" body={errorMessage(detail.error??shelter.error)}>
       <TextAction label="Try again" onPress={()=>{void detail.refetch();void shelter.refetch();}} /><TextAction label="Messages" href="/chat" />
     </NativeEmpty></View>;
+  // Report, assignment and pause live in one menu instead of a row of links.
+  const openMenu=()=>{
+    if(!thread)return;
+    const items:{label:string;run:()=>void;destructive?:boolean}[]=[];
+    if(staff&&canStaff)items.push({label:thread.assigned_staff_id?'Release conversation':'Take conversation',run:()=>{
+      void chatApi.assign(scope,id!,thread.assigned_staff_id?null:user!.id).then(()=>client.invalidateQueries({queryKey:['chat']})).catch(e=>setError(errorMessage(e)));}});
+    if(staff&&canAdmin)items.push({label:thread.restricted?'Reopen messaging':'Pause messaging',run:()=>{setAction('restrict');setReason('');}});
+    items.push({label:'Report',destructive:true,run:()=>{setAction('report');setReason('');}});
+    if(Platform.OS==='ios')ActionSheetIOS.showActionSheetWithOptions({options:[...items.map(i=>i.label),'Cancel'],cancelButtonIndex:items.length,
+      destructiveButtonIndex:items.findIndex(i=>i.destructive)},index=>items[index]?.run());
+    else Alert.alert('Conversation',undefined,[...items.map(i=>({text:i.label,style:i.destructive?'destructive' as const:'default' as const,onPress:i.run})),{text:'Cancel',style:'cancel'}]);
+  };
   return <KeyboardAvoidingView style={{flex:1,backgroundColor:c.bg}} behavior={Platform.OS==='ios'?'padding':undefined}>
     <Stack.Screen options={{headerShown:false}} />
     <View style={{paddingTop:insets.top+10,paddingHorizontal:20,gap:12,paddingBottom:12}}>
@@ -122,14 +135,11 @@ export default function ConversationScreen() {
         {!!photo&&<Image source={{uri:photo}} style={{width:44,height:44,borderRadius:14}} accessibilityLabel={name} />}
         <View style={{flex:1,gap:4}}><Text style={{fontSize:17,fontWeight:'700'}}>{name}</Text>
           <Text style={{fontSize:12,color:c.ink2}}>{staff?thread?.customer_name??'Customer conversation':'Shelter team'}</Text></View>
+        {thread&&<PressScale accessibilityRole="button" accessibilityLabel="Conversation options" haptic="tap" onPress={openMenu}
+          style={{width:40,height:40,borderRadius:20,backgroundColor:c.surface,boxShadow:c.raised,alignItems:'center',justifyContent:'center'}}>
+          <Feather name="more-horizontal" size={20} color={c.ink} />
+        </PressScale>}
       </View>
-      {thread&&<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
-        <TextAction label="Report" onPress={()=>{setAction('report');setReason('');}} />
-        {staff&&canStaff&&<TextAction label={thread.assigned_staff_id?'Release assignment':'Take conversation'} onPress={()=>{
-          void chatApi.assign(scope,id!,thread.assigned_staff_id?null:user!.id).then(()=>client.invalidateQueries({queryKey:['chat']})).catch(e=>setError(errorMessage(e)));
-        }} />}
-        {staff&&canAdmin&&<TextAction label={thread.restricted?'Reopen messaging':'Pause messaging'} onPress={()=>{setAction('restrict');setReason('');}} />}
-      </View>}
       {!!contextId&&<Surface style={{padding:12,gap:4}}><Text style={{fontWeight:'600'}}>About {contextPet.data?.[0]?.name??(contextType==='appointment'?'your appointment':contextType==='application'?'your application':contextType==='rescue'?'your rescue report':'this pet')}</Text>
         {p.listing&&<TextAction label="View pet" href={{pathname:'/pets/[id]',params:{id:p.listing}}} />}</Surface>}
       {paused&&<Text style={{color:c.ink2}}>Messaging is paused. Your application history and shelter updates remain available.</Text>}
