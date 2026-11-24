@@ -9,7 +9,7 @@ import { useActivity } from '../activity/useActivity';
 import { usePersonalProfile } from '../onboarding/usePersonalProfile';
 import { NativePage } from '../../components/NativeUI';
 import { NativeText as Text } from '../../components/NativeTypography';
-import { DogMascot } from '../../components/DogMascot';
+import { PawLinkMark } from '../../components/PawLinkMark';
 import { PressScale, rise } from '../../components/motion';
 import { useTheme } from '../../lib/appearance';
 import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
@@ -41,8 +41,8 @@ export default function NativeHomeScreen() {
         <PressScale accessibilityRole="link" accessibilityLabel={`${firstName || 'Guest'}, open profile`} scaleTo={0.97}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.surface, alignItems: 'center',
-            justifyContent: 'flex-end', overflow: 'hidden' }}>
-            <DogMascot size={46} />
+            justifyContent: 'center', overflow: 'hidden' }}>
+            <PawLinkMark size={36} />
           </View>
           <View style={{ flexShrink: 1, gap: 2 }}>
             <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 23, fontWeight: '600' }}>{firstName || 'Guest'}</Text>

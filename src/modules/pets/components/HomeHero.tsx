@@ -5,7 +5,7 @@ import { PetPhoto, type FeatherName } from '../../../components/NativeUI';
 import { NativeText as Text } from '../../../components/NativeTypography';
 import { PressScale } from '../../../components/motion';
 import { Shimmer } from '../../../components/fx';
-import { DogMascot } from '../../../components/DogMascot';
+import { PawLinkMark } from '../../../components/PawLinkMark';
 import { useTheme } from '../../../lib/appearance';
 import { withAlpha } from '../../../lib/theme';
 import type { Pet } from '../types';
@@ -56,7 +56,7 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
             <PressScale accessibilityRole="link" accessibilityLabel={`MEET ${name.toUpperCase()}`} scaleTo={0.98}
               style={{ width: '100%', height: 176, alignItems: 'center', justifyContent: 'flex-end' }}>
               {photo && pet ? <PetPhoto pet={pet} style={{ width: '82%', height: '100%', borderRadius: 26 }} />
-                : <DogMascot size={172} />}
+                : <PawLinkMark size={170} />}
             </PressScale>
           </Link>
         </View>
