@@ -7,7 +7,7 @@ import { api } from './api';
 import { suggestionReason } from './recommendations';
 import { useActivity } from '../activity/useActivity';
 import { usePersonalProfile } from '../onboarding/usePersonalProfile';
-import { NativePage, TextAction } from '../../components/NativeUI';
+import { NativePage } from '../../components/NativeUI';
 import { NativeText as Text } from '../../components/NativeTypography';
 import { DogMascot } from '../../components/DogMascot';
 import { PressScale, rise } from '../../components/motion';
@@ -67,12 +67,8 @@ export default function NativeHomeScreen() {
       </Link>
     </Animated.View>
 
-    <Animated.View entering={rise(1)} style={{ gap: 10 }}>
+    <Animated.View entering={rise(1)}>
       <HomeHero pet={featured} reason={reason} loading={pets.isLoading && !featured} />
-      {!!reason && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 6 }}>
-        <Text style={{ flex: 1, color: c.ink3, fontSize: 12, lineHeight: 17 }}>Preferences guide suggestions; the shelter reviews every application.</Text>
-        <TextAction label="Edit" href={{ pathname: '/profile-setup', params: { edit: '1' } }} />
-      </View>}
     </Animated.View>
 
     <AdoptionNextSteps />
