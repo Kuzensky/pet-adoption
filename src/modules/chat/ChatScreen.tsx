@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuth } from '../auth/provider';
 import { api, errorMessage } from '../pets/api';
@@ -8,6 +8,16 @@ import { NativeEmpty, NativePage, NativeTitle, PillButton, Surface, TextAction }
 import { NativeText as Text } from '../../components/NativeTypography';
 import { useTheme } from '../../lib/appearance';
 import { Shimmer } from '../../components/fx';
+import { PressScale } from '../../components/motion';
+
+/** Short relative time: 5min, 3h, 2d, or a date. */
+function ago(iso: string) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 60) return `${Math.max(m, 1)}min`;
+  if (m < 1440) return `${Math.round(m / 60)}h`;
+  if (m < 10080) return `${Math.round(m / 1440)}d`;
+  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
 import { chatApi } from './api';
 import { useAccessRefresh, useChatRealtime, useChatScope } from './useChat';
 
@@ -35,8 +45,7 @@ export default function ChatScreen() {
     queryFn:()=>chatApi.reports(scope,shelter!)});
   const threads = [...new Map(query.data?.pages.flat().map(thread=>[thread.id,thread]) ?? []).values()];
   return <NativePage safeTop>
-    <NativeTitle title="Messages" eyebrow={staff ? 'SHELTER INBOX' : 'YOUR SHELTER CONVERSATIONS'} />
-    <Text style={{ color:c.ink2,fontSize:15,lineHeight:22 }}>Talk with the people caring for each pet. Every shelter has its own conversation.</Text>
+    <NativeTitle title={staff ? 'Shelter inbox' : 'Messages'} />
     {canStaff && <PillButton tone="secondary" label={staff ? 'My conversations' : 'Open shelter inbox'} onPress={()=>setShelterView(!shelterView)} />}
     {staff&&user?.roles.includes('admin')&&<TextAction label={showReports?'Hide reported conversations':'Reported conversations'} onPress={()=>setShowReports(!showReports)}/>}
     {staff&&showReports&&<View style={{gap:12}}>
@@ -55,18 +64,28 @@ export default function ChatScreen() {
       !threads.length ? <NativeEmpty icon="message-circle" title={staff?'No customer inquiries yet':'Start with a pet or shelter'}
         body={staff?'Customer messages for this shelter will appear here.':'Open a pet and choose “Ask about”, or message a shelter from its page.'}>
         {!staff && <PillButton label="Explore shelters" href="/shelters" />}
-      </NativeEmpty> : threads.map(thread=><Surface key={thread.id} style={{gap:10}}>
-        <View style={{flexDirection:'row',gap:12,alignItems:'center'}}>
-          {thread.shelter_photo && <Image source={{uri:thread.shelter_photo}} accessibilityLabel={thread.shelter_name} style={{width:48,height:48,borderRadius:16}} />}
-          <View style={{flex:1,gap:4}}><Text style={{fontSize:17,fontWeight:'700'}}>{staff?thread.customer_name:thread.shelter_name}</Text>
-            <Text style={{color:c.ink2,fontSize:12}}>{staff?thread.shelter_name:new Date(thread.updated_at).toLocaleDateString()}</Text></View>
-          {thread.unread_count>0 && <Text accessibilityLabel={`${thread.unread_count} unread`} style={{color:c.accentText,fontWeight:'700'}}>{thread.unread_count}</Text>}
-        </View>
-        <Text numberOfLines={2} style={{color:c.ink2}}>{thread.last_message?.body||'Photo attachment'}</Text>
-        {thread.assigned_staff_name && <Text style={{color:c.ink2,fontSize:12}}>Handled by {thread.assigned_staff_name}</Text>}
-        <PillButton compact tone="ghost" label="Open conversation"
-          href={{pathname:'/messages/[id]',params:{id:thread.id,...(staff?{staff:'1'}:{})}}} />
-      </Surface>)}
+      </NativeEmpty> : <View style={{ marginHorizontal: -4 }}>{threads.map(thread=>{
+        const unread = thread.unread_count>0;
+        const name = staff ? thread.customer_name : thread.shelter_name;
+        return <Link key={thread.id} href={{pathname:'/messages/[id]',params:{id:thread.id,...(staff?{staff:'1'}:{})}}} asChild>
+          <PressScale accessibilityRole="link" accessibilityLabel={`${name}${unread ? `, ${thread.unread_count} unread` : ''}`} scaleTo={0.98}
+            style={{ flexDirection:'row', alignItems:'center', gap:14, paddingVertical:10, paddingHorizontal:4 }}>
+            {!staff && thread.shelter_photo ? <Image source={{uri:thread.shelter_photo}} style={{width:56,height:56,borderRadius:28}} />
+              : <View style={{width:56,height:56,borderRadius:28,backgroundColor:c.surface2,alignItems:'center',justifyContent:'center'}}>
+                <Text style={{fontSize:18,fontWeight:'600',color:c.ink2}}>{(name||'?').slice(0,1).toUpperCase()}</Text></View>}
+            <View style={{ flex:1, minWidth:0, gap:2 }}>
+              <Text numberOfLines={1} style={{ fontSize:16, fontWeight: unread ? '700' : '500' }}>{name}</Text>
+              <Text numberOfLines={1} style={{ fontSize:14, color: unread ? c.ink : c.ink2, fontWeight: unread ? '600' : '400' }}>
+                {thread.last_message?.body || 'Photo'}</Text>
+            </View>
+            <View style={{ alignItems:'flex-end', gap:6 }}>
+              <Text style={{ fontSize:12, color: unread ? c.ink : c.ink3, fontWeight: unread ? '600' : '400' }}>{ago(thread.updated_at)}</Text>
+              {unread ? <View style={{minWidth:20,height:20,borderRadius:10,paddingHorizontal:6,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
+                <Text style={{color:c.accentInk,fontSize:11,fontWeight:'700'}}>{thread.unread_count}</Text></View> : <View style={{height:20}} />}
+            </View>
+          </PressScale>
+        </Link>;
+      })}</View>}
     {query.hasNextPage && <PillButton tone="secondary" label="Older conversations" loading={query.isFetchingNextPage} onPress={()=>void query.fetchNextPage()} />}
   </NativePage>;
 }
