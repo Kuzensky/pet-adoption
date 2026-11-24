@@ -71,8 +71,6 @@ export default function NativeHomeScreen() {
       <HomeHero pet={featured} reason={reason} loading={pets.isLoading && !featured} />
     </Animated.View>
 
-    <AdoptionNextSteps />
-
     <Animated.View entering={rise(2)}>
       <QuickActions />
     </Animated.View>
@@ -80,5 +78,7 @@ export default function NativeHomeScreen() {
     <Animated.View entering={rise(3)}>
       <PetGallery pets={all} loading={pets.isLoading} failed={!!pets.error} onRetry={() => void pets.refetch()} />
     </Animated.View>
+
+    <AdoptionNextSteps />
   </NativePage>;
 }
