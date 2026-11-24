@@ -12,7 +12,7 @@ import { useActivity } from '../activity/useActivity';
 const words = (value: string) => { const text = value.replaceAll('_', ' '); return text[0].toUpperCase() + text.slice(1); };
 const time = (value: string) => new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-type Step = { key: string; title: string; detail: string; href: Href; at?: string; icon?: FeatherName; tag?: string; tone?: Tone };
+export type Step = { key: string; title: string; detail: string; href: Href; at?: string; icon?: FeatherName; tag?: string; tone?: Tone };
 
 /** A calendar tile (day over month) for dated steps, or an icon for undated ones. */
 function Leading({ at, icon }: { at?: string; icon?: FeatherName }) {
@@ -29,7 +29,7 @@ function Leading({ at, icon }: { at?: string; icon?: FeatherName }) {
 }
 
 /** One row of the grouped list: date tile, pet and what is happening, a status tag, chevron. */
-function StepRow({ step, last }: { step: Step; last: boolean }) {
+export function StepRow({ step, last }: { step: Step; last: boolean }) {
   const { c } = useTheme();
   return <Link href={step.href} asChild>
     <PressScale accessibilityRole="link" accessibilityLabel={`${step.title}, ${step.detail}${step.tag ? `, ${step.tag}` : ''}`} scaleTo={0.98}
@@ -46,8 +46,15 @@ function StepRow({ step, last }: { step: Step; last: boolean }) {
   </Link>;
 }
 
-export function AdoptionNextSteps({ staff = false }: { staff?: boolean }) {
+/** Rows on one white card, separated by hairlines. */
+export function StepGroup({ steps }: { steps: Step[] }) {
   const { c } = useTheme();
+  return <View style={{ borderRadius: 24, backgroundColor: c.surface, boxShadow: c.raised, paddingHorizontal: 14 }}>
+    {steps.map((step, index) => <StepRow key={step.key} step={step} last={index === steps.length - 1} />)}
+  </View>;
+}
+
+export function AdoptionNextSteps({ staff = false }: { staff?: boolean }) {
   const tasks = useAdoptionTasks(staff);
   const { myApplications } = useActivity();
   const active = staff ? [] : myApplications
@@ -74,8 +81,6 @@ export function AdoptionNextSteps({ staff = false }: { staff?: boolean }) {
 
   return <View style={{ gap: 12 }}>
     <HomeSectionHeader title={staff ? 'Appointments' : 'Next steps'} />
-    <View style={{ borderRadius: 24, backgroundColor: c.surface, boxShadow: c.raised, paddingHorizontal: 14 }}>
-      {steps.map((step, index) => <StepRow key={step.key} step={step} last={index === steps.length - 1} />)}
-    </View>
+    <StepGroup steps={steps} />
   </View>;
 }
