@@ -35,9 +35,10 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
   const { c } = useTheme();
   const { width } = useWindowDimensions();
   if (loading) return <Shimmer style={{ height: 414, borderRadius: RADIUS }} />;
-  if (!pet) return null;
-  const href = { pathname: '/pets/[id]' as const, params: { id: pet.id } };
-  const photo = pet.media[0]?.url;
+  // With no pet to feature yet, the same card points to the shelters instead.
+  const href = pet ? { pathname: '/pets/[id]' as const, params: { id: pet.id } } : '/shelters' as const;
+  const photo = pet?.media[0]?.url;
+  const name = pet ? pet.name : 'your match';
   // Two layers, as in the reference: a tinted outer container, a raised white
   // card inside its top, and the facts row in the container's own lower band.
   return <View style={{ borderRadius: RADIUS + 4, backgroundColor: c.surface2, padding: 6, paddingBottom: 0 }}>
@@ -52,9 +53,9 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
             ADOPT
           </Text>
           <Link href={href} asChild>
-            <PressScale accessibilityRole="link" accessibilityLabel={`Meet ${pet.name}`} scaleTo={0.98}
+            <PressScale accessibilityRole="link" accessibilityLabel={`Meet ${name}`} scaleTo={0.98}
               style={{ width: '100%', height: 176, alignItems: 'center', justifyContent: 'flex-end' }}>
-              {photo ? <PetPhoto pet={pet} style={{ width: '82%', height: '100%', borderRadius: 26 }} />
+              {photo && pet ? <PetPhoto pet={pet} style={{ width: '82%', height: '100%', borderRadius: 26 }} />
                 : <DogMascot size={172} />}
             </PressScale>
           </Link>
@@ -62,23 +63,23 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
             <Text accessibilityRole="header" numberOfLines={1}
-              style={{ fontSize: 23, lineHeight: 28, fontWeight: '800' }}>{`MEET ${pet.name.toUpperCase()}`}</Text>
-            <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{reason ?? `${pet.breed}, ready for a home.`}</Text>
+              style={{ fontSize: 23, lineHeight: 28, fontWeight: '800' }}>{`MEET ${name.toUpperCase()}`}</Text>
+            <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{pet ? reason ?? `${pet.breed}, ready for a home.` : 'New pets from shelters appear here.'}</Text>
           </View>
           <Link href={href} asChild>
-            <PressScale accessibilityRole="link" accessibilityLabel={`Say hello to ${pet.name}`} haptic="soft"
+            <PressScale accessibilityRole="link" accessibilityLabel={pet ? `Say hello to ${name}` : 'See shelters'} haptic="soft"
               style={{ minHeight: 50, paddingHorizontal: 22, borderRadius: 16, backgroundColor: c.inverse,
                 alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: c.onInverse, fontSize: 15, fontWeight: '700' }}>Say hello</Text>
+              <Text style={{ color: c.onInverse, fontSize: 15, fontWeight: '700' }}>{pet ? 'Say hello' : 'Shelters'}</Text>
             </PressScale>
           </Link>
         </View>
       </View>
     </View>
     <View style={{ flexDirection: 'row', paddingVertical: 18, paddingHorizontal: 12 }}>
-      <Stat icon="calendar" label="Age" value={pet.age_label || capitalize(pet.age_group)} />
-      <Stat icon="maximize-2" label="Size" value={capitalize(pet.size)} />
-      <Stat icon="home" label="Shelter" value={pet.shelter_name ?? 'PawLink'} last />
+      <Stat icon="calendar" label="Age" value={pet ? pet.age_label || capitalize(pet.age_group) : '—'} />
+      <Stat icon="maximize-2" label="Size" value={pet ? capitalize(pet.size) : '—'} />
+      <Stat icon="home" label="Shelter" value={pet?.shelter_name ?? 'PawLink'} last />
     </View>
   </View>;
 }
