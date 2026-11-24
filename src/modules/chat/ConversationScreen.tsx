@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, AppState, FlatList, Image, KeyboardAvoidingView, Modal, Platform, TextInput, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, AppState, StyleSheet, FlatList, Image, KeyboardAvoidingView, Modal, Platform, TextInput, View } from 'react-native';
 import { Link, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
@@ -13,6 +13,7 @@ import { useTheme } from '../../lib/appearance';
 import { useToast } from '../../components/ToastProvider';
 import { PressScale } from '../../components/motion';
 import * as DocumentPicker from 'expo-document-picker';
+import { BlurView } from 'expo-blur';
 import { withAlpha } from '../../lib/theme';
 import Feather from '@expo/vector-icons/Feather';
 import { chatApi } from './api';
@@ -21,11 +22,12 @@ import type { ChatAttachment, SendMessage, ShelterMessage } from './types';
 
 export default function ConversationScreen() {
   const p=useLocalSearchParams<{id?:string;shelter?:string;customer?:string;listing?:string;application?:string;appointment?:string;rescue?:string;staff?:string}>();
-  const router=useRouter(); const {user}=useAuth(); const {c}=useTheme(); const insets=useSafeAreaInsets();
+  const router=useRouter(); const {user}=useAuth(); const {c,dark}=useTheme(); const insets=useSafeAreaInsets();
   const staff=p.staff==='1'; const {scope,key}=useChatScope(staff); const client=useQueryClient(); const {showToast}=useToast();
   const [draft,setDraft]=useState(''); const [pending,setPending]=useState(false); const [error,setError]=useState('');
   const [retry,setRetry]=useState<{payload:SendMessage;key:string}|null>(null);
   const [selectedPhoto,setSelectedPhoto]=useState<string|null>(null);
+  const [headerHeight,setHeaderHeight]=useState(110);
   const [photoAlt,setPhotoAlt]=useState('');
   const [preview,setPreview]=useState<ChatAttachment|null>(null);
   const [action,setAction]=useState<'report'|'restrict'|null>(null); const [reason,setReason]=useState('');
@@ -146,12 +148,17 @@ export default function ConversationScreen() {
   };
   return <KeyboardAvoidingView style={{flex:1,backgroundColor:c.bg}} behavior={Platform.OS==='ios'?'padding':undefined}>
     <Stack.Screen options={{headerShown:false}} />
-    <View style={{paddingTop:insets.top+10,paddingHorizontal:20,gap:12,paddingBottom:12}}>
+    {/* Frosted header floating over the messages, like an iOS navigation bar. */}
+    <View onLayout={e=>setHeaderHeight(e.nativeEvent.layout.height)}
+      style={{position:'absolute',top:0,left:0,right:0,zIndex:5,paddingTop:insets.top+6,paddingHorizontal:16,gap:12,paddingBottom:10,
+        overflow:'hidden',borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:c.line}}>
+      {Platform.OS==='ios'?<BlurView tint={dark?'systemChromeMaterialDark':'systemChromeMaterialLight'} intensity={100} style={StyleSheet.absoluteFill}/>
+        :<View style={[StyleSheet.absoluteFill,{backgroundColor:withAlpha(c.bg,0.96)}]}/>}
       <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
         <PressScale accessibilityRole="button" accessibilityLabel="Back to messages" onPress={back} style={{width:44,height:44,justifyContent:'center'}}><Text style={{fontSize:26}}>‹</Text></PressScale>
         {!!photo&&<Image source={{uri:photo}} style={{width:44,height:44,borderRadius:14}} accessibilityLabel={name} />}
-        <View style={{flex:1,gap:4}}><Text style={{fontSize:17,fontWeight:'700'}}>{name}</Text>
-          <Text style={{fontSize:12,color:c.ink2}}>{staff?thread?.customer_name??'Customer conversation':'Shelter team'}</Text></View>
+        <View style={{flex:1,gap:2}}><Text numberOfLines={1} style={{fontSize:17,fontWeight:'700'}}>{name}</Text>
+          <Text numberOfLines={1} style={{fontSize:12,color:c.ink2}}>{staff?thread?.customer_name??'Customer conversation':'Shelter team'}</Text></View>
         {thread&&<PressScale accessibilityRole="button" accessibilityLabel="Conversation options" haptic="tap" onPress={openMenu}
           style={{width:40,height:40,borderRadius:20,backgroundColor:c.surface,boxShadow:c.raised,alignItems:'center',justifyContent:'center'}}>
           <Feather name="more-horizontal" size={20} color={c.ink} />
@@ -164,9 +171,10 @@ export default function ConversationScreen() {
         <TextInput accessibilityLabel="Reason" value={reason} onChangeText={setReason} maxLength={2000} multiline style={{color:c.ink,minHeight:60,fontSize:15}} />
         <PillButton compact label="Submit" loading={pending} onPress={()=>void moderate()} /><TextAction label="Cancel" onPress={()=>setAction(null)} /></Surface>}
     </View>
-    {detail.isPending || (!!id&&messages.isPending)?<ActivityIndicator color={c.accentText} style={{flex:1}}/>:
+    {detail.isPending || (!!id&&messages.isPending)?<ActivityIndicator color={c.accentText} style={{flex:1,marginTop:headerHeight}}/>:
       <FlatList inverted data={rows} keyExtractor={m=>m.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-        contentContainerStyle={{paddingHorizontal:20,paddingVertical:14,gap:10,flexGrow:1}}
+        // Inverted, so paddingBottom sits at the top: room for the floating header.
+        contentContainerStyle={{paddingHorizontal:20,paddingTop:14,paddingBottom:headerHeight+14,gap:10,flexGrow:1}}
         onEndReached={()=>{if(messages.hasNextPage&&!messages.isFetchingNextPage)void messages.fetchNextPage();}}
         ListFooterComponent={messages.isFetchingNextPage?<ActivityIndicator color={c.accentText}/>:undefined}
         ListEmptyComponent={<View style={{transform:[{scaleY:-1}],paddingVertical:28}}><Text style={{color:c.ink2,textAlign:'center'}}>Send a message to start your conversation with {name}.</Text></View>}
