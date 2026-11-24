@@ -216,10 +216,8 @@ export default function ApplyScreen() {
       {!!mutation.error && <NoticeRow tone="error">{errorMessage(mutation.error)}</NoticeRow>}
       <PillButton label={mutation.isPending ? 'Sending…' : 'Submit application'} disabled={mutation.isPending}
         onPress={form.handleSubmit((data) => mutation.mutate(data), () => haptics.warn())} />
-      <View style={{ alignItems: 'center' }}>
-        <PillButton compact tone="ghost" label="Save draft" disabled={mutation.isPending||!draftReady}
-          onPress={()=>void persistDraft(form.getValues()).catch(e=>setDraftError(errorMessage(e)))}/>
-      </View>
+      <PillButton tone="secondary" label="Save draft" disabled={mutation.isPending||!draftReady}
+        onPress={()=>void persistDraft(form.getValues()).catch(e=>setDraftError(errorMessage(e)))}/>
       <Text style={{ color: c.ink3, fontSize: 12, textAlign: 'center' }}>The pet is reserved only after the shelter approves.</Text>
     </Animated.View>
   </NativePage>;
