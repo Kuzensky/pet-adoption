@@ -164,8 +164,17 @@ export default function ConversationScreen() {
           <Feather name="more-horizontal" size={20} color={c.ink} />
         </PressScale>}
       </View>
-      {!!contextId&&<Surface style={{padding:12,gap:4}}><Text style={{fontWeight:'600'}}>About {contextPet.data?.[0]?.name??(contextType==='appointment'?'your appointment':contextType==='application'?'your application':contextType==='rescue'?'your rescue report':'this pet')}</Text>
-        {p.listing&&<TextAction label="View pet" href={{pathname:'/pets/[id]',params:{id:p.listing}}} />}</Surface>}
+      {/* What this chat is about, as a slim chip under the name rather than a card. */}
+      {!!contextId&&(()=>{const pet=contextPet.data?.[0];
+        const text=pet?.name??(contextType==='appointment'?'Your appointment':contextType==='application'?'Your application':contextType==='rescue'?'Your rescue report':'This pet');
+        const chip=<View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',paddingLeft:4,paddingRight:12,paddingVertical:4,
+          borderRadius:999,backgroundColor:withAlpha(c.surface,0.8)}}>
+          {pet?.media[0]?.url?<Image source={{uri:pet.media[0].url}} style={{width:24,height:24,borderRadius:12}} accessibilityIgnoresInvertColors/>
+            :<View style={{width:24,height:24,borderRadius:12,backgroundColor:c.surface2,alignItems:'center',justifyContent:'center'}}><Feather name="paperclip" size={12} color={c.ink2}/></View>}
+          <Text style={{fontSize:13,fontWeight:'600'}}>About {text}</Text>
+          {!!p.listing&&<Feather name="chevron-right" size={14} color={c.ink3}/>}
+        </View>;
+        return p.listing?<Link href={{pathname:'/pets/[id]',params:{id:p.listing}}} asChild><PressScale accessibilityRole="link" accessibilityLabel={`About ${text}, view pet`} style={{alignSelf:'flex-start'}}>{chip}</PressScale></Link>:chip;})()}
       {paused&&<Text style={{color:c.ink2}}>Messaging is paused. Your application history and shelter updates remain available.</Text>}
       {action&&<Surface style={{gap:10}}><Text style={{fontWeight:'700'}}>{action==='report'?'Report this conversation':'Reason for changing messaging access'}</Text>
         <TextInput accessibilityLabel="Reason" value={reason} onChangeText={setReason} maxLength={2000} multiline style={{color:c.ink,minHeight:60,fontSize:15}} />
