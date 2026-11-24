@@ -59,10 +59,11 @@ export function Dock() {
 
   // The selection lens glides between tabs rather than jumping.
   const slot = (full - HEIGHT - GAP - INSET * 2) / tabs.length;
-  const lensX = useSharedValue(INSET + Math.max(active, 0) * slot);
+  const LENS = 46;
+  const lensX = useSharedValue(INSET + Math.max(active, 0) * slot + (slot - LENS) / 2);
   const lensOpacity = useSharedValue(active >= 0 && !searching ? 1 : 0);
   useEffect(() => {
-    if (active >= 0) lensX.value = withTiming(INSET + active * slot, { duration: 260, easing: EASE });
+    if (active >= 0) lensX.value = withTiming(INSET + active * slot + (slot - LENS) / 2, { duration: 260, easing: EASE });
     lensOpacity.value = withTiming(active >= 0 && !searching ? 1 : 0, { duration: 180 });
   }, [active, slot, searching, lensX, lensOpacity]);
 
@@ -122,20 +123,18 @@ export function Dock() {
       {searching ? <Animated.View key="back" entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} style={styles.fill}>
         <Pressable accessibilityRole="tab" accessibilityLabel={`${lastTab.label}, close search`}
           onPress={() => openTab(lastTab)} style={styles.item}>
-          <AppIcon name={lastTab.icon} size={21} color={c.ink} />
-          <Text style={[styles.label, { color: c.ink2 }]}>{lastTab.label}</Text>
+          <AppIcon name={lastTab.icon} size={23} color={c.ink} />
         </Pressable>
       </Animated.View> : <Animated.View key="tabs" entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)}
         style={[styles.fill, { flexDirection: 'row', paddingHorizontal: INSET }]}>
         <Animated.View pointerEvents="none"
-          style={[styles.lens, { width: slot, backgroundColor: 'rgba(23,37,84,0.07)' }, lensStyle]} />
+          style={[styles.lens, { width: LENS, height: LENS, top: (HEIGHT - LENS) / 2, borderRadius: LENS / 2, backgroundColor: 'rgba(23,37,84,0.07)' }, lensStyle]} />
         {tabs.map((tab, index) => {
           const selected = index === active;
           const color = selected ? c.accentText : c.ink;
           return <Pressable key={tab.href} accessibilityRole="tab" accessibilityLabel={tab.label}
             accessibilityState={{ selected }} onPress={() => openTab(tab)} style={styles.item}>
-            <AppIcon name={tab.icon} size={21} color={color} active={selected} />
-            <Text style={[styles.label, { color: selected ? c.accentText : c.ink2 }]}>{tab.label}</Text>
+            <AppIcon name={tab.icon} size={23} color={color} active={selected} />
           </Pressable>;
         })}
       </Animated.View>}
