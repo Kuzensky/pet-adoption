@@ -12,8 +12,8 @@ import { withAlpha } from '../../../lib/theme';
 import type { Pet } from '../types';
 
 const RADIUS = 32;
-/** Milo with the background removed, so the whole dog sits on the card. */
-const MILO = require('../../../../assets/demo/milo-cutout.png');
+/** Archie with the background removed, so the whole dog sits on the card. */
+const CUTOUT = require('../../../../assets/demo/archie-cutout.png');
 const capitalize = (value: string) => (value ? value[0].toUpperCase() + value.slice(1) : value);
 
 function Stat({ icon, label, value, last }: { icon: FeatherName; label: string; value: string; last?: boolean }) {
@@ -41,7 +41,7 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
   // With no pet to feature yet, the same card points to the shelters instead.
   const href = pet ? { pathname: '/pets/[id]' as const, params: { id: pet.id } } : '/shelters' as const;
   const photo = pet?.media[0]?.url;
-  const cutout = pet?.name.toLowerCase() === 'milo';
+  const cutout = pet?.name.toLowerCase() === 'archie';
   const name = pet ? pet.name : 'your match';
   // Two layers, as in the reference: a tinted outer container, a raised white
   // card inside its top, and the facts row in the container's own lower band.
@@ -62,8 +62,13 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
           <Link href={href} asChild>
             <PressScale accessibilityRole="link" accessibilityLabel={`MEET ${name.toUpperCase()}`} scaleTo={0.98}
               style={{ width: '100%', height: cutout ? 236 : 176, alignItems: 'center', justifyContent: 'flex-end' }}>
-              {cutout ? <Image source={MILO} accessibilityLabel={`${name}, a chocolate Labrador mix`} resizeMode="contain"
-                style={{ width: '100%', height: '100%' }} />
+              {cutout ? <View style={{ width: '100%', height: '100%' }}>
+                <Image source={CUTOUT} accessibilityLabel={`${name}, a young husky`} resizeMode="contain"
+                  style={{ width: '100%', height: '100%' }} />
+                {/* Soften the photo's straight bottom edge into the card. */}
+                <LinearGradient pointerEvents="none" colors={[withAlpha(c.surface, 0), c.surface]}
+                  style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 50 }} />
+              </View>
                 : photo && pet ? <PetPhoto pet={pet} style={{ width: '82%', height: '100%', borderRadius: 26 }} />
                 : <PawLinkMark size={170} />}
             </PressScale>

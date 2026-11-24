@@ -29,8 +29,8 @@ export default function NativeHomeScreen() {
     enabled: !!preferences?.completed_at, queryFn: () => api.suggestions(preferences!) });
   const top = suggestions.data?.[0];
   const all = pets.data ?? [];
-  // Milo is always the featured pet, for demos; live data is used when it has him.
-  const featured = all.find(pet => pet.name.toLowerCase() === 'milo') ?? demoPets.find(pet => pet.id === 'milo') ?? top?.pet ?? all[0];
+  // Archie is always the featured pet, for demos; live data is used when it has him.
+  const featured = all.find(pet => pet.name.toLowerCase() === 'archie') ?? demoPets.find(pet => pet.id === 'archie') ?? top?.pet ?? all[0];
   const reason = top?.matches.length && top.pet.id === featured?.id ? suggestionReason(top) : undefined;
   const firstName = user?.name.trim().split(/\s+/)[0];
   const unread = myNotifications.filter(item => !item.read_at).length;
