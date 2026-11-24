@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
 import Animated from 'react-native-reanimated';
 import { api } from './api';
+import { demoPets } from './demo';
 import { suggestionReason } from './recommendations';
 import { useActivity } from '../activity/useActivity';
 import { usePersonalProfile } from '../onboarding/usePersonalProfile';
@@ -28,13 +29,14 @@ export default function NativeHomeScreen() {
     enabled: !!preferences?.completed_at, queryFn: () => api.suggestions(preferences!) });
   const top = suggestions.data?.[0];
   const all = pets.data ?? [];
-  const featured = top?.pet ?? all[0];
-  const reason = top?.matches.length ? suggestionReason(top) : undefined;
+  // Milo is always the featured pet, for demos; live data is used when it has him.
+  const featured = all.find(pet => pet.name.toLowerCase() === 'milo') ?? demoPets.find(pet => pet.id === 'milo') ?? top?.pet ?? all[0];
+  const reason = top?.matches.length && top.pet.id === featured?.id ? suggestionReason(top) : undefined;
   const firstName = user?.name.trim().split(/\s+/)[0];
   const unread = myNotifications.filter(item => !item.read_at).length;
   const status = !user ? 'Browsing' : user.isGuest ? 'Guest profile' : 'Signed in';
 
-  return <NativePage safeTop background="#F4F5F7" contentContainerStyle={{ gap: 28 }}>
+  return <NativePage safeTop background="#FBFBFC" contentContainerStyle={{ gap: 28 }}>
     {/* Header: who you are (opens Profile) and a chip for updates. */}
     <Animated.View entering={rise(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Link href="/profile" asChild>

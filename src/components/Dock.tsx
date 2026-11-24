@@ -178,7 +178,8 @@ export function Dock() {
 }
 
 const styles = StyleSheet.create({
-  row: { position: 'absolute', left: MARGIN, right: MARGIN, flexDirection: 'row', gap: GAP, zIndex: 10 },
+  // Space-between keeps search pinned right while the tabs fold to one button on the left.
+  row: { position: 'absolute', left: MARGIN, right: MARGIN, flexDirection: 'row', justifyContent: 'space-between', zIndex: 10 },
   piece: { height: HEIGHT, borderRadius: HEIGHT / 2, overflow: 'hidden' },
   fill: { flex: 1 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
