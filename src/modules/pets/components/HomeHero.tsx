@@ -41,19 +41,19 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
   const name = pet ? pet.name : 'your match';
   // Two layers, as in the reference: a tinted outer container, a raised white
   // card inside its top, and the facts row in the container's own lower band.
-  return <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: c.raised }}>
-    <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: c.raised }}>
+  return <View style={{ borderRadius: RADIUS + 6, backgroundColor: '#FBFBFC', boxShadow: '0px 10px 30px rgba(23,37,84,0.08)', padding: 10, paddingBottom: 0 }}>
+    <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: '0px 12px 28px rgba(23,37,84,0.12), 0px 1px 3px rgba(23,37,84,0.06)' }}>
       <View style={{ borderRadius: RADIUS, overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 20, gap: 14 }}>
         {/* Stage: a faint oversized word cropped by the card's top edge, the pet resting over it. */}
         <View style={{ height: 210, alignItems: 'center', justifyContent: 'flex-end' }}>
           <Text pointerEvents="none" accessible={false} numberOfLines={1} ellipsizeMode="clip"
             style={{ position: 'absolute', top: -Math.round(width * 0.075), left: -10, right: -10, textAlign: 'center',
-              color: withAlpha(c.ink, 0.05), fontSize: Math.round(width * 0.27), lineHeight: Math.round(width * 0.29),
+              color: withAlpha(c.ink, 0.06), fontSize: Math.round(width * 0.27), lineHeight: Math.round(width * 0.29),
               fontWeight: '800', letterSpacing: 1 }}>
-            Adopt
+            ADOPT
           </Text>
           <Link href={href} asChild>
-            <PressScale accessibilityRole="link" accessibilityLabel={`Meet ${name}`} scaleTo={0.98}
+            <PressScale accessibilityRole="link" accessibilityLabel={`MEET ${name.toUpperCase()}`} scaleTo={0.98}
               style={{ width: '100%', height: 176, alignItems: 'center', justifyContent: 'flex-end' }}>
               {photo && pet ? <PetPhoto pet={pet} style={{ width: '82%', height: '100%', borderRadius: 26 }} />
                 : <DogMascot size={172} />}
@@ -76,7 +76,7 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
         </View>
       </View>
     </View>
-    <View style={{ flexDirection: 'row', paddingVertical: 18, paddingHorizontal: 12 }}>
+    <View style={{ flexDirection: 'row', paddingVertical: 20, paddingHorizontal: 8 }}>
       <Stat icon="calendar" label="Age" value={pet ? pet.age_label || capitalize(pet.age_group) : '—'} />
       <Stat icon="maximize-2" label="Size" value={pet ? capitalize(pet.size) : '—'} />
       <Stat icon="home" label="Shelter" value={pet?.shelter_name ?? 'PawLink'} last />
