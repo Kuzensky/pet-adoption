@@ -21,11 +21,11 @@ function Action({ action }: { action: (typeof actions)[number] }) {
   const ink = on ? c.accentInk : c.ink;
   return <Link href={action.href} asChild>
     <PressScale accessibilityRole="link" accessibilityLabel={`${action.title.replace('\n', ' ')}, ${action.detail}`}
-      haptic="soft" scaleTo={0.965} style={{ width: '48%', borderRadius: 26, boxShadow: on ? `0px 14px 30px ${withAlpha(c.accent, 0.32)}` : c.raised }}>
+      haptic="soft" scaleTo={0.965} style={{ width: '48%', borderRadius: 26, boxShadow: on ? '0px 10px 24px rgba(17,24,39,0.14)' : '0px 6px 18px rgba(17,24,39,0.05)' }}>
       <View style={{ minHeight: 152, borderRadius: 26, overflow: 'hidden', padding: 14, justifyContent: 'space-between',
         backgroundColor: on ? c.accent : c.surface }}>
         {/* A large faint copy of the icon, for texture. */}
-        <View pointerEvents="none" style={{ position: 'absolute', right: -18, top: -14, opacity: on ? 0.14 : 0.05 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -18, top: -14, opacity: on ? 0.08 : 0.03 }}>
           <Feather name={action.icon} size={96} color={on ? '#FFFFFF' : c.ink} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
@@ -33,10 +33,10 @@ function Action({ action }: { action: (typeof actions)[number] }) {
             backgroundColor: on ? 'rgba(255,255,255,0.18)' : c.surface2 }}>
             <Feather name={action.icon} size={19} color={ink} />
           </View>
-          <Text style={{ flex: 1, color: ink, fontSize: 15, lineHeight: 19, fontWeight: '700', paddingTop: 2 }}>{action.title}</Text>
+          <Text style={{ flex: 1, color: ink, fontSize: 15, lineHeight: 19, fontWeight: '600', paddingTop: 2 }}>{action.title}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: on ? withAlpha(c.accentInk, 0.78) : c.ink2, fontSize: 12 }}>{action.detail}</Text>
+          <Text numberOfLines={1} style={{ flex: 1, color: on ? withAlpha(c.accentInk, 0.7) : c.ink3, fontSize: 12 }}>{action.detail}</Text>
           <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
             backgroundColor: on ? '#FFFFFF' : 'transparent' }}>
             <Feather name="arrow-up-right" size={17} color={on ? c.accent : c.ink} />

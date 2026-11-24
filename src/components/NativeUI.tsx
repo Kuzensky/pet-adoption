@@ -60,19 +60,21 @@ function usePalette() {
  * Every page blurs its bottom edge, where the dock or home indicator floats.
  * `backdrop` renders behind the content and scrolls with it (hero glows).
  */
-export function NativePage({ children, contentContainerStyle, safeTop = false, header = false, backdrop }: {
+export function NativePage({ children, contentContainerStyle, safeTop = false, header = false, backdrop, background }: {
   children: ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
   safeTop?: boolean;
   header?: boolean;
   backdrop?: ReactNode;
+  /** Page colour behind the cards; defaults to the canvas. */
+  background?: string;
 }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
   const top = safeTop && ios ? insets.top + 12 : 16;
-  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={ios ? 'padding' : undefined}>
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} indicatorStyle={c.mode === 'dark' ? 'white' : 'black'}
+  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: background ?? c.bg }} behavior={ios ? 'padding' : undefined}>
+    <ScrollView style={{ flex: 1, backgroundColor: background ?? c.bg }} indicatorStyle={c.mode === 'dark' ? 'white' : 'black'}
       contentInsetAdjustmentBehavior={ios ? header ? 'automatic' : 'never' : 'automatic'} keyboardShouldPersistTaps="handled"
       // Dragging the page dismisses the keyboard, so long forms never trap it on screen.
       keyboardDismissMode={ios ? 'interactive' : 'on-drag'}

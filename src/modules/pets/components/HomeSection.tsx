@@ -8,10 +8,10 @@ import { useTheme } from '../../../lib/appearance';
 export function HomeSectionHeader({ title, action, href }: { title: string; action?: string; href?: Href }) {
   const { c } = useTheme();
   return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-    <Text accessibilityRole="header" style={{ fontSize: 19, lineHeight: 24, fontWeight: '800' }}>{title}</Text>
+    <Text accessibilityRole="header" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }}>{title}</Text>
     {!!action && (href ? <Link href={href} asChild>
       <PressScale accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 8 }}>
-        <Text style={{ color: c.ink2, fontSize: 14 }}>{action}</Text>
+        <Text style={{ color: c.ink3, fontSize: 14 }}>{action}</Text>
       </PressScale>
     </Link> : <Text style={{ color: c.ink3, fontSize: 14 }}>{action}</Text>)}
   </View>;

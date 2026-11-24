@@ -18,10 +18,10 @@ function Stat({ icon, label, value, last }: { icon: FeatherName; label: string; 
   return <View accessible accessibilityLabel={`${label}: ${value}`}
     style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4,
       borderRightWidth: last ? 0 : StyleSheet.hairlineWidth, borderRightColor: c.lineStrong }}>
-    <Feather name={icon} size={19} color={c.ink2} />
+    <Feather name={icon} size={20} color={c.ink} />
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={{ color: c.ink3, fontSize: 12 }}>{label}</Text>
-      <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '700' }}>{value}</Text>
+      <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '500' }}>{value}</Text>
     </View>
   </View>;
 }
@@ -41,14 +41,14 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
   const name = pet ? pet.name : 'your match';
   // Two layers, as in the reference: a tinted outer container, a raised white
   // card inside its top, and the facts row in the container's own lower band.
-  return <View style={{ borderRadius: RADIUS + 6, backgroundColor: '#FBFBFC', boxShadow: '0px 10px 30px rgba(23,37,84,0.08)', padding: 10, paddingBottom: 0 }}>
-    <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: '0px 12px 28px rgba(23,37,84,0.12), 0px 1px 3px rgba(23,37,84,0.06)' }}>
+  return <View style={{ borderRadius: RADIUS + 6, backgroundColor: c.surface, boxShadow: '0px 6px 20px rgba(17,24,39,0.05)', padding: 10, paddingBottom: 0 }}>
+    <View style={{ borderRadius: RADIUS, backgroundColor: c.surface, boxShadow: '0px 10px 24px rgba(17,24,39,0.08), 0px 1px 2px rgba(17,24,39,0.04)' }}>
       <View style={{ borderRadius: RADIUS, overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 20, gap: 14 }}>
         {/* Stage: a faint oversized word cropped by the card's top edge, the pet resting over it. */}
         <View style={{ height: 210, alignItems: 'center', justifyContent: 'flex-end' }}>
           <Text pointerEvents="none" accessible={false} numberOfLines={1} ellipsizeMode="clip"
             style={{ position: 'absolute', top: -Math.round(width * 0.075), left: -10, right: -10, textAlign: 'center',
-              color: withAlpha(c.ink, 0.06), fontSize: Math.round(width * 0.27), lineHeight: Math.round(width * 0.29),
+              color: withAlpha(c.ink, 0.045), fontSize: Math.round(width * 0.27), lineHeight: Math.round(width * 0.29),
               fontWeight: '800', letterSpacing: 1 }}>
             ADOPT
           </Text>
@@ -63,7 +63,7 @@ export function HomeHero({ pet, reason, loading }: { pet?: Pet; reason?: string;
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
             <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit
-              style={{ fontSize: 23, lineHeight: 28, fontWeight: '800' }}>{`Meet ${name}`}</Text>
+              style={{ fontSize: 21, lineHeight: 26, fontWeight: '700' }}>{`Meet ${name}`}</Text>
             <Text numberOfLines={2} style={{ color: c.ink2, fontSize: 13, lineHeight: 18 }}>{pet ? reason ?? `${pet.breed}, ready for a home.` : 'New pets from shelters appear here.'}</Text>
           </View>
           <Link href={href} asChild>

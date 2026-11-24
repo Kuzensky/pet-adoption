@@ -34,18 +34,18 @@ export default function NativeHomeScreen() {
   const unread = myNotifications.filter(item => !item.read_at).length;
   const status = !user ? 'Browsing' : user.isGuest ? 'Guest profile' : 'Signed in';
 
-  return <NativePage safeTop contentContainerStyle={{ gap: 26 }}>
+  return <NativePage safeTop background="#F4F5F7" contentContainerStyle={{ gap: 28 }}>
     {/* Header: who you are (opens Profile) and a chip for updates. */}
     <Animated.View entering={rise(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Link href="/profile" asChild>
         <PressScale accessibilityRole="link" accessibilityLabel={`${firstName || 'Guest'}, open profile`} scaleTo={0.97}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 50, height: 50, borderRadius: 17, backgroundColor: c.surface2, alignItems: 'center',
+          <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.surface, alignItems: 'center',
             justifyContent: 'flex-end', overflow: 'hidden' }}>
             <DogMascot size={46} />
           </View>
           <View style={{ flexShrink: 1, gap: 2 }}>
-            <Text numberOfLines={1} style={{ fontSize: 21, lineHeight: 26, fontWeight: '800' }}>{firstName || 'Guest'}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 23, fontWeight: '600' }}>{firstName || 'Guest'}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Feather name={user && !user.isGuest ? 'check-circle' : 'user'} size={12} color={c.ink3} />
               <Text style={{ color: c.ink3, fontSize: 12, fontWeight: '600' }}>{status}</Text>
@@ -62,7 +62,7 @@ export default function NativeHomeScreen() {
             {unread > 0 && <View style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: 4,
               backgroundColor: c.accent, borderWidth: 1.5, borderColor: c.surface2 }} />}
           </View>
-          <Text style={{ fontSize: 16, fontWeight: '700' }}>{unread || 'All read'}</Text>
+          <Text style={{ fontSize: 15, fontWeight: '500' }}>{unread || 'All read'}</Text>
         </PressScale>
       </Link>
     </Animated.View>
