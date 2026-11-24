@@ -238,17 +238,17 @@ export const demoPets: Pet[] = [
  */
 export const demoShelters: Omit<Shelter, 'in_care' | 'on_hold'>[] = [
   {
-    id: 'pawlink-shelter', name: 'Happy Tails Rescue', city: 'Quezon City', address: 'Sample address, Quezon City',
+    id: 'pawlink-shelter', name: 'Happy Tails Rescue', city: 'Quezon City', address: 'Tomas Morato Ave, Quezon City',
     phone: null, email: 'hello@example.org', photo_url: 'https://images.unsplash.com/photo-1594004844563-536a03a6e532?w=900&q=80&fit=crop',
     description: 'A rescue caring for dogs and cats through shelter care, fostering, and adoption.',
   },
   {
-    id: 'bayside-paws', name: 'Bayside Paws Haven', city: 'Pasay', address: 'Sample address, Pasay',
+    id: 'bayside-paws', name: 'Bayside Paws Haven', city: 'Pasay', address: 'Roxas Blvd, Pasay',
     phone: null, email: 'bayside@example.org', photo_url: 'https://images.unsplash.com/photo-1779059903689-4595edae99bf?w=900&q=80&fit=crop',
     description: 'A small rescue near the bay that takes in strays and nurses them back to health.',
   },
   {
-    id: 'second-chance', name: 'Second Chance Sanctuary', city: 'Pasig', address: 'Sample address, Pasig',
+    id: 'second-chance', name: 'Second Chance Sanctuary', city: 'Pasig', address: 'Kapitolyo, Pasig',
     phone: null, email: 'secondchance@example.org', photo_url: 'https://images.unsplash.com/photo-1769634847839-64142e1dd4c0?w=900&q=80&fit=crop',
     description: 'Gives older and special-needs animals the time they need before adoption.',
   },

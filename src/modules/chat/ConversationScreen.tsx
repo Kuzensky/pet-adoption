@@ -121,7 +121,7 @@ export default function ConversationScreen() {
         <PressScale accessibilityRole="button" accessibilityLabel="Back to messages" onPress={back} style={{width:44,height:44,justifyContent:'center'}}><Text style={{fontSize:26}}>‹</Text></PressScale>
         {!!photo&&<Image source={{uri:photo}} style={{width:44,height:44,borderRadius:14}} accessibilityLabel={name} />}
         <View style={{flex:1,gap:4}}><Text style={{fontSize:17,fontWeight:'700'}}>{name}</Text>
-          <Text style={{fontSize:12,color:c.ink2}}>{staff?thread?.customer_name??'Customer conversation':'Shelter team'}{scope.demo?' · Project demo':''}</Text></View>
+          <Text style={{fontSize:12,color:c.ink2}}>{staff?thread?.customer_name??'Customer conversation':'Shelter team'}</Text></View>
       </View>
       {thread&&<View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
         <TextAction label="Report" onPress={()=>{setAction('report');setReason('');}} />

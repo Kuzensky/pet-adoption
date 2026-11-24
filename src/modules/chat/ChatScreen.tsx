@@ -58,7 +58,6 @@ export default function ChatScreen() {
       <Text style={{ flex:1,fontSize:14,fontWeight:'600' }}>{shelterName ? `Inbox for ${shelterName}` : 'Choose an active shelter in Settings'}</Text>
       <TextAction label="Switch" href="/settings" />
     </View>}
-    {scope.demo && <Text style={{ color:c.ink2,fontSize:12 }}>Project demo · conversations are saved on this device</Text>}
     {query.isPending ? <Shimmer style={{height:110,borderRadius:24}} /> : query.error ?
       <NativeEmpty title="Couldn’t load messages" body={errorMessage(query.error)}><TextAction label="Try again" onPress={()=>void query.refetch()} /></NativeEmpty> :
       !threads.length ? <NativeEmpty icon="message-circle" title={staff?'No customer inquiries yet':'Start with a pet or shelter'}
