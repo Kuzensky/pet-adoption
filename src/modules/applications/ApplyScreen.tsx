@@ -25,15 +25,14 @@ import { usePersonalProfile } from '../onboarding/usePersonalProfile';
 function SectionHead({ step, title, done }: { step: string; title: string; done: boolean }) {
   const { c } = useTheme();
   return <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-    <View style={{ flex: 1, gap: 4 }}>
-      <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>{step}</Text>
-      <Text accessibilityRole="header" style={typeScale.headline}>{title}</Text>
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text style={{ color: c.ink3, fontSize: 12 }}>{step}</Text>
+      <Text accessibilityRole="header" style={{ fontSize: 17, lineHeight: 22, fontWeight: '600' }}>{title}</Text>
     </View>
     <View accessible accessibilityLabel={done ? 'Section ready' : 'Section not finished'}
-      style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: done ? c.accent : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: c.lineStrong,
-        boxShadow: done ? `0px 0px 12px ${c.glow}` : undefined }}>
-      {done && <Feather name="check" size={15} color={c.accentInk} />}
+      style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: done ? c.accent : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: c.lineStrong }}>
+      {done && <Feather name="check" size={13} color={c.accentInk} />}
     </View>
   </View>;
 }
@@ -168,65 +167,60 @@ export default function ApplyScreen() {
     </NativePage>;
 
   return <NativePage header contentContainerStyle={{ gap: 18 }}>
-    <Animated.View entering={rise(0)} style={{ gap: 8 }}>
-      <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 }}>A CONVERSATION, NOT A COMPETITION</Text>
-      <DisplayText accessibilityRole="header" style={typeScale.title}>{`A home for ${pet.data[0].name}.`}</DisplayText>
-      <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 22 }}>
-        Tell us about the life you’d share. There is no automated score; a person on our shelter team will review your application.
-      </Text>
+    {/* Title, one reassuring line, and a slim progress bar. */}
+    <Animated.View entering={rise(0)} style={{ gap: 6 }}>
+      <DisplayText accessibilityRole="header" style={typeScale.title}>{`A home for ${pet.data[0].name}`}</DisplayText>
+      <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 21 }}>A person at the shelter reads every application.</Text>
     </Animated.View>
 
-    <Animated.View entering={rise(1)}>
-      <ApplyProgress ready={readyCount} total={5} />
-    </Animated.View>
-
-    <Animated.View entering={rise(2)}>
-      <NoticeRow>Your answers and contact details are visible only to you and authorized shelter staff.</NoticeRow>
+    <Animated.View entering={rise(1)} accessible accessibilityLabel={`${readyCount} of 5 answers ready`} style={{ gap: 8 }}>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: c.surface2, overflow: 'hidden' }}>
+        <View style={{ width: `${(readyCount / 5) * 100}%`, height: 6, borderRadius: 3, backgroundColor: c.accent }} />
+      </View>
+      <Text style={{ color: c.ink3, fontSize: 12 }}>{readyCount} of 5 done · only you and the shelter can see this</Text>
     </Animated.View>
 
     <Animated.View entering={rise(3)}>
       <Surface style={{ gap: 16 }}>
-        <SectionHead step="1 OF 3 · CONTACT" title="How can we reach you?" done={ready.contact} />
-        <ApplyFormField control={form.control} name="contact" label="Contact email or phone" autoCapitalize="none" required />
+        <SectionHead step="Step 1 of 3" title="Contact" done={ready.contact} />
+        <ApplyFormField control={form.control} name="contact" label="Email or phone" autoCapitalize="none" required />
       </Surface>
     </Animated.View>
 
     <Animated.View entering={rise(4)}>
       <Surface style={{ gap: 16 }}>
-        <SectionHead step="2 OF 3 · YOUR HOME" title="About your home" done={ready.home && ready.experience && ready.care_plan} />
-        <ApplyFormField control={form.control} name="home" label="Tell us about your home"
-          placeholder="Your living space, household members, and any other pets…" multiline required />
-        <ApplyFormField control={form.control} name="experience" label="What is your experience with pets?"
-          placeholder="First-time adopters are welcome. Tell us what you know and where you’d like support." multiline required />
-        <ApplyFormField control={form.control} name="care_plan" label="How would you care for your new companion?"
-          placeholder="Daily routine, time alone, exercise, and veterinary care…" multiline required />
+        <SectionHead step="Step 2 of 3" title="Your home" done={ready.home && ready.experience && ready.care_plan} />
+        <ApplyFormField control={form.control} name="home" label="Your home"
+          placeholder="Where you live, who lives with you, other pets" multiline required />
+        <ApplyFormField control={form.control} name="experience" label="Pet experience"
+          placeholder="First-timers welcome" multiline required />
+        <ApplyFormField control={form.control} name="care_plan" label="Care plan"
+          placeholder="Daily routine, time alone, vet care" multiline required />
       </Surface>
     </Animated.View>
 
     <Animated.View entering={rise(5)}>
       <Surface style={{ gap: 12 }}>
-        <SectionHead step="3 OF 3 · REVIEW AND CONSENT" title="Your consent" done={ready.consent} />
+        <SectionHead step="Step 3 of 3" title="Consent" done={ready.consent} />
         <Controller control={form.control} name="consent" render={({ field }) =>
           <ConsentCheck checked={field.value} onChange={field.onChange}
-            label="I understand the shelter will review these answers and contact me about my application. I have read the privacy information." />} />
+            label="The shelter may review my answers and contact me." />} />
         {!!form.formState.errors.consent && <NoticeRow tone="error">{form.formState.errors.consent.message}</NoticeRow>}
-        <View style={{ alignItems: 'flex-start' }}>
-          <PillButton compact tone="ghost" icon="file-text" label="Read privacy information" href="/privacy" />
-        </View>
+        <TextAction label="Privacy information" href="/privacy" />
       </Surface>
     </Animated.View>
 
     <Animated.View entering={rise(6)} style={{ gap: 12 }}>
       {!!draftNotice&&<NoticeRow>{draftNotice}</NoticeRow>}
       {!!draftError&&<NoticeRow tone="error">{draftError}</NoticeRow>}
-      <PillButton tone="secondary" label="Save draft" disabled={mutation.isPending||!draftReady}
-        onPress={()=>void persistDraft(form.getValues()).catch(e=>setDraftError(errorMessage(e)))}/>
       {!!mutation.error && <NoticeRow tone="error">{errorMessage(mutation.error)}</NoticeRow>}
       <PillButton label={mutation.isPending ? 'Sending…' : 'Submit application'} disabled={mutation.isPending}
         onPress={form.handleSubmit((data) => mutation.mutate(data), () => haptics.warn())} />
-      <Text style={{ color: c.ink2, fontSize: 12, lineHeight: 19 }}>
-        Submitting does not reserve a pet. A reservation begins after staff approval; adoption is final only when handover is complete.
-      </Text>
+      <View style={{ alignItems: 'center' }}>
+        <PillButton compact tone="ghost" label="Save draft" disabled={mutation.isPending||!draftReady}
+          onPress={()=>void persistDraft(form.getValues()).catch(e=>setDraftError(errorMessage(e)))}/>
+      </View>
+      <Text style={{ color: c.ink3, fontSize: 12, textAlign: 'center' }}>The pet is reserved only after the shelter approves.</Text>
     </Animated.View>
   </NativePage>;
 }
