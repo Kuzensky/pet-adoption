@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { api } from './api';
@@ -27,6 +27,17 @@ export default function NativeCatalogScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  // The native search field (in the tab bar on iOS 26) writes the `search` parameter after a short pause.
+  const [query, setQuery] = useState(params.search || '');
+  const written = useRef<string | null>(null);
+  useEffect(() => {
+    if ((params.search || '') !== written.current) setQuery(params.search || '');
+  }, [params.search]);
+  useEffect(() => {
+    if (query === (params.search || '')) return;
+    const timer = setTimeout(() => { written.current = query; router.setParams({ search: query, page: '0' }); }, 300);
+    return () => clearTimeout(timer);
+  }, [query, params.search, router]);
   const filters: Filters = {
     search: params.search || '', species: params.species || '', age: params.age || '',
     size: params.size || '', sex: params.sex || '', availability: params.availability || '',
@@ -42,17 +53,14 @@ export default function NativeCatalogScreen() {
   const cardWidth = Math.floor((width - 40 - GAP) / 2);
   const single = pets.data?.length === 1;
 
-  return <NativePage safeTop contentContainerStyle={{ gap: 20 }}>
-    <Animated.View entering={rise(0)} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 }}>
-        <DisplayText accessibilityRole="header" style={typeScale.largeTitle}>Pets</DisplayText>
-        {!pets.isLoading && !pets.error && <StatNumber value={total} size={17} glow style={{ marginTop: 2 }}
-          accessibilityLabel={`${total} ${total === 1 ? 'pet' : 'pets'}`} />}
-      </View>
-      <View style={{ paddingBottom: 6 }}>
-        <FiltersButton expanded={expanded} active={moreActive} onPress={() => setExpanded(!expanded)} />
-      </View>
-    </Animated.View>
+  return <NativePage header contentContainerStyle={{ gap: 20 }}>
+    <Stack.Screen options={{ title: 'Pets', headerLargeTitle: true, headerTransparent: true, headerShadowVisible: false,
+      headerSearchBarOptions: { placeholder: 'Search pets or breeds', onChangeText: event => setQuery(event.nativeEvent.text),
+        onCancelButtonPress: () => setQuery('') } }} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text style={{ color: c.ink2, fontSize: 13 }}>{pets.isLoading || pets.error ? ' ' : `${total} ${total === 1 ? 'pet' : 'pets'}`}</Text>
+      <FiltersButton expanded={expanded} active={moreActive} onPress={() => setExpanded(!expanded)} />
+    </View>
 
     {!!filters.search && <Text style={{ color: c.ink2, fontSize: 13 }}>Results for “{filters.search}”</Text>}
 
