@@ -17,7 +17,7 @@ export function TraitMeter({ label, steps, index, delay = 0 }: {
       <Text style={{ color: c.ink2, fontSize: 13, fontWeight: '700' }}>{label}</Text>
       <Text style={{ fontSize: 14, fontWeight: '700' }}>{known ? steps[index] : 'Unknown'}</Text>
     </View>
-    <SegmentedBar value={known ? (index + 1) / steps.length : 0} segments={steps.length} height={12} gap={5} delay={delay}
+    <SegmentedBar value={known ? (index + 1) / steps.length : 0} segments={steps.length} height={6} gap={4} delay={delay}
       accessibilityLabel={known ? `${label}: ${steps[index]}, ${index + 1} of ${steps.length}` : `${label}: unknown`} />
     <View style={{ flexDirection: 'row', gap: 5 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {steps.map((step, i) => <Text key={step} numberOfLines={1} style={{ flex: 1, color: i === index ? c.ink : c.ink2,

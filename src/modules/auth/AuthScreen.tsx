@@ -15,9 +15,10 @@ import { useTheme } from '../../lib/appearance';
 import { errorMessage } from '../pets/api';
 import type { Role } from '../pets/types';
 import { NativePage, PillButton } from '../../components/NativeUI';
-import { DisplayText, NativeText as Text, typeScale } from '../../components/NativeTypography';
+import { DisplayText, NativeText as Text } from '../../components/NativeTypography';
 import { PressScale, reflow, rise } from '../../components/motion';
 import { GlowingMark } from '../onboarding/GlowingMark';
+import { Aura } from '../../components/Aura';
 import { GlowField } from './AuthField';
 import { completeAuthCallback } from './complete-callback';
 import { readDeviceJson,writeDeviceJson } from '../../lib/device-json';
@@ -172,32 +173,30 @@ export default function AuthScreen() {
     }
   }
   const titles: Record<string, string> = {
-    signin: 'Welcome back, kind human.',
+    signin: 'Sign in to follow your applications, messages and shelter updates.',
     register: 'Your next chapter starts here.',
     reset: 'Let’s get you back in.',
     password: 'Choose a new password.',
   };
   if (Platform.OS !== 'web') {
-    const action = mode === 'signin' ? 'Login' : mode === 'register' ? 'Create account' :
+    const action = mode === 'signin' ? 'Log in' : mode === 'register' ? 'Create account' :
       mode === 'reset' ? 'Send reset link' : 'Update password';
-    const heading = mode === 'signin' ? 'Login' : mode === 'register' ? 'Create your account' :
+    const heading = mode === 'signin' ? 'Welcome back' : mode === 'register' ? 'Create your account' :
       mode === 'reset' ? 'Reset your password' : 'Choose a new password';
     const showSocial = googleEnabled && (mode === 'signin' || mode === 'register');
     const working = busy || socialBusy;
     const switchMode = (next: string) => { setMode(next); setError(''); setMessage(''); };
     return <>
     <Stack.Screen options={{ headerShown: false }} />
-    <NativePage contentContainerStyle={{ paddingTop: Math.max(insets.top + 8, 40), paddingBottom: 42, gap: 0 }}>
+    <NativePage backdrop={<Aura height={420} />} contentContainerStyle={{ paddingTop: Math.max(insets.top + 8, 40), paddingBottom: 42, gap: 0 }}>
       <View style={{ width: '100%', maxWidth: 390, alignSelf: 'center', gap: 16 }}>
         {/* Hero: the glowing mark. */}
-        <Animated.View entering={rise(0)} style={{ height: 168, alignItems: 'center', justifyContent: 'center' }}>
-          <GlowingMark size={88} />
+        <Animated.View entering={rise(0)} style={{ height: 150, alignItems: 'center', justifyContent: 'center' }}>
+          <GlowingMark size={80} />
         </Animated.View>
         <Animated.View entering={rise(1)} style={{ alignItems: 'center', gap: 6, marginBottom: 6 }}>
-          <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '700', letterSpacing: 2 }}>PAWLINK</Text>
-          <DisplayText accessibilityRole="header" style={[typeScale.title, { textAlign: 'center' }]}>{heading}</DisplayText>
-          {mode !== 'signin' && <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20,
-            textAlign: 'center', maxWidth: 310 }}>{titles[mode]}</Text>}
+          <DisplayText accessibilityRole="header" style={{ fontSize: 32, lineHeight: 38, textAlign: 'center' }}>{heading}</DisplayText>
+          <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 310 }}>{titles[mode]}</Text>
         </Animated.View>
 
         {isDemo ? <Animated.View entering={rise(2)} style={{ gap: 10 }}>
@@ -247,8 +246,8 @@ export default function AuthScreen() {
           </View>
           <PressScale accessibilityRole="button" disabled={working} haptic="soft"
             onPress={() => void signInWithGoogle()}
-            style={{ minHeight: 56, borderRadius: radius.pill, backgroundColor: c.surface, borderWidth: 1,
-              borderColor: c.lineStrong, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+            style={{ minHeight: 56, borderRadius: radius.pill, backgroundColor: c.surface, boxShadow: c.raised,
+              flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
               opacity: socialBusy ? 0.65 : 1 }}>
             {socialBusy ? <ActivityIndicator color={c.ink} /> : <GoogleLogo />}
             <Text style={{ fontSize: 15, fontWeight: '700' }}>Continue with Google</Text>
@@ -256,7 +255,7 @@ export default function AuthScreen() {
         </Animated.View>}
 
         {mode === 'signin' && <Animated.View entering={rise(4)} layout={reflow}>
-          <PillButton tone="secondary" icon="user" label="Continue as guest" href={{ pathname: '/welcome', params: { next: destination } }} />
+          <PillButton tone="soft" icon="user" label="Continue as guest" href={{ pathname: '/welcome', params: { next: destination } }} />
         </Animated.View>}
 
         <Animated.View entering={rise(5)} layout={reflow} style={{ alignItems: 'center' }}>

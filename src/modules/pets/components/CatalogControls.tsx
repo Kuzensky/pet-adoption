@@ -1,41 +1,10 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import Animated, { FadeInDown, FadeOutUp, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { useTheme } from '../../../lib/appearance';
 import { radius } from '../../../lib/theme';
 import { PressScale, durations, easeOut } from '../../../components/motion';
-import { NativeText as Text, fonts } from '../../../components/NativeTypography';
-
-/** Search field as a pill: icon well, input, clear button, and a soft glow while focused. */
-export function SearchPill({ value, onChangeText }: { value: string; onChangeText: (value: string) => void }) {
-  const { c } = useTheme();
-  const [focused, setFocused] = useState(false);
-  const glow = useSharedValue(0);
-  useEffect(() => { glow.value = withTiming(focused ? 1 : 0, { duration: durations.short }); }, [focused, glow]);
-  const ring = useAnimatedStyle(() => ({ opacity: glow.value }));
-  return <View style={{ minHeight: 56, borderRadius: radius.pill, backgroundColor: c.surface, flexDirection: 'row',
-    alignItems: 'center', gap: 10, paddingLeft: 8, paddingRight: 8,
-    ...(c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised }) }}>
-    {/* Focus ring: fades in around the pill instead of snapping on. */}
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: -1, right: -1, bottom: -1, left: -1,
-      borderRadius: radius.pill, borderWidth: 1, borderColor: c.lineStrong, boxShadow: `0px 0px 22px ${c.glowSoft}` }, ring]} />
-    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-      <Feather name="search" size={18} color={c.ink} />
-    </View>
-    <TextInput accessibilityLabel="Search pets" placeholder="Search pets" placeholderTextColor={c.ink3}
-      value={value} onChangeText={onChangeText} returnKeyType="search" selectionColor={c.accent}
-      keyboardAppearance={c.mode} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-      style={{ flex: 1, minHeight: 50, color: c.ink, fontSize: 15, fontFamily: fonts.regular }} />
-    {!!value && <Animated.View entering={FadeInDown.duration(durations.short).easing(easeOut)}>
-      <PressScale accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={4} scaleTo={0.88}
-        onPress={() => onChangeText('')} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface2,
-          alignItems: 'center', justifyContent: 'center' }}>
-        <Feather name="x" size={16} color={c.ink} />
-      </PressScale>
-    </Animated.View>}
-  </View>;
-}
+import { NativeText as Text } from '../../../components/NativeTypography';
 
 /** Toggles the filter panel; shows how many extra filters are on. */
 export function FiltersButton({ expanded, active, onPress }: { expanded: boolean; active: number; onPress: () => void }) {

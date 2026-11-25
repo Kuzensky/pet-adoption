@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { Link, type Href } from 'expo-router';
+import { Link, useRouter, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
 import Animated, { FadeOut, useAnimatedStyle } from 'react-native-reanimated';
@@ -18,6 +18,7 @@ import type { Palette } from '../../lib/theme';
 import { ApplicationDraftList } from '../applications/ApplicationDraftList';
 import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
 import { VolunteerJourneyList } from '../volunteers/VolunteerJourneyList';
+import { HomeSectionHeader } from '../pets/components/HomeSection';
 
 /** Card edge: a hairline on dark canvases, a soft drop on light ones. */
 const chrome = (c: Palette): ViewStyle => c.mode === 'dark'
@@ -61,27 +62,30 @@ const reportSteps = (status: string) => ['Sent', 'Triaged', 'Assigned', 'Helping
 const progressLabel = (label: string, current: number, total: number) =>
   current >= total ? `${label}, complete` : `${label}, step ${current + 1} of ${total}`;
 
-/** A tracked item (application or report) that opens its dashboard view. */
-function PipelineCard({ title, detail, status, tone, steps, current, danger, href, index }: {
-  title: string; detail: string; status: string; tone: Tone; steps: string[]; current: number; danger: boolean;
-  href: Href; index: number;
+/** A tracked item (application or report): one compact row with a thin progress bar. */
+function PipelineCard({ title, detail, status, steps, current, danger, href, index, icon }: {
+  title: string; detail: string; status: string; tone?: Tone; steps: string[]; current: number; danger: boolean;
+  href: Href; index: number; icon: React.ComponentProps<typeof Feather>['name'];
 }) {
   const { c } = useTheme();
   const label = statusLabel(status);
-  return <Animated.View entering={rise(index, { delay: 120 })} layout={reflow}>
+  return <Animated.View entering={rise(index, { delay: 80 })} layout={reflow}>
     <Link href={href} asChild>
       <PressScale accessibilityRole="link" accessibilityLabel={`${title}, ${progressLabel(label, current, steps.length)}`}
         scaleTo={0.98}
         // Flattened: a Link with asChild only forwards a single style object to its child.
-        style={StyleSheet.flatten([{ padding: 16, paddingBottom: 18, gap: 16, borderRadius: 28, backgroundColor: c.surface }, chrome(c)])}>
+        style={StyleSheet.flatten([{ padding: 12, gap: 10, borderRadius: 22, backgroundColor: c.surface }, chrome(c)])}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700' }}>{title}</Text>
-            <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 13 }}>{detail}</Text>
+          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name={icon} size={18} color={danger ? c.danger : c.ink} />
           </View>
-          <StatusPill label={label} tone={tone} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700' }}>{title}</Text>
+            <Text numberOfLines={1} style={{ color: danger ? c.danger : c.ink2, fontSize: 12 }}>{label} · {detail}</Text>
+          </View>
+          <Feather name="arrow-up-right" size={17} color={c.ink} />
         </View>
-        <StepTrack steps={steps} current={current} tone={danger ? 'danger' : 'accent'}
+        <SegmentedBar value={Math.min(current, steps.length) / steps.length} segments={steps.length} height={5}
           accessibilityLabel={progressLabel(label, current, steps.length)} />
       </PressScale>
     </Link>
@@ -98,7 +102,7 @@ function ApplicationCard({ item, index }: { item: Application; index: number }) 
   });
   const current = ended ? stepReached(item, history.data) : applicationStep[item.status] ?? 0;
   const done = item.status === 'placement_completed';
-  return <PipelineCard index={index} title={item.pet_name || 'Application'} detail={new Date(item.created_at).toLocaleDateString()}
+  return <PipelineCard index={index} icon="file-text" title={item.pet_name || 'Application'} detail={new Date(item.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
     status={item.status} tone={ended ? 'danger' : done ? 'accent' : 'accentSoft'} steps={applicationSteps} current={current}
     danger={ended} href={{ pathname: '/applications/[id]', params: { id:item.id } }} />;
 }
@@ -106,7 +110,7 @@ function ApplicationCard({ item, index }: { item: Application; index: number }) 
 function ReportCard({ item, index }: { item: Rescue; index: number }) {
   const current = reportStep[item.status] ?? 0;
   const steps = reportSteps(item.status);
-  return <PipelineCard index={index} title="Animal report" detail={new Date(item.created_at).toLocaleDateString()}
+  return <PipelineCard index={index} icon="alert-triangle" title="Animal report" detail={new Date(item.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
     status={item.status} tone={current >= steps.length ? 'accent' : 'accentSoft'} steps={steps} current={current} danger={false}
     href={{ pathname: '/rescues/[id]', params: { id: item.id } }} />;
 }
@@ -122,29 +126,38 @@ function UnreadDot() {
   </View>;
 }
 
+function targetOf(item: Notification): Href | undefined {
+  const id = item.target_id;
+  if (!id) return undefined;
+  switch (item.target_type) {
+    case 'conversation': return { pathname: '/messages/[id]', params: { id } };
+    case 'application': return { pathname: '/applications/[id]',
+      params: { id, ...(item.reminder_appointment_id && { appointment: item.reminder_appointment_id }) } };
+    case 'rescue': return { pathname: '/rescues/[id]', params: { id } };
+    case 'assignment': return { pathname: '/assignments/[id]', params: { id } };
+    case 'volunteer_request': return { pathname: '/volunteer-requests/[id]', params: { id } };
+    default: return undefined;
+  }
+}
+
+/** One update as a compact row; tapping opens its record and marks it read. */
 function UpdateCard({ item, index, onRead }: { item: Notification; index: number; onRead: (id: string) => void }) {
   const { c } = useTheme();
+  const router = useRouter();
   const unread = !item.read_at;
-  return <Animated.View entering={rise(index, { delay: 160 })} layout={reflow}
-    style={[{ padding: 18, gap: 6, borderRadius: 28, backgroundColor: unread ? c.surface : c.surface2 }, unread ? chrome(c) : null]}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      {unread && <UnreadDot />}
-      <Text style={{ flex: 1, fontWeight: '700', fontSize: 15 }}>{item.title}</Text>
-    </View>
-    <Text style={{ color: c.ink2, fontSize: 14, lineHeight: 20 }}>{item.body}</Text>
-    {item.target_type==='conversation'&&item.target_id&&<TextAction label="Open conversation"
-      href={{pathname:'/messages/[id]',params:{id:item.target_id}}}/>}
-    {item.target_type==='application'&&item.target_id&&<TextAction label={item.reminder_appointment_id ? 'View appointment' : 'Open adoption journey'}
-      href={{pathname:'/applications/[id]',params:{id:item.target_id, ...(item.reminder_appointment_id && { appointment: item.reminder_appointment_id })}}}/>}
-    {item.target_type==='rescue'&&item.target_id&&<TextAction label="Open rescue report"
-      href={{pathname:'/rescues/[id]',params:{id:item.target_id}}}/>}
-    {item.target_type==='assignment'&&item.target_id&&<TextAction label="Open rescue assignment"
-      href={{pathname:'/assignments/[id]',params:{id:item.target_id}}}/>}
-    {item.target_type==='volunteer_request'&&item.target_id&&<TextAction label="Open volunteer request"
-      href={{pathname:'/volunteer-requests/[id]',params:{id:item.target_id}}}/>}
-    {unread && <Animated.View exiting={FadeOut.duration(180)}>
-      <TextAction label="Mark as read" onPress={() => onRead(item.id)} />
-    </Animated.View>}
+  const href = targetOf(item);
+  return <Animated.View entering={rise(index, { delay: 100 })} layout={reflow}>
+    <PressScale accessibilityRole={href ? 'link' : 'button'} accessibilityLabel={`${unread ? 'Unread, ' : ''}${item.title}`}
+      scaleTo={0.98} onPress={() => { if (unread) onRead(item.id); if (href) router.push(href); }}
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20,
+        backgroundColor: unread ? c.surface : c.surface2 }, unread ? chrome(c) : null]}>
+      {unread ? <UnreadDot /> : <View style={{ width: 14 }} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontWeight: '700', fontSize: 14 }}>{item.title}</Text>
+        <Text numberOfLines={1} style={{ color: c.ink2, fontSize: 12 }}>{item.body}</Text>
+      </View>
+      {!!href && <Feather name="chevron-right" size={17} color={c.ink3} />}
+    </PressScale>
   </Animated.View>;
 }
 
@@ -166,7 +179,6 @@ export default function NativeActivityScreen() {
   const loading = applications.isLoading || rescues.isLoading || notifications.isLoading;
   const failure = applications.error || rescues.error || notifications.error;
   const unread = myNotifications.filter(item => !item.read_at);
-  const read = myNotifications.length - unread.length;
   const markRead = (id: string) => void api.command('mark_notification_read', { p_id: id })
     .then(() => cache.invalidateQueries({ queryKey: ['notifications'] }))
     .then(() => showToast({ title: 'Marked as read', tone: 'success' }))
@@ -176,11 +188,9 @@ export default function NativeActivityScreen() {
     { value: myReports.length, label: 'Reports' },
     { value: unread.length, label: 'Unread' },
   ];
-  const total = myNotifications.length;
 
   return <NativePage safeTop>
-    <Animated.View entering={rise(0)}><NativeTitle title="My Journey" /></Animated.View>
-    {!!user&&<TextAction label="Refresh journey" onPress={()=>{for(const key of ['applications','rescues','notifications','volunteer-work','adoption-tasks'])void cache.invalidateQueries({queryKey:[key]});}} />}
+    <Animated.View entering={rise(0)}><NativeTitle title="Journey" /></Animated.View>
     {!!user&&<ApplicationDraftList/>}
     {!!user&&<AdoptionNextSteps/>}
     {!!user&&<VolunteerJourneyList/>}
@@ -202,45 +212,32 @@ export default function NativeActivityScreen() {
         void applications.refetch(); void rescues.refetch(); void notifications.refetch();
       }} />
     </NativeEmpty> : loading ? <LoadingBlocks /> : <>
-      <Animated.View entering={rise(1)}>
-        <Surface style={{ gap: 18, overflow: 'hidden', paddingVertical: 20 }}>
-          <Text style={{ color: c.ink2, fontSize: 13, fontWeight: '600' }}>Overview</Text>
-          <View style={{ flexDirection: 'row' }}>
-            {stats.map((stat, i) => <View key={stat.label} accessible accessibilityLabel={`${stat.value} ${stat.label}`}
-              style={{ flex: 1, gap: 2, paddingLeft: i ? 14 : 0, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: c.line }}>
-              <StatNumber value={stat.value} size={26} glow={stat.label === 'Unread' && stat.value > 0} delay={120 + i * 90} />
-              <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '600' }}>{stat.label}</Text>
-            </View>)}
-          </View>
-          {total > 0 && <View style={{ gap: 8 }}>
-            <View accessible accessibilityLabel={`${read} of ${total} updates read`}
-              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ color: c.ink2, fontSize: 12, fontWeight: '600' }}>Updates read</Text>
-              <StatNumber value={read} suffix={`/${total}`} size={14} delay={300} />
-            </View>
-            <SegmentedBar value={read / total} segments={total <= 12 ? total : 24} height={16} delay={300}
-              accessibilityLabel={`${read} of ${total} updates read`} />
-          </View>}
-        </Surface>
+      <Animated.View entering={rise(1)} style={[{ flexDirection: 'row', paddingVertical: 14, borderRadius: 22,
+        backgroundColor: c.surface }, chrome(c)]}>
+        {stats.map((stat, i) => <View key={stat.label} accessible accessibilityLabel={`${stat.value} ${stat.label}`}
+          style={{ flex: 1, alignItems: 'center', borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: c.lineStrong }}>
+          <StatNumber value={stat.value} size={22} delay={100 + i * 80} />
+          <Text style={{ color: c.ink2, fontSize: 12 }}>{stat.label}</Text>
+        </View>)}
       </Animated.View>
       {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 13 }}>{error}</Text>}
 
-      <View style={{ gap: 10 }}>
-        <NativeSectionTitle title="Applications" />
+      <View style={{ gap: 8 }}>
+        <HomeSectionHeader title="APPLICATIONS" />
         {myApplications.length ? myApplications.map((item, i) => <ApplicationCard key={item.id} item={item} index={i} />) :
-          <NativeEmpty title="No applications yet" icon="file-text"><TextAction label="Browse pets" href="/pets" /></NativeEmpty>}
+          <TextAction label="No applications yet · Browse pets" href="/pets" />}
       </View>
 
-      <View style={{ gap: 10 }}>
-        <NativeSectionTitle title="Reports" />
+      <View style={{ gap: 8 }}>
+        <HomeSectionHeader title="REPORTS" />
         {myReports.length ? myReports.map((item, i) => <ReportCard key={item.id} item={item} index={i} />) :
-          <NativeEmpty title="No reports yet" icon="alert-triangle"><TextAction label="Report an animal" href="/report" /></NativeEmpty>}
+          <TextAction label="No reports · Report an animal" href="/report" />}
       </View>
 
-      <View style={{ gap: 10 }}>
-        <NativeSectionTitle title="Updates" />
+      <View style={{ gap: 8 }}>
+        <HomeSectionHeader title="UPDATES" />
         {myNotifications.length ? myNotifications.map((item, i) => <UpdateCard key={item.id} item={item} index={i}
-          onRead={markRead} />) : <NativeEmpty title="All caught up" icon="check-circle" />}
+          onRead={markRead} />) : <Text style={{ color: c.ink2, fontSize: 13 }}>All caught up.</Text>}
       </View>
 
       {user.roles.some(role => role !== 'adopter') && <Tile tone="sunken" title="Shelter workspace" href="/dashboard" />}

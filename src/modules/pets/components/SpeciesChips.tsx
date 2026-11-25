@@ -42,15 +42,16 @@ export function SpeciesChips({ value, onChange }: { value: string; onChange: (va
   const indicator = useAnimatedStyle(() => ({ width: width.value, opacity: width.value ? 1 : 0, transform: [{ translateX: x.value }] }));
   const lifted = c.mode === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : { boxShadow: c.raised };
 
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }}
-    contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 4 }} accessibilityRole="radiogroup" accessibilityLabel="Pet type">
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginVertical: -16, flexGrow: 0 }}
+    // Extra vertical room so the chip shadows aren't clipped by the scroller's edges.
+    contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 20 }} accessibilityRole="radiogroup" accessibilityLabel="Pet type">
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {/* Static pills, then the sliding selection, then the labels on top. */}
       {speciesOptions.map(option => frames[option.value] && <View key={`bg-${option.label}`} pointerEvents="none"
         style={{ position: 'absolute', top: 0, bottom: 0, left: frames[option.value].x, width: frames[option.value].width,
           borderRadius: radius.pill, backgroundColor: c.surface, ...lifted }} />)}
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radius.pill,
-        backgroundColor: c.inverse, boxShadow: `0px 0px 20px ${c.glowSoft}` }, indicator]} />
+        backgroundColor: c.inverse, boxShadow: '0px 6px 14px rgba(46,95,182,0.22)' }, indicator]} />
       {speciesOptions.map(option => {
         const selected = option.value === value;
         return <PressScale key={option.label} accessibilityRole="radio" accessibilityState={{ checked: selected }}

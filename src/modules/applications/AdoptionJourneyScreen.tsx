@@ -16,11 +16,26 @@ import {
 import { NativeText as Text } from '../../components/NativeTypography';
 import { ApplyField as GlowField, ConsentCheck } from './components/ApplyControls';
 import { useTheme } from '../../lib/appearance';
+import { withAlpha } from '../../lib/theme';
 import { errorMessage } from '../pets/api';
 import { chatApi } from '../chat/api';
 import type { Appointment, FollowUp } from './journey-types';
 
 const label = (value: string) => value.replaceAll('_', ' ');
+const capital = (value: string) => { const text = label(value); return text[0].toUpperCase() + text.slice(1); };
+const shortDate = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const shortTime = (value: string) => new Date(value).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** The five stops of an adoption, and which stop each status sits at. */
+const stops = ['Applied', 'Review', 'Meet', 'Approved', 'Home'];
+const stopOf: Record<string, number> = { submitted: 0, under_review: 1, interview: 2, approved: 3, placement_completed: 4 };
+/** One short line per status, for the next-step card. */
+const nextStep: Record<string, string> = {
+  submitted: 'The shelter will review it soon.',
+  under_review: 'Chat with the shelter and watch for a meeting.',
+  interview: 'Confirm a meeting time below.',
+  approved: 'Reserved. Arrange pick-up and confirm the handover.',
+  placement_completed: 'Adopted! Check in after 7 and 30 days.',
+};
 /** Suggested appointment times as local `YYYY-MM-DDTHH:mm` values. */
 function quickTimes() {
   const at = (days: number, hour: number) => {
@@ -76,6 +91,7 @@ export default function AdoptionJourneyScreen() {
   const [kind, setKind] = useState<Appointment['kind']>('interview');
   const [date, setDate] = useState('');
   const [details, setDetails] = useState('');
+  const [showAnswers, setShowAnswers] = useState(false);
   const proposalKey = useRef(Crypto.randomUUID());
   const run: Run = async (task) => {
     if (busy) return false;
@@ -158,41 +174,24 @@ export default function AdoptionJourneyScreen() {
   }
   return (
     <NativePage header contentContainerStyle={{ gap: 18 }}>
-      <NativeTitle title={app.pet_name ?? 'Adoption journey'} eyebrow={app.shelter_name} />
-      <StatusPill
-        label={label(app.status)}
-        tone={app.status === 'placement_completed' ? 'accent' : 'accentSoft'}
-      />
-      <Text style={{ color: c.ink2 }}>
-        Application {id.slice(0, 8)} · Submitted {new Date(app.created_at).toLocaleDateString()}
-      </Text>
-      <PillButton
-        tone="secondary"
-        label={staff ? 'Open adopter conversation' : 'Message shelter'}
-        onPress={() => void messageShelter()}
-      />
+      <NativeTitle title={app.pet_name ?? 'Adoption'} eyebrow={app.shelter_name} />
+      <Surface style={{ gap: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <StatusPill label={capital(app.status)} tone={app.status === 'placement_completed' ? 'accent' : 'accentSoft'} />
+          <Text style={{ color: c.ink3, fontSize: 13 }}>Applied {shortDate(app.created_at)}</Text>
+        </View>
+        <Progress at={stopOf[app.status] ?? -1} />
+        <PillButton compact tone="secondary" icon="message-circle"
+          label={staff ? 'Message adopter' : 'Message shelter'} onPress={() => void messageShelter()} />
+      </Surface>
       {!!error && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
           {error}
         </Text>
       )}
       <Surface style={{ gap: 12 }}>
-        <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: '700' }}>
-          Your next step
-        </Text>
-        <Text style={{ color: c.ink2, lineHeight: 22 }}>
-          {app.status === 'submitted'
-            ? 'The shelter will review the application and contact the adopter here.'
-            : app.status === 'under_review'
-              ? 'Discuss questions with the shelter and look out for a meeting proposal.'
-              : app.status === 'interview'
-                ? 'Review meeting proposals below. Attending a meeting does not automatically approve adoption.'
-                : app.status === 'approved'
-                  ? 'This pet is reserved for this application. Discuss care, arrange collection, and complete both handover acknowledgments.'
-                  : app.status === 'placement_completed'
-                    ? 'Your adoption is complete. Check in below after 7 and 30 days, and contact the shelter whenever you need support.'
-                    : 'This application has ended. Its decisions and history remain available below.'}
-        </Text>
+        <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Next step</Text>
+        <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 21 }}>{nextStep[app.status] ?? 'This application has ended.'}</Text>
         {owner && open && (
           <TextAction
             label="Withdraw application"
@@ -209,19 +208,19 @@ export default function AdoptionJourneyScreen() {
         {staff && app.status === 'interview' && (
           <PillButton
             compact
-            label="Review checklist and approve"
+            label="Approve"
             onPress={() => selectAction('approve_application')}
           />
         )}
         {staff && ['submitted', 'under_review', 'interview'].includes(app.status) && (
           <TextAction
-            label="Decline application with a reason"
+            label="Decline"
             onPress={() => selectAction('reject_application')}
           />
         )}
         {staff && app.status === 'approved' && (
           <TextAction
-            label="Placement cannot proceed · release reservation"
+            label="Release reservation"
             onPress={() => selectAction('fail_placement')}
           />
         )}
@@ -229,11 +228,8 @@ export default function AdoptionJourneyScreen() {
       {action && (
         <Surface style={{ gap: 12 }}>
           <Text style={{ fontSize: 18, fontWeight: '700' }}>{actionTitles[action] ?? label(action)}</Text>
-          <Text style={{ color: c.ink2 }}>
-            This note is visible to the adopter. Keep private staff information out of it.
-          </Text>
           <GlowField
-            label="Decision or handover note"
+            label="Note for the adopter"
             value={note}
             onChangeText={setNote}
             multiline
@@ -253,9 +249,7 @@ export default function AdoptionJourneyScreen() {
             />
           ))}
           <PillButton
-            label={
-              action === 'complete_placement' ? 'Confirm completed adoption' : 'Record decision'
-            }
+            label={action === 'complete_placement' ? 'Complete adoption' : 'Save'}
             loading={busy}
             onPress={() => void commitAction()}
           />
@@ -263,12 +257,8 @@ export default function AdoptionJourneyScreen() {
         </Surface>
       )}
       <View style={{ gap: 12 }}>
-        <Text accessibilityRole="header" style={{ fontSize: 19, fontWeight: '700' }}>
-          Appointments
-        </Text>
-        {!data.appointments.length && (
-          <Text style={{ color: c.ink2 }}>The shelter has not proposed a meeting yet.</Text>
-        )}
+        <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Meetings</Text>
+        {!data.appointments.length && <Text style={{ color: c.ink3 }}>None yet.</Text>}
         {data.appointments.map((appointment) => (
           <AppointmentCard
             key={appointment.id}
@@ -283,10 +273,7 @@ export default function AdoptionJourneyScreen() {
       </View>
       {staff && ['under_review', 'interview', 'approved'].includes(app.status) && (
         <Surface style={{ gap: 12 }}>
-          <Text style={{ fontSize: 18, fontWeight: '700' }}>Propose a meeting</Text>
-          <Text style={{ color: c.ink2 }}>
-            A new proposal replaces any active appointment. The adopter confirms the proposed time.
-          </Text>
+          <Text style={{ fontSize: 17, fontWeight: '600' }}>Propose a meeting</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {(app.status === 'approved' ? ['handover'] : ['interview', 'meet_pet']).map((value) => (
               <PillButton
@@ -318,7 +305,7 @@ export default function AdoptionJourneyScreen() {
             ))}
           </View>
           <GlowField
-            label="Date and time · your local timezone"
+            label="Date and time"
             placeholder="YYYY-MM-DDTHH:mm"
             value={date}
             onChangeText={(value) => {
@@ -327,7 +314,7 @@ export default function AdoptionJourneyScreen() {
             }}
           />
           <GlowField
-            label="Location or call link and meeting instructions"
+            label="Where or call link"
             value={details}
             onChangeText={(value) => {
               setDetails(value);
@@ -364,23 +351,14 @@ export default function AdoptionJourneyScreen() {
       )}
       {(app.status === 'approved' || app.status === 'placement_completed') && (
         <Surface style={{ gap: 12 }}>
-          <Text accessibilityRole="header" style={{ fontSize: 19, fontWeight: '700' }}>
-            Care and handover
-          </Text>
-          <Text style={{ lineHeight: 22 }}>
-            {app.care_requirements ||
-              'Discuss your pet’s daily care and veterinary needs with the shelter before collection.'}
-          </Text>
-          <Text style={{ color: c.ink2, lineHeight: 22 }}>
-            Ask the shelter about food, medication, veterinary records, the settling-in routine, and
-            how to request help. Use your shelter conversation for ongoing support.
+          <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Care and handover</Text>
+          <Text style={{ color: c.ink2, lineHeight: 21 }}>
+            {app.care_requirements || 'Ask the shelter about food, vet records and routine.'}
           </Text>
           {data.handover && (
-            <Text style={{ color: c.ink2 }}>
-              Adopter acknowledged {new Date(data.handover.acknowledged_at).toLocaleString()}
-              {data.handover.completed_at
-                ? ` · Handover completed ${new Date(data.handover.completed_at).toLocaleString()}`
-                : ''}
+            <Text style={{ color: c.ink3, fontSize: 13 }}>
+              Ready {shortDate(data.handover.acknowledged_at)}
+              {data.handover.completed_at ? ` · Handed over ${shortDate(data.handover.completed_at)}` : ''}
             </Text>
           )}
           {owner && app.status === 'approved' && !data.handover && (
@@ -394,7 +372,7 @@ export default function AdoptionJourneyScreen() {
                 />
               ))}
               <PillButton
-                label="Acknowledge readiness for handover"
+                label="I’m ready"
                 loading={busy}
                 onPress={() =>
                   void run(() =>
@@ -410,12 +388,10 @@ export default function AdoptionJourneyScreen() {
           {staff && app.status === 'approved' && (
             <>
               {!data.handover && (
-                <Text style={{ color: c.ink2 }}>
-                  Waiting for the adopter’s acknowledgment in their journey.
-                </Text>
+                <Text style={{ color: c.ink3 }}>Waiting for the adopter.</Text>
               )}
               <PillButton
-                label="Record completed handover"
+                label="Complete handover"
                 disabled={!data.handover || busy}
                 onPress={() => selectAction('complete_placement')}
               />
@@ -425,9 +401,7 @@ export default function AdoptionJourneyScreen() {
       )}
       {!!data.follow_ups.length && (
         <View style={{ gap: 12 }}>
-          <Text accessibilityRole="header" style={{ fontSize: 19, fontWeight: '700' }}>
-            Settling in
-          </Text>
+          <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Settling in</Text>
           {data.follow_ups.map((follow) => (
             <FollowUpCard
               key={`${follow.id}.${follow.version}`}
@@ -442,35 +416,31 @@ export default function AdoptionJourneyScreen() {
         </View>
       )}
       <Surface style={{ gap: 12 }}>
-        <Text accessibilityRole="header" style={{ fontSize: 19, fontWeight: '700' }}>
-          Submitted information
-        </Text>
-        {Object.entries(app.answers)
-          .filter(([key]) => key !== 'consent')
-          .map(([key, value]) => (
-            <View key={key} style={{ gap: 4 }}>
-              <Text style={{ fontWeight: '700', textTransform: 'capitalize' }}>{label(key)}</Text>
-              <Text style={{ color: c.ink2, lineHeight: 22 }}>{String(value)}</Text>
-            </View>
-          ))}
-        <Text style={{ color: c.ink2 }}>
-          These answers were saved with the application. Editing your profile does not change them.
-        </Text>
-      </Surface>
-      <Surface style={{ gap: 12 }}>
-        <Text accessibilityRole="header" style={{ fontSize: 19, fontWeight: '700' }}>
-          Journey history
-        </Text>
+        <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>History</Text>
         {data.history.map((event) => (
-          <View key={event.id} style={{ gap: 4 }}>
-            <Text style={{ fontWeight: '700' }}>{label(event.new_state ?? 'Update')}</Text>
-            <Text style={{ color: c.ink2, lineHeight: 20 }}>{event.reason}</Text>
-            <Text style={{ color: c.ink2, fontSize: 12 }}>
-              {new Date(event.created_at).toLocaleString()}
-            </Text>
+          <View key={event.id} style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: c.accent }} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ fontWeight: '600' }}>{capital(event.new_state ?? 'update')}</Text>
+                <Text style={{ color: c.ink3, fontSize: 12 }}>{shortDate(event.created_at)}</Text>
+              </View>
+              {!!event.reason && <Text numberOfLines={2} style={{ color: c.ink2, fontSize: 13, lineHeight: 18 }}>{event.reason}</Text>}
+            </View>
           </View>
         ))}
       </Surface>
+      <TextAction label={showAnswers ? 'Hide your answers' : 'View your answers'} onPress={() => setShowAnswers(!showAnswers)} />
+      {showAnswers && <Surface style={{ gap: 12 }}>
+        {Object.entries(app.answers)
+          .filter(([key]) => key !== 'consent')
+          .map(([key, value]) => (
+            <View key={key} style={{ gap: 2 }}>
+              <Text style={{ color: c.ink3, fontSize: 12 }}>{capital(key)}</Text>
+              <Text style={{ lineHeight: 21 }}>{String(value)}</Text>
+            </View>
+          ))}
+      </Surface>}
     </NativePage>
   );
 }
@@ -496,12 +466,12 @@ function AppointmentCard({
   const active = ['proposed', 'confirmed', 'reschedule_requested'].includes(a.status);
   return (
     <Surface style={{ gap: 10 }}>
-      <Text style={{ fontSize: 17, fontWeight: '700', textTransform: 'capitalize' }}>
-        {label(a.kind)}
-      </Text>
-      <Text style={{ fontWeight: '600' }}>{new Date(a.starts_at).toLocaleString()}</Text>
-      <StatusPill label={label(a.status)} tone="accentSoft" />
-      <Text style={{ lineHeight: 22 }}>{a.details}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <Text style={{ fontSize: 16, fontWeight: '600' }}>{capital(a.kind)}</Text>
+        <StatusPill label={capital(a.status)} tone="accentSoft" />
+      </View>
+      <Text style={{ color: c.ink2, fontSize: 14 }}>{shortTime(a.starts_at)}</Text>
+      {!!a.details && <Text numberOfLines={2} style={{ color: c.ink2, fontSize: 14, lineHeight: 20 }}>{a.details}</Text>}
       {!!a.response_note && (
         <Text style={{ color: c.ink2, lineHeight: 20 }}>{a.response_note}</Text>
       )}
@@ -512,7 +482,7 @@ function AppointmentCard({
             {a.status === 'proposed' && (
               <PillButton
                 compact
-                label="Confirm appointment"
+                label="Confirm"
                 loading={busy}
                 onPress={() =>
                   void run(() =>
@@ -526,14 +496,14 @@ function AppointmentCard({
               />
             )}
             <TextAction
-              label="Request another time"
+              label="Ask for another time"
               onPress={() => {
                 setResponse('request_reschedule');
                 setNote('');
               }}
             />
             <TextAction
-              label="Decline appointment"
+              label="Decline"
               onPress={() => {
                 setResponse('decline');
                 setNote('');
@@ -545,7 +515,7 @@ function AppointmentCard({
         <>
           {a.status === 'confirmed' && (
             <TextAction
-              label="Record meeting as completed"
+              label="Mark as done"
               onPress={() => {
                 setResponse('completed');
                 setNote('');
@@ -553,7 +523,7 @@ function AppointmentCard({
             />
           )}
           <TextAction
-            label="Cancel appointment"
+            label="Cancel"
             onPress={() => {
               setResponse('cancelled');
               setNote('');
@@ -564,7 +534,7 @@ function AppointmentCard({
       {response && active && (
         <View style={{ gap: 10 }}>
           <GlowField
-            label="Note shared with the other participant"
+            label="Note"
             value={note}
             onChangeText={setNote}
             multiline
@@ -591,7 +561,7 @@ function AppointmentCard({
               })
             }
           />
-          <TextAction label="Keep current appointment" onPress={() => setResponse(null)} />
+          <TextAction label="Never mind" onPress={() => setResponse(null)} />
         </View>
       )}
     </Surface>
@@ -690,4 +660,22 @@ function FollowUpCard({
       )}
     </Surface>
   );
+}
+
+/** Five dots joined by a line: done stops are filled, the current one is ringed. */
+function Progress({ at }: { at: number }) {
+  const { c } = useTheme();
+  return <View accessible accessibilityLabel={at >= 0 ? `Step ${at + 1} of ${stops.length}: ${stops[at]}` : 'Ended'}>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      {stops.map((stop, index) => <View key={stop} style={{ flex: index ? 1 : 0, flexDirection: 'row', alignItems: 'center' }}>
+        {index > 0 && <View style={{ flex: 1, height: 2, backgroundColor: index <= at ? c.accent : c.line }} />}
+        <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: index <= at ? c.accent : c.surface2,
+          borderWidth: index === at ? 3 : 0, borderColor: withAlpha(c.accent, 0.25) }} />
+      </View>)}
+    </View>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+      {stops.map((stop, index) => <Text key={stop} style={{ fontSize: 11, color: index === at ? c.ink : c.ink3,
+        fontWeight: index === at ? '600' : '400' }}>{stop}</Text>)}
+    </View>
+  </View>;
 }

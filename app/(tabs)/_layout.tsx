@@ -1,17 +1,30 @@
-import { Stack } from 'expo-router';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { useTheme } from '../../src/lib/appearance';
 
 /**
- * Home, Pets, Chat and Profile. Each screen draws its own title, and the
- * floating navigation (src/components/Dock.tsx) switches between them with a
- * quick cross-fade.
+ * The system tab bar: Liquid Glass on iOS 26+, with Apple's own selection,
+ * scroll-to-minimize and tap-to-top. Pets is the system search tab, so it
+ * sits apart on the right and opens into a search field. Profile is reached
+ * from Home's header, so its tab is hidden.
  */
 export default function PublicTabs() {
   const { c } = useTheme();
-  return <Stack screenOptions={{
-    headerShown: false,
-    animation: 'fade',
-    animationDuration: 220,
-    contentStyle: { backgroundColor: c.bg },
-  }} />;
+  return <NativeTabs tintColor={c.accent} minimizeBehavior="onScrollDown" labelVisibilityMode="unlabeled">
+    <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+      <NativeTabs.Trigger.Label hidden>Home</NativeTabs.Trigger.Label>
+    </NativeTabs.Trigger>
+    <NativeTabs.Trigger name="chat">
+      <NativeTabs.Trigger.Icon sf={{ default: 'message', selected: 'message.fill' }} md="chat" />
+      <NativeTabs.Trigger.Label hidden>Messages</NativeTabs.Trigger.Label>
+    </NativeTabs.Trigger>
+    <NativeTabs.Trigger name="activity">
+      <NativeTabs.Trigger.Icon sf={{ default: 'heart', selected: 'heart.fill' }} md="favorite" />
+      <NativeTabs.Trigger.Label hidden>Journey</NativeTabs.Trigger.Label>
+    </NativeTabs.Trigger>
+    <NativeTabs.Trigger name="pets" role="search">
+      <NativeTabs.Trigger.Label hidden>Search</NativeTabs.Trigger.Label>
+    </NativeTabs.Trigger>
+    <NativeTabs.Trigger name="profile" hidden />
+  </NativeTabs>;
 }
