@@ -36,6 +36,7 @@ appId: host.exp.Exponent
     visible: ".*Archie.*"
     timeout: 20000
 - takeScreenshot: demo-adopter-journey
+- runFlow: appointment-reminder.yaml
 - openLink: "exp://127.0.0.1:8082/--/settings"
 - scrollUntilVisible:
     element: "Use sample workspace"

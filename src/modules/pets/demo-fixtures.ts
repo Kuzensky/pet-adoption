@@ -100,10 +100,12 @@ export function buildDemoDataset(userId: string, name: string) {
   }
   journeys['demo-app-archie'].appointments.push(appointment(byId['demo-app-archie'], 'interview', ahead(1, 10), 'proposed',
     'Video call or visit at Bayside Paws Haven reception. Bring any questions about Archie’s routine.'));
+  const brunoHandover = appointment(byId['demo-app-bruno'], 'handover',
+    new Date(Date.now() + 12 * 3_600_000).toISOString(), 'confirmed',
+    'Collect Bruno at Second Chance Sanctuary. Bring a leash and his carrier; we will go through his care notes together.');
   journeys['demo-app-bruno'].appointments.push(
     { ...appointment(byId['demo-app-bruno'], 'interview', ago(6), 'completed', 'Interview at Second Chance Sanctuary.'), created_at: ago(7) },
-    appointment(byId['demo-app-bruno'], 'handover', ahead(3, 14), 'confirmed',
-      'Collect Bruno at Second Chance Sanctuary. Bring a leash and his carrier; we will go through his care notes together.'));
+    brunoHandover);
   journeys['demo-app-maple'].appointments.push(
     { ...appointment(byId['demo-app-maple'], 'handover', ago(7, 2), 'completed', 'Handover at Second Chance Sanctuary.'), created_at: ago(10) });
   journeys['demo-app-maple'].handover = { acknowledged_at: ago(8), completed_at: ago(7, 2),
@@ -151,6 +153,9 @@ export function buildDemoDataset(userId: string, name: string) {
     target_id: string, read = false): Notification => ({ id, title, body, created_at, read_at: read ? created_at : null,
     user_id: userId, target_type, target_id });
   const notifications: Notification[] = [
+    { ...notification('demo-note-bruno-handover', 'Appointment reminder',
+      'Your handover for Bruno is coming up within 24 hours.', ago(0), 'application', brunoHandover.application_id),
+      reminder_appointment_id: brunoHandover.id },
     notification('demo-note-archie', 'Interview proposed for Archie', 'Bayside Paws Haven proposed an interview for tomorrow.', ago(1), 'application', 'demo-app-archie'),
     notification('demo-note-bruno', 'Bruno is reserved for you', 'Second Chance Sanctuary approved your application.', ago(2), 'application', 'demo-app-bruno'),
     notification('demo-note-assignment', 'New rescue assignment offer', 'Bayside Paws Haven offered you a welfare check.', ago(0, 8), 'assignment', 'demo-assignment-bridge'),

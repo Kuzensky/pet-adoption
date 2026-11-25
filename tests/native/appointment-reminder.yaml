@@ -1,0 +1,14 @@
+# Start on My Journey as the sample adopter with freshly seeded demo data.
+appId: host.exp.Exponent
+---
+- scrollUntilVisible:
+    element: "View appointment"
+    timeout: 60000
+- tapOn: "View appointment"
+- assertVisible: "Bruno"
+- assertVisible: "Collect Bruno at Second Chance Sanctuary.*"
+- assertNotVisible: "Interview at Second Chance Sanctuary."
+- tapOn: "View adoption journey"
+- extendedWaitUntil:
+    visible: "Message shelter"
+    timeout: 10000
