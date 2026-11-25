@@ -10,7 +10,6 @@ import { useActivity } from '../activity/useActivity';
 import { usePersonalProfile } from '../onboarding/usePersonalProfile';
 import { NativePage } from '../../components/NativeUI';
 import { NativeText as Text } from '../../components/NativeTypography';
-import { PawLinkMark } from '../../components/PawLinkMark';
 import { PressScale, rise } from '../../components/motion';
 import { useTheme } from '../../lib/appearance';
 import { AdoptionNextSteps } from '../applications/AdoptionNextSteps';
@@ -32,27 +31,20 @@ export default function NativeHomeScreen() {
   // Archie is always the featured pet, for demos; live data is used when it has him.
   const featured = all.find(pet => pet.name.toLowerCase() === 'archie') ?? demoPets.find(pet => pet.id === 'archie') ?? top?.pet ?? all[0];
   const reason = top?.matches.length && top.pet.id === featured?.id ? suggestionReason(top) : undefined;
-  const firstName = user?.name.trim().split(/\s+/)[0];
+  const initials = user?.name ? user.name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]!.toUpperCase()).join('') : 'PL';
   const unread = myNotifications.filter(item => !item.read_at).length;
-  const status = !user ? 'Browsing' : user.isGuest ? 'Guest profile' : 'Signed in';
 
   return <NativePage safeTop background="#FBFBFC" contentContainerStyle={{ gap: 28 }}>
     {/* Header: who you are (opens Profile) and a chip for updates. */}
     <Animated.View entering={rise(0)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Link href="/profile" asChild>
-        <PressScale accessibilityRole="link" accessibilityLabel={`${firstName || 'Guest'}, open profile`} scaleTo={0.97}
+        <PressScale accessibilityRole="link" accessibilityLabel="Pawlink, open profile" scaleTo={0.97}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: c.surface, alignItems: 'center',
             justifyContent: 'center', overflow: 'hidden' }}>
-            <PawLinkMark size={36} />
+            <Text style={{ fontSize: 16, fontWeight: '700', color: c.ink }}>{initials}</Text>
           </View>
-          <View style={{ flexShrink: 1, gap: 2 }}>
-            <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 23, fontWeight: '600' }}>{firstName || 'Guest'}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Feather name={user && !user.isGuest ? 'check-circle' : 'user'} size={12} color={c.ink3} />
-              <Text style={{ color: c.ink3, fontSize: 12, fontWeight: '600' }}>{status}</Text>
-            </View>
-          </View>
+          <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 23, fontWeight: '600' }}>Pawlink</Text>
         </PressScale>
       </Link>
       <Link href="/activity" asChild>

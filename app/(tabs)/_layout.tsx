@@ -4,8 +4,10 @@ import { useTheme } from '../../src/lib/appearance';
 /**
  * The system tab bar: Liquid Glass on iOS 26+, with Apple's own selection,
  * scroll-to-minimize and tap-to-top. Pets is the system search tab, so it
- * sits apart on the right and opens into a search field. Profile is reached
- * from Home's header, so its tab is hidden.
+ * sits apart on the right and opens into a search field. Profile lives
+ * outside this tab group entirely, reached only from Home's header — a
+ * `hidden` NativeTabs.Trigger can't be navigated to at all, so it can't
+ * double as a tab-bar-less route.
  */
 export default function PublicTabs() {
   const { c } = useTheme();
@@ -25,6 +27,5 @@ export default function PublicTabs() {
     <NativeTabs.Trigger name="pets" role="search">
       <NativeTabs.Trigger.Label hidden>Search</NativeTabs.Trigger.Label>
     </NativeTabs.Trigger>
-    <NativeTabs.Trigger name="profile" hidden />
   </NativeTabs>;
 }

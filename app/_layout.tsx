@@ -15,7 +15,7 @@ import { usePersonalProfile } from '../src/modules/onboarding/usePersonalProfile
 import { safeDestination } from '../src/modules/onboarding/profile';
 import { Header } from '../src/components/Header';
 /** Top-level tab routes; they use the system tab bar instead of a back header. */
-const dockPaths = ['/', '/chat', '/activity', '/pets', '/profile'];
+const dockPaths = ['/', '/chat', '/activity', '/pets'];
 import { AppearanceProvider, useTheme } from '../src/lib/appearance';
 import { liquidGlass } from '../src/components/glass';
 import { OnboardingProvider, useOnboarding } from '../src/modules/onboarding/state';
@@ -116,6 +116,7 @@ function Chrome() {
           <Stack.Screen name="assignments/[id]" options={{ title: 'Rescue assignment' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="saved-pets" options={{ title: 'Saved pets' }} />
+          <Stack.Screen name="profile" options={{ title: 'Profile' }} />
           <Stack.Screen name="save-account" options={{ title: 'Login and recovery' }} />
           <Stack.Screen name="merge-account" options={{ title: 'Combine accounts' }} />
           <Stack.Screen name="applications/[id]" options={{ title: 'Adoption journey' }} />

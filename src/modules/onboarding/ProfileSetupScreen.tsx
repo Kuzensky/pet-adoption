@@ -7,6 +7,7 @@ import { consentVersion, emptyProfile, profileSchema, safeDestination, type Prof
 import { NativePage, NativeTitle, PillButton, Surface } from '../../components/NativeUI';
 import { NativeText as Text } from '../../components/NativeTypography';
 import { GlowField } from '../auth/AuthField';
+import { LocationField } from './LocationField';
 import { PressScale } from '../../components/motion';
 import { useTheme } from '../../lib/appearance';
 import { errorMessage } from '../pets/api';
@@ -99,10 +100,11 @@ export default function ProfileSetupScreen() {
       {user?.isGuest ? 'Your guest profile saves your journey. You can add a login later.' : 'Help shelters get to know you and find pets you would love to meet.'}
     </Text>
     {step === 0 && <Surface style={{ gap: 14 }}>
-      <Text>Full name</Text><GlowField icon="user" accessibilityLabel="Full name" value={draft.full_name} onChangeText={full_name => update({ full_name })} maxLength={100} />
-      <Text>Age</Text><GlowField icon="calendar" accessibilityLabel="Age" value={draft.age?.toString() ?? ''} keyboardType="number-pad" maxLength={3}
+      <Text>Full name</Text><GlowField icon="user" accessibilityLabel="Full name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words"
+        value={draft.full_name} onChangeText={full_name => update({ full_name })} maxLength={100} />
+      <Text>Age</Text><GlowField icon="calendar" accessibilityLabel="Age" placeholder="e.g. 28" value={draft.age?.toString() ?? ''} keyboardType="number-pad" maxLength={3}
         onChangeText={value => update({ age: /^\d+$/.test(value) ? Number(value) : null })} />
-      <Text>City or municipality</Text><GlowField icon="map-pin" accessibilityLabel="City or municipality" value={draft.city} onChangeText={city => update({ city })} maxLength={100} />
+      <Text>City or municipality</Text><LocationField value={draft.city} onChangeText={city => update({ city })} />
       <Text>Email or phone · optional for now</Text><GlowField icon="mail" accessibilityLabel="Contact" value={draft.contact}
         onChangeText={contact => update({ contact })} maxLength={200} autoCapitalize="none" />
       <Text style={{ color: c.ink2 }}>Your age is private. Each shelter reviews adoption eligibility individually.</Text>

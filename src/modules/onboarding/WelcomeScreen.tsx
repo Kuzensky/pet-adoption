@@ -50,11 +50,6 @@ export default function WelcomeScreen() {
         <PillButton label="Create account" disabled={busy} href={{ pathname: '/auth', params: { mode: 'register', next: destination } }} />
         <PillButton label="Continue as guest" tone="soft" loading={busy} onPress={() => void guest()} />
         {!!error && <Text accessibilityRole="alert" style={{ color: c.danger, textAlign: 'center' }}>{error}</Text>}
-        <PillButton label="Already have an account? Log in" tone="clear" disabled={busy}
-          href={{ pathname: '/auth', params: { next: destination } }} />
-        <Text style={{ color: c.ink3, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
-          Guests get every adoption feature after a short profile. Add a login later to keep your journey; an unlinked guest profile can’t be recovered after signing out or clearing app data.
-        </Text>
       </Animated.View>
     </ScrollView>
   </View>;
