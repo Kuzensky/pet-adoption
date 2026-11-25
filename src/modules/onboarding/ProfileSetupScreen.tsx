@@ -5,21 +5,30 @@ import { useAuth } from '../auth/provider';
 import { usePersonalProfile } from './usePersonalProfile';
 import { consentVersion, emptyProfile, profileSchema, safeDestination, type ProfileDraft } from './profile';
 import { NativePage, NativeTitle, PillButton, Surface } from '../../components/NativeUI';
-import { NativeText as Text } from '../../components/NativeTypography';
+import { NativeText as Text, DisplayText, typeScale } from '../../components/NativeTypography';
+import { StepTrack } from '../../components/fx';
 import { GlowField } from '../auth/AuthField';
 import { LocationField } from './LocationField';
 import { PressScale } from '../../components/motion';
 import { useTheme } from '../../lib/appearance';
+import { radius } from '../../lib/theme';
 import { errorMessage } from '../pets/api';
 
 const titles = ['About you', 'Your pet interests', 'Your preferences', 'Life at home', 'Review your profile'];
+const questions = [
+  'Tell us about yourself',
+  'Which companions would you like to meet?',
+  'What’s your ideal pet like?',
+  'What’s life like at home?',
+  'Ready to start exploring?',
+];
 
 function Options({ label, values, selected, onChange }: {
-  label: string; values: string[]; selected: string[]; onChange: (value: string[]) => void;
+  label?: string; values: string[]; selected: string[]; onChange: (value: string[]) => void;
 }) {
   const { c } = useTheme();
   return <View style={{ gap: 12 }}>
-    <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '600' }}>{label}</Text>
+    {!!label && <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '600' }}>{label}</Text>}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
       {['Any', ...values].map(value => {
         const active = value === 'Any' ? !selected.length : selected.includes(value);
@@ -95,10 +104,16 @@ export default function ProfileSetupScreen() {
   if (!ready) return <NativePage safeTop><ActivityIndicator color={c.accentText} /></NativePage>;
   return <NativePage safeTop>
     <Stack.Screen options={{ headerShown: false }} />
-    <NativeTitle title={titles[step]} eyebrow={`YOUR INTRODUCTION · ${step + 1} OF 5`} />
-    <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>
-      {user?.isGuest ? 'Your guest profile saves your journey. You can add a login later.' : 'Help shelters get to know you and find pets you would love to meet.'}
-    </Text>
+    <StepTrack steps={titles} current={step} compact accessibilityLabel={`Onboarding step ${step + 1} of ${titles.length}`} />
+    <View style={{ gap: 10 }}>
+      <View style={{ alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: c.surface2 }}>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: c.ink2 }}>{titles[step]}</Text>
+      </View>
+      <DisplayText accessibilityRole="header" style={typeScale.largeTitle}>{questions[step]}</DisplayText>
+      <Text style={{ color: c.ink2, fontSize: 15, lineHeight: 23 }}>
+        {user?.isGuest ? 'Your guest profile saves your journey. You can add a login later.' : 'Help shelters get to know you and find pets you would love to meet.'}
+      </Text>
+    </View>
     {step === 0 && <Surface style={{ gap: 14 }}>
       <Text>Full name</Text><GlowField icon="user" accessibilityLabel="Full name" placeholder="e.g. Juan Dela Cruz" autoCapitalize="words"
         value={draft.full_name} onChangeText={full_name => update({ full_name })} maxLength={100} />
@@ -109,7 +124,7 @@ export default function ProfileSetupScreen() {
         onChangeText={contact => update({ contact })} maxLength={200} autoCapitalize="none" />
       <Text style={{ color: c.ink2 }}>Your age is private. Each shelter reviews adoption eligibility individually.</Text>
     </Surface>}
-    {step === 1 && <Options label="Which companions would you like to meet?" values={['dog','cat','other']} selected={draft.species}
+    {step === 1 && <Options values={['dog','cat','other']} selected={draft.species}
       onChange={value => update({ species: value as ProfileDraft['species'] })} />}
     {step === 2 && <View style={{ gap: 28 }}>
       <Options label="Preferred age" values={['baby','young','adult','senior']} selected={draft.pet_ages}
