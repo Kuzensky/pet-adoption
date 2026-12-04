@@ -1,47 +1,125 @@
 # PawLink
 
-A single-shelter adoption app built with **Expo / React Native / TypeScript and Supabase**. The same application supports Android, iOS, and responsive web.
+**A pet adoption and animal rescue app: our final project for Advanced Software Engineering.**
 
-## Run
+PawLink connects people who want to adopt with animal shelters, and gives the community a safe way to report animals that need rescue. It runs on Android, iOS and the web from one codebase, built with **Expo / React Native / TypeScript** and a **Supabase** (PostgreSQL) backend.
+
+---
+
+## About the course project
+
+| | |
+|---|---|
+| **Course** | Advanced Software Engineering |
+| **School** | Batangas State University |
+| **Section** | _TBD_ |
+| **Instructor** | _TBD_ |
+| **Academic year** | _TBD_ |
+
+### Team
+
+| Member | GitHub |
+|---|---|
+| Christian Nayre | [@Kuzensky](https://github.com/Kuzensky) |
+| John Alcaraz | [@JohnAlcaraz02](https://github.com/JohnAlcaraz02) |
+| Daniel B. Villanueva | [@Daniel-B-V](https://github.com/Daniel-B-V) |
+
+### The problem
+
+Shelters often handle adoption applications, rescue reports and volunteer coordination through scattered chats, spreadsheets and paper forms. Applicants can't see where their application stands, staff can't track who is doing what, and sensitive details such as a reporter's location or an animal's medical notes can leak through informal channels.
+
+### Our objectives
+
+1. Give adopters a single place to browse pets, apply, and follow their application from submission to handover.
+2. Let anyone report an animal in need privately, with staff triage and volunteer assignment.
+3. Give shelter staff and administrators tools to manage listings, applications, rescues and volunteers.
+4. Enforce privacy and permissions **in the database**, not just in the app's UI.
+5. Apply the software engineering practices taught in the course: requirements, architecture, version control, testing and continuous integration.
+
+---
+
+## Software engineering practices
+
+| Practice | How we applied it |
+|---|---|
+| **Requirements & scope** | We defined user roles (visitor, adopter, volunteer, staff, administrator) and their journeys, and explicitly listed what is out of scope. See [acceptance audit](docs/acceptance-audit.md) and [adoption journey progress](docs/adoption-journey-progress.md). |
+| **Architecture & design** | Feature modules (`src/modules`), a typed API boundary to Supabase, and a documented [permission matrix and state machines](docs/architecture.md). UI/UX planning is in [docs/pawlink-ui-ux-plan.md](docs/pawlink-ui-ux-plan.md). |
+| **Security by design** | Row Level Security on every table, writes only through named database functions, private storage buckets, signed image URLs, sanitized uploads (EXIF/GPS stripped), and an audit log for sensitive actions. |
+| **Version control** | Git and GitHub with feature branches (e.g. `feat/journey-home-redesign`), conventional commit messages (`feat:`, `fix:`, `style:`, `chore:`) and merges into `main`. |
+| **Testing** | Unit and database tests in `tests/` (Vitest). The real SQL migrations run against an in-memory PostgreSQL (PGlite) to check business rules and access policies. Opt-in live scripts test concurrency, messaging, adoption and rescue routing against a real Supabase project. |
+| **Continuous integration** | GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs type checking, the test suite, and iOS/Android bundle exports on every push. |
+| **Database change management** | 27 versioned SQL migrations in `supabase/migrations` are the single source of truth for the schema. |
+| **Release & operations** | [Release verification](docs/release.md), [email delivery](docs/email-delivery-checklist.md) and [account verification](docs/account-verification-checklist.md) checklists. |
+
+---
+
+## Features
+
+- **Browse & adopt:** pet catalog with filters, photo galleries, pet profiles, saved pets and shelter pages.
+- **Adoption workflow:** private applications, staff review checklist, interviews, reservation, withdrawal, failed placement and completed handover, with a status timeline.
+- **Rescue reports:** private reports with photos and location, rate limiting, staff triage and volunteer assignment.
+- **Volunteers:** access requests, approval, assignment offers (accept/decline), restricted location access and progress updates.
+- **Shelter management:** animal intake, private medical/custody notes, listing review and publishing, staff invitations and role management.
+- **Messaging & notifications:** in-app chat, in-app notifications and an email outbox with retries.
+- **Accounts:** email sign-up with verification, password recovery, Google/Apple sign-in, guest mode and account merging.
+- **Demo mode:** **Settings → Project demo** switches between adopter, volunteer, staff and administrator views and loads fictional sample pets, without changing real data.
+
+**Out of scope:** donations and payments, SMS/push notifications, live GPS tracking and automated adopter–pet matching.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Mobile & web app | Expo SDK 58, React Native, Expo Router, TypeScript |
+| State & forms | TanStack Query, React Hook Form, Zod |
+| Backend | Supabase: PostgreSQL, Auth, Storage, Edge Functions (Deno) |
+| Images | Supabase Storage (private), Cloudinary (demo photos) |
+| Email | Resend |
+| Testing & CI | Vitest, PGlite, GitHub Actions |
+
+## Project structure
+
+```
+app/                  Screens and routes (Expo Router)
+src/modules/          Feature modules: auth, pets, applications, rescue, volunteers,
+                      chat, shelters, administration, onboarding, settings, activity
+src/components/       Shared UI components
+src/lib/              Supabase client, config, helpers
+supabase/migrations/  Database schema, RLS policies and workflows (SQL)
+supabase/functions/   Edge Functions (uploads, rescue submission, notifications)
+tests/                Unit and database tests
+scripts/              Setup and live test scripts
+docs/                 Architecture, checklists and design documents
+```
+
+---
+
+## Getting started
+
+### Requirements
+
+- Node.js and npm
+- [Expo Go](https://expo.dev/go) on a phone, or an Android emulator / iOS simulator
+- A Supabase project (for the backend)
+
+### Run the app
 
 ```sh
 npm install
-npm run dev           # Expo; press w for web, a for Android, or i for iOS
-npm start             # Alias for npm run dev
-npm run web           # http://localhost:8081
-npm run android
-npm run ios
-
-# Production web export and local preview
-npm run export:web
-npm run preview       # http://127.0.0.1:8081
+npm run dev        # then press w for web, a for Android, i for iOS
 ```
 
-The supplied Supabase project is configured in the ignored `.env.local` file. Expo uses `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; the `NEXT_PUBLIC_*`, server component, and middleware snippets are for Next.js and are not used by this React Native application. `@supabase/ssr` is installed as requested but the mobile client uses `@supabase/supabase-js` directly.
+Create a `.env.local` file (it is git-ignored) with:
 
-Sign in normally, then open **Settings → Project demo** to switch the local workspace between adopter, volunteer, staff, and administrator views. The **Load demo data** button uses the fictional Cloudinary-hosted pet profiles and in-memory actions without changing Supabase roles or production records. These project controls are intentionally available to every signed-in account and are not suitable for a production release.
+```sh
+EXPO_PUBLIC_SUPABASE_URL=...
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
+EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME=...   # optional
+```
 
-The mobile sign-in screen also supports Google and Apple through Supabase OAuth. Enable those providers in the Supabase Auth dashboard and allow `pawlink://auth/callback` (and `exp://**` for Expo Go) as redirect URLs before device testing.
+Never put service-role keys or provider secrets in `EXPO_PUBLIC_*` variables. They are bundled into the app.
 
-Cloudinary URL generation is available through `@cloudinary/url-gen`. Set `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME` to build public delivery URLs with `src/lib/cloudinary.ts`. Cloudinary API keys and secrets must remain on a trusted server. Existing pet-photo uploads continue to use the private, sanitized Supabase Storage path until a server-signed Cloudinary upload flow is configured.
-
-## Implemented
-
-- Landing page, paginated catalog with URL filters, photo galleries and pet profiles.
-- Registration, email verification/resend, sign-in, password recovery and global sign-out.
-- Multiple approved roles per user; registration creates adopters only.
-- Staff intake, private medical/custody notes, listing edits, administrator review, rejection, reapproval and archival.
-- Private adoption applications, human-reviewed checklist, interviews, atomic reservation, withdrawal, failed placement and completed handover.
-- Private rescue reports with idempotency, rate limits, manual triage and staff response.
-- Volunteer access requests, approval, assignment offers, accept/decline, restricted location access, progress and completion.
-- Adopter, staff, volunteer and administrator dashboards; status timelines and sensitive-action audit records.
-- Validated and sanitized photo uploads, private Storage buckets and signed image URLs.
-- In-app notifications, an email outbox with leases/backoff, a Resend adapter and an explicit development console adapter.
-- Retention SQL, a proposed daily retention schedule (disabled pending owner approval), accessible forms, a web manifest and an offline page that never caches private data.
-
-Donations, payments, inventory, SMS/push, public rescue feeds, chat, maps, live tracking, automated matching/scoring and multi-shelter support remain out of scope.
-
-## Supabase setup
+### Set up Supabase
 
 ```sh
 supabase login
@@ -51,64 +129,36 @@ supabase config push
 supabase functions deploy --use-api
 ```
 
-The migrations, Edge Functions and authentication configuration have been deployed to the supplied project. SQL migrations are the source of truth. For local Supabase, install Docker and run `supabase start`; auth emails appear in its local mail viewer. Docker is not required for the PGlite database test suite.
+For Google/Apple sign-in, enable the providers in the Supabase Auth dashboard and allow `pawlink://auth/callback` (and `exp://**` for Expo Go) as redirect URLs.
 
-All browser/mobile reads use RLS or narrow public RPC projections. Workflow writes use named RPC commands. Public clients have no direct table-write grants. `private.*` helpers and worker RPCs are inaccessible to app users. Expected Supabase advisor notices for authenticated `SECURITY DEFINER` RPCs are documented in [the architecture contract](docs/architecture.md).
-
-### First administrator
-
-Register and verify the intended owner’s email through the app, then run:
+**First administrator:** register and verify the owner's email in the app, then run:
 
 ```sh
 npm run admin:bootstrap -- owner@your-shelter.org
 ```
 
-This one-time CLI operation refuses to run after an administrator exists and writes an audit event. Later role changes happen through **Dashboard → People & access**. The app has no public bootstrap endpoint or default privileged password.
+This works only once; later role changes happen in **Dashboard → People & access**.
 
-### Email notifications
+**Email notifications (optional):** set `RESEND_API_KEY` and `EMAIL_FROM`, then run `npm run setup:notifications -- --backlog=send` (or `--backlog=skip`). In-app notifications work without this.
 
-In-app notifications work immediately. External email needs a verified sender and provider credentials. Until configured, business actions commit normally and delivery jobs remain queued.
-
-Set `RESEND_API_KEY` and `EMAIL_FROM` in your local shell, decide whether the
-currently queued emails should be sent or skipped, then run one of:
+### Test
 
 ```sh
-npm run setup:notifications -- --backlog=send
-npm run setup:notifications -- --backlog=skip
+npm run check          # TypeScript + unit and database tests
+npm run test:remote    # Opt-in: concurrency tests against a linked Supabase project
 ```
 
-The setup script requires this explicit choice, writes provider credentials to Edge Function secrets, stores a randomly generated worker secret in Supabase Vault, and schedules delivery every five minutes. `send` leaves existing pending messages eligible for delivery; `skip` marks them failed before scheduling. It removes its temporary secret files. Never put provider or service-role credentials in `EXPO_PUBLIC_*` variables. For local testing only, `EMAIL_PROVIDER=console` logs notification IDs and titles without recipient addresses.
+---
 
-Supabase Auth’s verification/recovery email delivery is separate. Configure production SMTP in the Supabase Auth dashboard; the default sender has provider restrictions. Native callback scheme is `pawlink://auth/callback`; web development callback is `http://localhost:8081/auth/callback`. Add the final deployed web origin before release. Use a development build with the `pawlink` scheme to validate email links on a device.
+## Security notes
 
-### Sessions
+- Every read goes through Row Level Security or a narrow public function; clients have no direct table-write access.
+- Access tokens expire after 15 minutes; refresh tokens rotate. Mobile sessions are stored in Expo SecureStore; on the web, tokens are kept in memory only.
+- Uploads accept JPEG/PNG up to 5 MB and are re-encoded to remove EXIF/GPS metadata. Public photo URLs are signed for 15 minutes.
+- Roles are checked against the database on every protected operation, never trusted from user-editable metadata.
 
-Supabase manages password hashing and email verification. Access tokens expire after 15 minutes; refresh tokens rotate with a 10-second reuse interval. Mobile sessions use Expo SecureStore, split into bounded chunks. Web session tokens remain in memory; only the PKCE verifier uses `localStorage`, with a one-hour expiry, so email links can open in another tab on the same browser and origin. The verifier is removed after exchange; access and refresh tokens are never put in browser storage. Links opened in a different browser, on a different origin, or after the verifier expires require a fresh email; an already verified account can sign in with its password. The web preview requires sign-in after a full reload. Bearer authorization is explicit, so a cookie-based CSRF strategy does not apply. Global sign-out revokes refresh sessions; issued access tokens can remain valid until expiry. Role revocation is checked against database membership on every protected operation.
+See [docs/architecture.md](docs/architecture.md) for the full permission matrix and state transitions.
 
-## Validation
+## Acknowledgements
 
-```sh
-npm run check             # TypeScript + PostgreSQL domain/RLS tests in PGlite
-npm run export:web
-npx expo export --platform ios --platform android
-npm run test:e2e          # Run the demo preview on :8082 first
-npm run test:remote       # Opt-in private disposable concurrency fixtures on linked Supabase
-```
-
-Browser tests cover catalog filtering, a 320px report form, WCAG checks, adoption from submission through handover, and private rescue triage. PGlite executes the actual migration SQL against minimal Supabase Auth/Storage shims; it is not a substitute for hosted Auth, Storage, Edge Function, or device testing. The remote concurrency script races real database transactions and removes its exact fixture records in `finally`.
-
-GitHub Actions runs types, database tests, all platform exports, and browser tests. The native exports validate Metro/Hermes bundles; signed device binaries and store submission are separate release steps.
-
-## Operations
-
-- Replace the shelter name/contact settings in `.env.local` with verified public details before release. `hello@example.org` is a placeholder, not a monitored address.
-- Proposed cleanup removes closed rescue contact/location data after 180 days and unsuccessful application answers after one year. Automatic cleanup is disabled pending owner approval; its reviewable script is `supabase/operations/enable-retention.sql`. Completed placements remain for shelter accountability.
-- Do not put personal details into public profile text, status reasons, or audit metadata. Status reasons are visible to the relevant applicant/reporter.
-- Monitor the administrator delivery queue, Edge Function logs and scheduled-job results. Email jobs stop after eight failures. A provider’s idempotency retention window limits guarantees after unusually long delivery outages; delivery is at least once.
-- Configure database backups/PITR according to your Supabase plan, and back up Storage objects separately. Verify restoration before release. No paid plan or backup purchase is made by this repository.
-- Public photo URLs are signed for 15 minutes; already-issued links remain usable until they expire after archival. Medical/private-file buckets have no anonymous access.
-- The upload path accepts JPEG/PNG up to 5 MB and 12 megapixels, re-encodes pixels to remove EXIF/GPS, and limits listings to six photos.
-
-See [architecture and permission rules](docs/architecture.md) and [release verification](docs/release.md).
-
-Hero/sample photography: [Unsplash photo source](https://images.unsplash.com/photo-1552053831-71594a27632d). Sample pet names and stories are fictional; they are used only in demo mode.
+Sample pet photos are from [Unsplash](https://unsplash.com). Sample pet names and stories are fictional and appear only in demo mode.
