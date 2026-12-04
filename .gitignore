@@ -45,3 +45,12 @@ test-results/
 # generated native folders
 /ios
 /android
+
+# Local AI assistant configuration
+.agents/
+.claude/
+.codex/
+.mcp.json
+AGENTS.md
+CLAUDE.md
+skills-lock.json
