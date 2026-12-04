@@ -12,9 +12,8 @@ PawLink connects people who want to adopt with animal shelters, and gives the co
 |---|---|
 | **Course** | Advanced Software Engineering |
 | **School** | Batangas State University |
-| **Section** | _TBD_ |
-| **Instructor** | _TBD_ |
-| **Academic year** | _TBD_ |
+| **Section** | CS-4101 |
+| **Instructor** | Mr. Andrei Barican |
 
 ### Team
 
